@@ -1,0 +1,266 @@
+/**
+ * MOVEX — Login Page
+ *
+ * Allows existing users to sign in with email + password.
+ * On success, AuthContext updates state and the router redirects to dashboard.
+ */
+
+import { useState } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+
+function LoginPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const from = location.state?.from?.pathname || '/dashboard';
+
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  function handleChange(e) {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    // Clear field-level error on change
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: '' }));
+    }
+    setApiError('');
+  }
+
+  function validate() {
+    const newErrors = {};
+    if (!form.email.trim()) newErrors.email = 'Email is required.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
+      newErrors.email = 'Please enter a valid email address.';
+    if (!form.password) newErrors.password = 'Password is required.';
+    return newErrors;
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const validation = validate();
+    if (Object.keys(validation).length) {
+      setErrors(validation);
+      return;
+    }
+
+    setSubmitting(true);
+    setApiError('');
+
+    try {
+      const loggedUser = await login(form.email, form.password);
+      if (loggedUser?.role === 'driver') {
+        navigate('/driver/dashboard', { replace: true });
+      } else {
+        const fromLoc = location.state?.from;
+        if (fromLoc && typeof fromLoc === 'object' && fromLoc.pathname) {
+          const dest = fromLoc.pathname === '/dashboard' || fromLoc.pathname === '/login' ? '/rides/book' : fromLoc.pathname;
+          navigate(dest, { replace: true, state: fromLoc.state });
+        } else {
+          const dest = from === '/dashboard' || from === '/login' ? '/rides/book' : from;
+          navigate(dest, { replace: true });
+        }
+      }
+    } catch (err) {
+      setApiError(err.message || 'Login failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      id="login-page"
+      style={{
+        minHeight: 'calc(100vh - 64px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '3rem 1.5rem',
+      }}
+    >
+      {/* Background orb */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          top: '20%',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: '500px',
+          height: '500px',
+          borderRadius: '50%',
+          background: 'radial-gradient(ellipse, rgba(108, 99, 255, 0.1) 0%, transparent 70%)',
+          pointerEvents: 'none',
+          zIndex: 0,
+        }}
+      />
+
+      <div
+        className="glass-card"
+        style={{ width: '100%', maxWidth: '440px', padding: '2.5rem', position: 'relative', zIndex: 1 }}
+      >
+        {/* Header */}
+        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+          <Link to="/" style={{ textDecoration: 'none' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                marginBottom: '1.25rem',
+              }}
+            >
+              <span
+                style={{
+                  width: '36px', height: '36px', borderRadius: '8px',
+                  background: 'linear-gradient(135deg, var(--color-brand-primary), var(--color-brand-secondary))',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '1.1rem', fontWeight: '900', color: '#fff',
+                  fontFamily: 'var(--font-heading)',
+                }}
+              >M</span>
+              <span style={{ fontFamily: 'var(--font-heading)', fontWeight: '700', fontSize: '1.3rem' }}>
+                MOVEX
+              </span>
+            </div>
+          </Link>
+          <h1
+            style={{
+              fontFamily: 'var(--font-heading)', fontWeight: '700',
+              fontSize: '1.6rem', letterSpacing: '-0.02em', marginBottom: '0.4rem',
+            }}
+          >
+            Welcome back
+          </h1>
+          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
+            Sign in to your MOVEX account
+          </p>
+        </div>
+
+        {/* API Error */}
+        {apiError && (
+          <div
+            id="login-api-error"
+            role="alert"
+            style={{
+              padding: '0.8rem 1rem',
+              background: 'rgba(255, 80, 80, 0.1)',
+              border: '1px solid rgba(255, 80, 80, 0.3)',
+              borderRadius: 'var(--radius-md)',
+              color: '#ff8080',
+              fontSize: '0.875rem',
+              marginBottom: '1.25rem',
+            }}
+          >
+            {apiError}
+          </div>
+        )}
+
+        {/* Form */}
+        <form id="login-form" onSubmit={handleSubmit} noValidate>
+          {/* Email */}
+          <div style={{ marginBottom: '1.25rem' }}>
+            <label
+              htmlFor="login-email"
+              style={{
+                display: 'block', fontSize: '0.85rem', fontWeight: '600',
+                color: 'var(--color-text-muted)', marginBottom: '0.4rem',
+              }}
+            >
+              Email address
+            </label>
+            <input
+              id="login-email"
+              type="email"
+              name="email"
+              value={form.email}
+              onChange={handleChange}
+              autoComplete="email"
+              placeholder="you@example.com"
+              disabled={submitting}
+              style={inputStyle(!!errors.email)}
+            />
+            {errors.email && <p style={errorTextStyle}>{errors.email}</p>}
+          </div>
+
+          {/* Password */}
+          <div style={{ marginBottom: '1.75rem' }}>
+            <label
+              htmlFor="login-password"
+              style={{
+                display: 'block', fontSize: '0.85rem', fontWeight: '600',
+                color: 'var(--color-text-muted)', marginBottom: '0.4rem',
+              }}
+            >
+              Password
+            </label>
+            <input
+              id="login-password"
+              type="password"
+              name="password"
+              value={form.password}
+              onChange={handleChange}
+              autoComplete="current-password"
+              placeholder="••••••••"
+              disabled={submitting}
+              style={inputStyle(!!errors.password)}
+            />
+            {errors.password && <p style={errorTextStyle}>{errors.password}</p>}
+          </div>
+
+          {/* Submit */}
+          <button
+            id="login-submit-btn"
+            type="submit"
+            disabled={submitting}
+            className="btn-primary"
+            style={{ width: '100%', justifyContent: 'center', opacity: submitting ? 0.65 : 1 }}
+          >
+            {submitting ? 'Signing in…' : 'Sign In'}
+          </button>
+        </form>
+
+        {/* Footer link */}
+        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
+          Don&apos;t have an account?{' '}
+          <Link
+            to="/register"
+            style={{ color: 'var(--color-brand-primary)', textDecoration: 'none', fontWeight: '600' }}
+          >
+            Create one
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── Shared style helpers ───────────────────────────────────────
+function inputStyle(hasError) {
+  return {
+    width: '100%',
+    padding: '0.75rem 1rem',
+    background: 'rgba(255, 255, 255, 0.05)',
+    border: `1px solid ${hasError ? 'rgba(255, 80, 80, 0.5)' : 'var(--color-brand-border)'}`,
+    borderRadius: 'var(--radius-md)',
+    color: 'var(--color-text-primary)',
+    fontSize: '0.95rem',
+    fontFamily: 'var(--font-body)',
+    outline: 'none',
+    transition: 'border-color 0.2s',
+    boxSizing: 'border-box',
+  };
+}
+
+const errorTextStyle = {
+  marginTop: '0.3rem',
+  fontSize: '0.78rem',
+  color: '#ff8080',
+};
+
+export default LoginPage;

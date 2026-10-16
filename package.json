@@ -1,0 +1,16 @@
+{
+  "name": "movex",
+  "version": "1.0.0",
+  "description": "MOVEX — Smart Integrated Mobility and Logistics Platform (monorepo root)",
+  "private": true,
+  "scripts": {
+    "dev:client": "npm run dev --prefix client",
+    "dev:server": "npm run dev --prefix server",
+    "install:all": "npm install --prefix client && npm install --prefix server",
+    "start:server": "npm run start --prefix server"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}

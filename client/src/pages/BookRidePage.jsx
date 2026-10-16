@@ -1,0 +1,731 @@
+/**
+ * MOVEX — Passenger Ride Booking Page (Phase 8.3)
+ *
+ * Progressive, mobile-first passenger booking flow inspired by Uber & Rapido:
+ * - Step 1 (Route): Pickup & destination, GPS geolocation, swap, landmark guidance, service area mode
+ * - Step 2 (Vehicle): Live deterministic fare estimates (BIKE, AUTO, CAB), capacity, tariff breakdown
+ * - Step 3 (Review & Schedule): Immediate vs scheduled booking, journey summary, duplicate submit protection
+ * - Confirmation & Active Tracking: Real-time status lifecycle, Socket.IO telemetry, recovery matching, cancellation
+ */
+
+import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { apiClient } from '../services/apiClient.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import {
+  getSocket,
+  joinRideRoom,
+  leaveRideRoom,
+  onRideStatus,
+  onDriverLocation,
+} from '../services/socketClient.js';
+
+import BookingRouteStep from '../components/booking/BookingRouteStep.jsx';
+import VehicleSelectorStep from '../components/booking/VehicleSelectorStep.jsx';
+import TripReviewStep from '../components/booking/TripReviewStep.jsx';
+import ActiveRideTracking from '../components/booking/ActiveRideTracking.jsx';
+
+function BookRidePage() {
+  const { user } = useAuth();
+  const location = useLocation();
+  const navState = location.state || {};
+
+  // ── Step State ──────────────────────────────────────────────────
+  // Auto-advance to Step 2 if user arrived with pre-filled pickup and destination from HomePage
+  const [currentStep, setCurrentStep] = useState(() => {
+    if (navState.pickupAddress && navState.destAddress) {
+      return 2;
+    }
+    return 1;
+  });
+
+  // ── Form Inputs ─────────────────────────────────────────────────
+  const [pickupAddress, setPickupAddress] = useState(navState.pickupAddress || '');
+  const [pickupCoords, setPickupCoords] = useState(navState.pickupCoords || null);
+  const [pickupLandmark, setPickupLandmark] = useState(navState.pickupLandmark || '');
+  const [pickupInstructions, setPickupInstructions] = useState(navState.pickupInstructions || '');
+
+  const [destAddress, setDestAddress] = useState(navState.destAddress || '');
+  const [destCoords, setDestCoords] = useState(navState.destCoords || null);
+  const [destLandmark, setDestLandmark] = useState(navState.destLandmark || '');
+
+  const [category, setCategory] = useState(navState.category || 'AUTO');
+  const [serviceMode, setServiceMode] = useState(navState.serviceMode || 'CITY');
+
+  // Scheduling state
+  const [bookingType, setBookingType] = useState(navState.bookingType || 'IMMEDIATE');
+  const [scheduledDate, setScheduledDate] = useState(navState.scheduledDate || '');
+  const [scheduledTime, setScheduledTime] = useState(navState.scheduledTime || '');
+  const [scheduleError, setScheduleError] = useState('');
+
+  // Estimation state
+  const [estimates, setEstimates] = useState(null);
+  const [estimating, setEstimating] = useState(false);
+  const [estimateError, setEstimateError] = useState('');
+
+  // Submission state
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [activeRide, setActiveRide] = useState(null);
+
+  // Cancellation state
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelMessage, setCancelMessage] = useState('');
+  const [cancelError, setCancelError] = useState('');
+
+  // Scheduled matching state
+  const [scheduleMatchLoading, setScheduleMatchLoading] = useState(false);
+  const [scheduleMatchError, setScheduleMatchError] = useState('');
+
+  // Phase 5 Recovery state
+  const [recoveryData, setRecoveryData] = useState(null);
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [recoveryError, setRecoveryError] = useState('');
+
+  // Phase 6 Real-time Socket.IO tracking state
+  const [driverLocation, setDriverLocation] = useState(null);
+  const [socketConnected, setSocketConnected] = useState(false);
+
+  // Initialize driver location from activeRide if present
+  useEffect(() => {
+    if (activeRide?.lastDriverLocation?.latitude != null) {
+      setDriverLocation(activeRide.lastDriverLocation);
+    }
+  }, [activeRide?.id]);
+
+  // ── Real-time Socket.IO Connection & Listeners ────────────────────
+  useEffect(() => {
+    if (
+      !activeRide?.id ||
+      !['REQUESTED', 'MATCHING', 'ACCEPTED', 'ARRIVING', 'IN_PROGRESS', 'COMPLETED'].includes(
+        activeRide.status
+      )
+    ) {
+      return;
+    }
+
+    const socket = getSocket();
+    if (!socket) return;
+
+    setSocketConnected(socket.connected);
+
+    // Reconcile and re-join room on reconnect
+    const handleConnect = async () => {
+      setSocketConnected(true);
+      joinRideRoom(activeRide.id, (ack) => {
+        if (ack?.status && ack.status !== activeRide.status) {
+          setActiveRide((prev) => (prev ? { ...prev, status: ack.status } : prev));
+        }
+      });
+
+      // REST reconciliation after reconnect to ensure authoritative state
+      try {
+        const res = await apiClient.rides.getById(activeRide.id);
+        if (res.data?.ride) {
+          setActiveRide((prev) => ({ ...prev, ...res.data.ride }));
+          if (res.data.ride.lastDriverLocation?.latitude != null) {
+            setDriverLocation((prev) => {
+              const prevTime = prev?.updatedAt ? new Date(prev.updatedAt).getTime() : 0;
+              const restTime = res.data.ride.lastDriverLocation.updatedAt
+                ? new Date(res.data.ride.lastDriverLocation.updatedAt).getTime()
+                : 0;
+              return restTime >= prevTime ? res.data.ride.lastDriverLocation : prev;
+            });
+          }
+        }
+      } catch (e) {
+        console.warn('[MOVEX Reconnect] Failed to reconcile ride state:', e.message);
+      }
+    };
+
+    const handleDisconnect = () => setSocketConnected(false);
+
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+
+    // Join authorized private ride room
+    joinRideRoom(activeRide.id, (ack) => {
+      if (ack?.status && ack.status !== activeRide.status) {
+        setActiveRide((prev) => (prev ? { ...prev, status: ack.status } : prev));
+      }
+    });
+
+    // Listen to real-time status transitions
+    const unsubscribeStatus = onRideStatus((data) => {
+      if (data && String(data.rideId) === String(activeRide.id)) {
+        setActiveRide((prev) => ({
+          ...prev,
+          status: data.status,
+          driverArrivedAt: data.driverArrivedAt || prev?.driverArrivedAt,
+          tripStartedAt: data.tripStartedAt || prev?.tripStartedAt,
+          completedAt: data.completedAt || prev?.completedAt,
+          updatedAt: data.updatedAt || prev?.updatedAt,
+          cancelledAt: data.cancelledAt || prev?.cancelledAt,
+          cancellationReason: data.cancellationReason || prev?.cancellationReason,
+          cancelledBy: data.cancelledBy || prev?.cancelledBy,
+          assignedDriver: data.assignedDriver || prev?.assignedDriver,
+          assignedVehicle: data.assignedVehicle || prev?.assignedVehicle,
+          matchingAttempts:
+            data.matchingAttempts != null ? data.matchingAttempts : prev?.matchingAttempts,
+          recoveryAttempts:
+            data.recoveryAttempts != null ? data.recoveryAttempts : prev?.recoveryAttempts,
+        }));
+
+        if (data.status === 'CANCELLED') {
+          setCancelMessage(`Ride was cancelled (${data.cancellationReason || 'No reason provided'}).`);
+        }
+
+        if (data.status === 'MATCHING') {
+          apiClient.rides
+            .getRecovery(activeRide.id)
+            .then((rec) => {
+              if (rec?.data) setRecoveryData(rec.data);
+            })
+            .catch(() => {});
+        }
+      }
+    });
+
+    // Listen to real-time driver telemetry coordinates with monotonic ordering check
+    const unsubscribeLocation = onDriverLocation((data) => {
+      if (data && String(data.rideId) === String(activeRide.id)) {
+        setDriverLocation((prev) => {
+          if (!prev) return data;
+          const prevTime = prev.updatedAt ? new Date(prev.updatedAt).getTime() : 0;
+          const newTime = data.updatedAt ? new Date(data.updatedAt).getTime() : 0;
+          if (newTime >= prevTime) {
+            return data;
+          }
+          return prev;
+        });
+      }
+    });
+
+    return () => {
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      unsubscribeStatus();
+      unsubscribeLocation();
+      leaveRideRoom(activeRide.id);
+    };
+  }, [activeRide?.id, activeRide?.status]);
+
+  // ── REST Fallback Polling ─────────────────────────────────────────
+  useEffect(() => {
+    if (!activeRide?.id || !['ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(activeRide.status)) {
+      return;
+    }
+
+    const fallbackInterval = setInterval(async () => {
+      try {
+        const res = await apiClient.rides.getById(activeRide.id);
+        if (res.data?.ride) {
+          setActiveRide((prev) => ({ ...prev, ...res.data.ride }));
+          if (res.data.ride.lastDriverLocation?.latitude != null) {
+            setDriverLocation(res.data.ride.lastDriverLocation);
+          }
+        }
+      } catch (err) {
+        console.warn('REST fallback poll error:', err.message);
+      }
+    }, 4000);
+
+    return () => clearInterval(fallbackInterval);
+  }, [activeRide?.id, activeRide?.status]);
+
+  // ── Poll for ride status & recovery during REQUESTED/MATCHING ─────
+  useEffect(() => {
+    if (!activeRide || !['REQUESTED', 'MATCHING'].includes(activeRide.status)) {
+      return;
+    }
+
+    async function pollStatusAndRecovery() {
+      try {
+        const res = await apiClient.rides.getById(activeRide.id);
+        if (res.data?.ride) {
+          setActiveRide(res.data.ride);
+          if (res.data.ride.status === 'MATCHING') {
+            try {
+              const recRes = await apiClient.rides.getRecovery(activeRide.id);
+              if (recRes.data) {
+                setRecoveryData(recRes.data);
+              }
+            } catch (recErr) {
+              console.warn('Recovery poll error:', recErr.message);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Ride poll error:', err.message);
+      }
+    }
+
+    pollStatusAndRecovery();
+    const interval = setInterval(pollStatusAndRecovery, 2500);
+
+    return () => clearInterval(interval);
+  }, [activeRide?.id, activeRide?.status]);
+
+  // ── Fetch Deterministic Fare Estimates ───────────────────────────
+  useEffect(() => {
+    if (!pickupAddress.trim() || !destAddress.trim()) {
+      setEstimates(null);
+      setEstimateError('');
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setEstimating(true);
+      setEstimateError('');
+      try {
+        const payload = {
+          pickup: {
+            address: pickupAddress.trim(),
+            ...(pickupLandmark.trim() ? { landmark: pickupLandmark.trim() } : {}),
+            ...(pickupInstructions.trim() ? { instructions: pickupInstructions.trim() } : {}),
+            ...(pickupCoords ? { latitude: pickupCoords.lat, longitude: pickupCoords.lon } : {}),
+          },
+          destination: {
+            address: destAddress.trim(),
+            ...(destLandmark.trim() ? { landmark: destLandmark.trim() } : {}),
+            ...(destCoords ? { latitude: destCoords.lat, longitude: destCoords.lon } : {}),
+          },
+          vehicleCategory: category,
+          serviceMode,
+          serviceAreaType: serviceMode,
+        };
+
+        const res = await apiClient.rides.estimate(payload);
+        setEstimates(res.data);
+      } catch (err) {
+        setEstimateError(err.message || 'Could not calculate fare estimate.');
+      } finally {
+        setEstimating(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [
+    pickupAddress,
+    destAddress,
+    pickupCoords,
+    destCoords,
+    category,
+    serviceMode,
+    pickupLandmark,
+    destLandmark,
+    pickupInstructions,
+  ]);
+
+  // ── Submit Ride Request (With duplicate-submission guard) ─────────
+  async function handleSubmitRide(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (submitting) return;
+
+    if (!pickupAddress.trim()) {
+      setSubmitError('Please enter a pickup location.');
+      setCurrentStep(1);
+      return;
+    }
+    if (!destAddress.trim()) {
+      setSubmitError('Please enter a destination.');
+      setCurrentStep(1);
+      return;
+    }
+
+    if (bookingType === 'SCHEDULED') {
+      if (!scheduledDate || !scheduledTime) {
+        setSubmitError('Please select both a date and time for your scheduled ride.');
+        return;
+      }
+      const combined = new Date(`${scheduledDate}T${scheduledTime}`);
+      if (isNaN(combined.getTime())) {
+        setSubmitError('Invalid date or time selected.');
+        return;
+      }
+      if (combined.getTime() <= Date.now()) {
+        setSubmitError('Scheduled pickup time must be in the future.');
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    setSubmitError('');
+    setRecoveryData(null);
+    setRecoveryError('');
+
+    try {
+      const payload = {
+        pickup: {
+          address: pickupAddress.trim(),
+          ...(pickupLandmark.trim() ? { landmark: pickupLandmark.trim() } : {}),
+          ...(pickupInstructions.trim() ? { instructions: pickupInstructions.trim() } : {}),
+          ...(pickupCoords ? { latitude: pickupCoords.lat, longitude: pickupCoords.lon } : {}),
+        },
+        destination: {
+          address: destAddress.trim(),
+          ...(destLandmark.trim() ? { landmark: destLandmark.trim() } : {}),
+          ...(destCoords ? { latitude: destCoords.lat, longitude: destCoords.lon } : {}),
+        },
+        vehicleCategory: category,
+        serviceMode,
+        serviceAreaType: serviceMode,
+        bookingType,
+        ...(bookingType === 'SCHEDULED'
+          ? { scheduledPickupTime: new Date(`${scheduledDate}T${scheduledTime}`).toISOString() }
+          : {}),
+      };
+
+      const res = await apiClient.rides.create(payload);
+      const createdRide = res.data.ride;
+      setActiveRide(createdRide);
+
+      // Only automatically transition to MATCHING for IMMEDIATE rides
+      if (createdRide.bookingType !== 'SCHEDULED') {
+        try {
+          const matchRes = await apiClient.rides.initiateMatching(createdRide.id);
+          setActiveRide(matchRes.data.ride);
+          // Initial recovery check
+          try {
+            const recRes = await apiClient.rides.getRecovery(createdRide.id);
+            if (recRes.data) setRecoveryData(recRes.data);
+          } catch {}
+        } catch (matchErr) {
+          console.warn('Auto matching error:', matchErr.message);
+        }
+      }
+    } catch (err) {
+      setSubmitError(err.message || 'Failed to submit ride request.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // ── Matching Recovery & Actions ──────────────────────────────────
+  async function handleTriggerRecovery() {
+    if (!activeRide || activeRide.status !== 'MATCHING') return;
+    setIsRetrying(true);
+    setRecoveryError('');
+    try {
+      const res = await apiClient.rides.triggerRecovery(activeRide.id);
+      if (res.data) {
+        setRecoveryData(res.data);
+      }
+    } catch (err) {
+      setRecoveryError(err.message || 'Could not trigger recovery matching.');
+    } finally {
+      setIsRetrying(false);
+    }
+  }
+
+  async function handleSwitchCategory(newCat) {
+    if (!activeRide) return;
+    try {
+      await apiClient.rides.cancel(activeRide.id, `Switching vehicle category to ${newCat}`);
+    } catch (err) {
+      console.warn('Ride cancel before switch:', err.message);
+    }
+    setCategory(newCat);
+    setActiveRide(null);
+    setRecoveryData(null);
+    setRecoveryError('');
+    setCurrentStep(2);
+  }
+
+  async function handleCancelRide(reason = 'Cancelled by passenger') {
+    if (!activeRide) return;
+    setCancelling(true);
+    setCancelMessage('');
+    setCancelError('');
+    try {
+      const res = await apiClient.rides.cancel(activeRide.id, reason);
+      setActiveRide(res.data.ride);
+      setCancelMessage('Ride request cancelled successfully.');
+    } catch (err) {
+      setCancelError(err.message || 'Could not cancel ride request.');
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  async function handleInitiateScheduledMatching() {
+    if (!activeRide) return;
+    setScheduleMatchLoading(true);
+    setScheduleMatchError('');
+    try {
+      const matchRes = await apiClient.rides.initiateMatching(activeRide.id);
+      setActiveRide(matchRes.data.ride);
+    } catch (err) {
+      setScheduleMatchError(err.message || 'Could not initiate matching.');
+    } finally {
+      setScheduleMatchLoading(false);
+    }
+  }
+
+  function resetForm() {
+    setActiveRide(null);
+    setRecoveryData(null);
+    setRecoveryError('');
+    setPickupAddress('');
+    setPickupCoords(null);
+    setPickupLandmark('');
+    setPickupInstructions('');
+    setDestAddress('');
+    setDestCoords(null);
+    setDestLandmark('');
+    setServiceMode('CITY');
+    setBookingType('IMMEDIATE');
+    setScheduledDate('');
+    setScheduledTime('');
+    setScheduleError('');
+    setEstimates(null);
+    setCancelMessage('');
+    setCancelError('');
+    setScheduleMatchError('');
+    setScheduleMatchLoading(false);
+    setSubmitError('');
+    setCurrentStep(1);
+  }
+
+  return (
+    <div
+      id="book-ride-page"
+      style={{
+        minHeight: 'calc(100vh - 128px)',
+        maxWidth: '880px',
+        margin: '0 auto',
+        padding: 'clamp(1.5rem, 4vw, 3rem) 1rem',
+      }}
+    >
+      {/* ── Top Header ── */}
+      <div style={{ marginBottom: '1.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+          <span
+            style={{
+              fontSize: '0.75rem',
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              color: 'var(--color-brand-primary)',
+            }}
+          >
+            Passenger Mobility
+          </span>
+          <span style={{ color: 'var(--color-text-faint)' }}>•</span>
+          <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+            Signed in as <strong>{user?.name}</strong>
+          </span>
+        </div>
+
+        <h1
+          style={{
+            fontFamily: 'var(--font-heading)',
+            fontSize: 'clamp(1.75rem, 4vw, 2.35rem)',
+            fontWeight: '800',
+            letterSpacing: '-0.02em',
+            color: 'var(--color-brand-dark)',
+            margin: '0 0 0.4rem 0',
+          }}
+        >
+          Book Your MOVEX Ride
+        </h1>
+        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.925rem', margin: 0 }}>
+          Transparent tariff calculation, verified fleet vehicles, and reliable dispatch matching.
+        </p>
+      </div>
+
+      {/* ── Active Ride Console OR Progressive Booking Stepper ── */}
+      {activeRide ? (
+        <ActiveRideTracking
+          activeRide={activeRide}
+          socketConnected={socketConnected}
+          driverLocation={driverLocation}
+          recoveryData={recoveryData}
+          isRetrying={isRetrying}
+          recoveryError={recoveryError}
+          cancelling={cancelling}
+          cancelMessage={cancelMessage}
+          cancelError={cancelError}
+          onCancelRide={handleCancelRide}
+          onTriggerRecovery={handleTriggerRecovery}
+          onSwitchCategory={handleSwitchCategory}
+          onBookAnother={resetForm}
+          onInitiateScheduledMatching={handleInitiateScheduledMatching}
+          scheduleMatchLoading={scheduleMatchLoading}
+          scheduleMatchError={scheduleMatchError}
+        />
+      ) : (
+        <div>
+          {/* Progressive Step Breadcrumb Stepper */}
+          <nav
+            aria-label="Booking Progress"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '1.5rem',
+              padding: '0.75rem 1.25rem',
+              backgroundColor: '#ffffff',
+              borderRadius: 'var(--radius-lg)',
+              border: '1.5px solid var(--color-brand-border)',
+              boxShadow: 'var(--shadow-sm)',
+            }}
+          >
+            {[
+              { num: 1, label: 'Route' },
+              { num: 2, label: 'Vehicle' },
+              { num: 3, label: 'Review & Schedule' },
+            ].map((step, idx) => {
+              const isCurrent = currentStep === step.num;
+              const isCompleted = currentStep > step.num;
+              const canJump = isCompleted || (step.num === 2 && pickupAddress.trim() && destAddress.trim());
+
+              return (
+                <div key={step.num} style={{ display: 'flex', alignItems: 'center', flex: idx < 2 ? 1 : 'none' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (canJump) setCurrentStep(step.num);
+                    }}
+                    disabled={!canJump && !isCurrent}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      cursor: canJump ? 'pointer' : 'default',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      padding: '0.25rem 0.5rem',
+                      borderRadius: 'var(--radius-md)',
+                      outline: 'none',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '26px',
+                        height: '26px',
+                        borderRadius: '50%',
+                        backgroundColor: isCurrent
+                          ? 'var(--color-brand-primary)'
+                          : isCompleted
+                          ? 'var(--color-success)'
+                          : 'var(--color-bg-subtle)',
+                        color: isCurrent || isCompleted ? '#ffffff' : 'var(--color-text-muted)',
+                        border: `1.5px solid ${
+                          isCurrent
+                            ? 'var(--color-brand-primary)'
+                            : isCompleted
+                            ? 'var(--color-success)'
+                            : 'var(--color-brand-border-strong)'
+                        }`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '0.78rem',
+                        fontWeight: '700',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {isCompleted ? '✓' : step.num}
+                    </div>
+                    <span
+                      style={{
+                        fontSize: '0.85rem',
+                        fontWeight: isCurrent ? '800' : '600',
+                        color: isCurrent
+                          ? 'var(--color-brand-primary)'
+                          : isCompleted
+                          ? 'var(--color-text-primary)'
+                          : 'var(--color-text-muted)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {step.label}
+                    </span>
+                  </button>
+
+                  {idx < 2 && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        flexGrow: 1,
+                        height: '2px',
+                        backgroundColor: isCompleted ? 'var(--color-success)' : 'var(--color-brand-border)',
+                        margin: '0 0.5rem',
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+
+          {/* Progressive Step Contents */}
+          {currentStep === 1 && (
+            <BookingRouteStep
+              pickupAddress={pickupAddress}
+              setPickupAddress={setPickupAddress}
+              pickupCoords={pickupCoords}
+              setPickupCoords={setPickupCoords}
+              destAddress={destAddress}
+              setDestAddress={setDestAddress}
+              destCoords={destCoords}
+              setDestCoords={setDestCoords}
+              pickupLandmark={pickupLandmark}
+              setPickupLandmark={setPickupLandmark}
+              destLandmark={destLandmark}
+              setDestLandmark={setDestLandmark}
+              pickupInstructions={pickupInstructions}
+              setPickupInstructions={setPickupInstructions}
+              serviceMode={serviceMode}
+              setServiceMode={setServiceMode}
+              onNext={() => setCurrentStep(2)}
+            />
+          )}
+
+          {currentStep === 2 && (
+            <VehicleSelectorStep
+              category={category}
+              setCategory={setCategory}
+              estimates={estimates}
+              estimating={estimating}
+              estimateError={estimateError}
+              pickupAddress={pickupAddress}
+              destAddress={destAddress}
+              serviceMode={serviceMode}
+              onBack={() => setCurrentStep(1)}
+              onNext={() => setCurrentStep(3)}
+            />
+          )}
+
+          {currentStep === 3 && (
+            <TripReviewStep
+              pickupAddress={pickupAddress}
+              pickupLandmark={pickupLandmark}
+              pickupInstructions={pickupInstructions}
+              destAddress={destAddress}
+              destLandmark={destLandmark}
+              category={category}
+              serviceMode={serviceMode}
+              bookingType={bookingType}
+              setBookingType={setBookingType}
+              scheduledDate={scheduledDate}
+              setScheduledDate={setScheduledDate}
+              scheduledTime={scheduledTime}
+              setScheduledTime={setScheduledTime}
+              scheduleError={scheduleError}
+              setScheduleError={setScheduleError}
+              estimates={estimates}
+              submitting={submitting}
+              submitError={submitError}
+              onSubmitRide={handleSubmitRide}
+              onBack={() => setCurrentStep(2)}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default BookRidePage;

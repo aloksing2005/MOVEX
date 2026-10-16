@@ -1,0 +1,13 @@
+/**
+ * MOVEX — Models Directory
+ *
+ * Mongoose models will live here in a later phase.
+ *
+ * Planned models:
+ *   User.js        — Passengers & admins
+ *   Driver.js      — Driver profiles & status
+ *   Ride.js        — Ride requests and trips
+ *   Vehicle.js     — Rental vehicles
+ *   Parcel.js      — Logistics/delivery orders
+ *   Rating.js      — Ratings and reviews
+ */
