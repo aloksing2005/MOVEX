@@ -18,6 +18,8 @@ import {
   leaveRideRoom,
   onRideStatus,
   onDriverLocation,
+  reconnectSocket,
+  onReconnectFailed,
 } from '../services/socketClient.js';
 
 import BookingRouteStep from '../components/booking/BookingRouteStep.jsx';
@@ -82,9 +84,10 @@ function BookRidePage() {
   const [isRetrying, setIsRetrying] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
 
-  // Phase 6 Real-time Socket.IO tracking state
+  // Phase 6 & Phase 8.8 Real-time Socket.IO tracking state
   const [driverLocation, setDriverLocation] = useState(null);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [socketExhausted, setSocketExhausted] = useState(false);
 
   // Initialize driver location from activeRide if present
   useEffect(() => {
@@ -112,6 +115,7 @@ function BookRidePage() {
     // Reconcile and re-join room on reconnect
     const handleConnect = async () => {
       setSocketConnected(true);
+      setSocketExhausted(false);
       joinRideRoom(activeRide.id, (ack) => {
         if (ack?.status && ack.status !== activeRide.status) {
           setActiveRide((prev) => (prev ? { ...prev, status: ack.status } : prev));
@@ -201,9 +205,15 @@ function BookRidePage() {
       }
     });
 
+    // Listen to exhaustion of reconnection attempts (Phase 8.8)
+    const unsubscribeReconnectFailed = onReconnectFailed(() => {
+      setSocketExhausted(true);
+    });
+
     return () => {
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
+      unsubscribeReconnectFailed();
       unsubscribeStatus();
       unsubscribeLocation();
       leaveRideRoom(activeRide.id);
@@ -395,7 +405,17 @@ function BookRidePage() {
         }
       }
     } catch (err) {
-      setSubmitError(err.message || 'Failed to submit ride request.');
+      if (err.isTimeout) {
+        setSubmitError(
+          'Booking request timed out while waiting for server confirmation. The server may still be processing your booking. To prevent duplicate charges or bookings, please check your Ride History or refresh before retrying.'
+        );
+      } else if (err.isNetworkError) {
+        setSubmitError(
+          'Network connection interrupted during booking. Please check your internet connection before retrying.'
+        );
+      } else {
+        setSubmitError(err.message || 'Failed to submit ride request.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -487,6 +507,11 @@ function BookRidePage() {
     setCurrentStep(1);
   }
 
+  function handleRetrySocket() {
+    setSocketExhausted(false);
+    reconnectSocket();
+  }
+
   return (
     <div
       id="book-ride-page"
@@ -539,6 +564,8 @@ function BookRidePage() {
         <ActiveRideTracking
           activeRide={activeRide}
           socketConnected={socketConnected}
+          socketExhausted={socketExhausted}
+          onRetrySocket={handleRetrySocket}
           driverLocation={driverLocation}
           recoveryData={recoveryData}
           isRetrying={isRetrying}

@@ -35,6 +35,10 @@ export const SOCKET_EVENTS = Object.freeze({
  * @returns {string}
  */
 export function resolveSocketUrl(customSocketUrl, customApiUrl) {
+  const isProd =
+    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD) ||
+    (typeof process !== 'undefined' && process?.env && process.env.NODE_ENV === 'production');
+
   const socketUrl =
     typeof customSocketUrl === 'string'
       ? customSocketUrl
@@ -42,8 +46,21 @@ export function resolveSocketUrl(customSocketUrl, customApiUrl) {
           ? import.meta.env.VITE_SOCKET_URL
           : (typeof process !== 'undefined' && process?.env ? process.env.VITE_SOCKET_URL : undefined));
 
+  const isBrowserLocalHost =
+    typeof window !== 'undefined' &&
+    window.location &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
   if (socketUrl && socketUrl.trim()) {
-    return socketUrl.trim().replace(/\/+$/, '');
+    const trimmed = socketUrl.trim().replace(/\/+$/, '');
+    if (isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(trimmed)) {
+      if (!isBrowserLocalHost) {
+        throw new Error(
+          `ERR_INVALID_PROD_SOCKET_URL: Production VITE_SOCKET_URL cannot point to localhost on non-local deployment: ${trimmed}`
+        );
+      }
+    }
+    return trimmed;
   }
 
   const apiUrl =
@@ -56,8 +73,33 @@ export function resolveSocketUrl(customSocketUrl, customApiUrl) {
   if (apiUrl && apiUrl.trim()) {
     const trimmed = apiUrl.trim().replace(/\/+$/, '');
     if (/^https?:\/\//i.test(trimmed)) {
+      if (isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(trimmed)) {
+        if (!isBrowserLocalHost) {
+          throw new Error(
+            `ERR_INVALID_PROD_SOCKET_URL: Production VITE_API_URL fallback cannot point to localhost on non-local deployment: ${trimmed}`
+          );
+        }
+      }
       return trimmed.replace(/\/api$/i, '');
     }
+  }
+
+  if (isProd) {
+    // If in production browser without explicit socket host, same-origin is used on non-localhost domains
+    if (
+      typeof window !== 'undefined' &&
+      window.location?.origin &&
+      !isBrowserLocalHost
+    ) {
+      return window.location.origin;
+    }
+    // If running local preview on localhost, safely default to local backend port 5000
+    if (isBrowserLocalHost) {
+      return 'http://localhost:5000';
+    }
+    throw new Error(
+      'ERR_MISSING_PROD_SOCKET_CONFIG: VITE_SOCKET_URL or VITE_API_URL must be configured in production. Silent fallback to localhost is prohibited.'
+    );
   }
 
   return 'http://localhost:5000';
@@ -134,11 +176,54 @@ export function getSocket(overrideToken = null) {
     console.warn('[MOVEX Socket] Connection error:', err.message);
   });
 
-  socketInstance.on('disconnect', (reason) => {
+  socketInstance.on('disconnect', (_reason) => {
     // Disconnected
   });
 
+  // Handle exhaustion of reconnection attempts (Phase 8.8)
+  socketInstance.io.on('reconnect_failed', () => {
+    console.warn('[MOVEX Socket] Reconnection attempts exhausted.');
+    for (const cb of reconnectFailedCallbacks) {
+      try {
+        cb();
+      } catch (err) {
+        console.warn('[MOVEX Socket] Reconnect callback error:', err);
+      }
+    }
+  });
+
   return socketInstance;
+}
+
+const reconnectFailedCallbacks = new Set();
+
+/**
+ * Registers a callback invoked when Socket.IO reconnection attempts have been exhausted.
+ * @param {() => void} callback
+ * @returns {() => void} Unsubscribe cleanup function
+ */
+export function onReconnectFailed(callback) {
+  if (typeof callback !== 'function') return () => {};
+  reconnectFailedCallbacks.add(callback);
+  return () => {
+    reconnectFailedCallbacks.delete(callback);
+  };
+}
+
+/**
+ * Manually forces or resets a socket reconnection attempt (user-triggered retry).
+ * Resets socket.io manager internal reconnect counters and begins connection.
+ *
+ * @returns {import('socket.io-client').Socket|null}
+ */
+export function reconnectSocket() {
+  if (socketInstance) {
+    if (!socketInstance.connected) {
+      socketInstance.connect();
+    }
+    return socketInstance;
+  }
+  return getSocket();
 }
 
 /**
@@ -319,4 +404,5 @@ export function disconnectSocket() {
   }
   currentToken = null;
   activeRooms.clear();
+  reconnectFailedCallbacks.clear();
 }

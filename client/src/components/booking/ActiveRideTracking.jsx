@@ -11,7 +11,7 @@
  * - Data-Driven Recovery: Seamless integration with RecoveryOptions without fabricated availability
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import RecoveryOptions from '../RecoveryOptions.jsx';
 import CancellationModal from './CancellationModal.jsx';
@@ -35,6 +35,8 @@ function calculateDistanceKm(lat1, lon1, lat2, lon2) {
 function ActiveRideTracking({
   activeRide,
   socketConnected,
+  socketExhausted = false,
+  onRetrySocket,
   driverLocation,
   recoveryData,
   isRetrying,
@@ -51,6 +53,12 @@ function ActiveRideTracking({
   scheduleMatchError = '',
 }) {
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, []);
 
   if (!activeRide) return null;
 
@@ -59,10 +67,13 @@ function ActiveRideTracking({
   const isAssigned = ['ACCEPTED', 'ARRIVING', 'IN_PROGRESS', 'COMPLETED'].includes(activeRide.status);
   const canCancel = ['REQUESTED', 'MATCHING', 'SCHEDULED'].includes(activeRide.status);
 
-  // Check telemetry freshness (flag as stale if older than 45 seconds)
+  // Check telemetry freshness (flag as stale if older than 45 seconds or if real-time connection severed)
   const isTelemetryStale =
-    driverLocation?.updatedAt &&
-    Date.now() - new Date(driverLocation.updatedAt).getTime() > 45000;
+    !socketConnected ||
+    Boolean(
+      driverLocation?.updatedAt &&
+        currentTime - new Date(driverLocation.updatedAt).getTime() > 45000
+    );
 
   // Proximity distances
   const distanceToPickup =
@@ -109,6 +120,53 @@ function ActiveRideTracking({
         marginBottom: '2rem',
       }}
     >
+      {/* Real-time Connection Exhaustion Alert */}
+      {socketExhausted && (
+        <div
+          id="socket-reconnect-exhausted-banner"
+          role="alert"
+          style={{
+            padding: '0.85rem 1.15rem',
+            backgroundColor: 'rgba(239, 68, 68, 0.08)',
+            border: '1.5px solid var(--color-danger)',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--color-danger)',
+            fontSize: '0.85rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            marginBottom: '1.25rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span>⚠️</span>
+            <span>
+              Real-time connection was lost after repeated attempts. Live tracking updates are paused; background REST recovery remains active.
+            </span>
+          </div>
+          {onRetrySocket && (
+            <button
+              id="retry-socket-connection-btn"
+              type="button"
+              onClick={onRetrySocket}
+              className="btn-secondary"
+              style={{
+                fontSize: '0.8rem',
+                padding: '0.35rem 0.75rem',
+                minHeight: '36px',
+                borderColor: 'var(--color-danger)',
+                color: 'var(--color-danger)',
+                fontWeight: '700',
+              }}
+            >
+              🔄 Reconnect Real-Time
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ── Top Header: Status, Ref ID, Fare ── */}
       <div
         style={{
@@ -647,12 +705,42 @@ function ActiveRideTracking({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
               <div style={{ fontSize: '0.8rem', fontWeight: '800', textTransform: 'uppercase', color: 'var(--color-brand-primary)', letterSpacing: '0.04em' }}>
-                📡 Live Driver Location & Telemetry
+                📡 Driver Location {isTelemetryStale || !socketConnected || socketExhausted ? '(Signal Stale / Reconnecting)' : '& Live Telemetry'}
               </div>
 
               {driverLocation?.latitude != null ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  {isTelemetryStale ? (
+                  {socketExhausted ? (
+                    <span
+                      id="socket-exhausted-badge"
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: '800',
+                        backgroundColor: 'var(--color-danger-bg)',
+                        color: 'var(--color-danger)',
+                        border: '1px solid #fecaca',
+                        borderRadius: 'var(--radius-sm)',
+                        padding: '0.15rem 0.5rem',
+                      }}
+                    >
+                      ⚠️ Connection Exhausted
+                    </span>
+                  ) : !socketConnected ? (
+                    <span
+                      id="socket-reconnecting-badge"
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: '800',
+                        backgroundColor: 'var(--color-warning-bg)',
+                        color: 'var(--color-warning)',
+                        border: '1px solid #fde68a',
+                        borderRadius: 'var(--radius-sm)',
+                        padding: '0.15rem 0.5rem',
+                      }}
+                    >
+                      🟡 Reconnecting Stream…
+                    </span>
+                  ) : isTelemetryStale ? (
                     <span
                       id="stale-telemetry-badge"
                       style={{
@@ -683,7 +771,7 @@ function ActiveRideTracking({
                     </span>
                   )}
                   <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                    Last Signal: {new Date(driverLocation.updatedAt || Date.now()).toLocaleTimeString()}
+                    Last Signal: {driverLocation.updatedAt ? new Date(driverLocation.updatedAt).toLocaleTimeString() : 'Awaiting fix'}
                   </div>
                 </div>
               ) : (

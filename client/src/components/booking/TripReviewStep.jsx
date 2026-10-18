@@ -527,6 +527,36 @@ function TripReviewStep({
         </div>
       </div>
 
+      {/* Submission Error & Timeout Safeguard Banner */}
+      {submitError && (
+        <div
+          id="trip-submit-error"
+          role="alert"
+          style={{
+            padding: '1rem 1.25rem',
+            backgroundColor: 'rgba(239, 68, 68, 0.08)',
+            border: '1.5px solid var(--color-danger)',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--color-danger)',
+            fontSize: '0.875rem',
+            lineHeight: 1.5,
+            marginBottom: '1.25rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.4rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: '700' }}>
+            <span>⚠️</span>
+            <span>Booking Request Notice</span>
+          </div>
+          <div>{submitError}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
+            To prevent duplicate ride reservations, please avoid double-clicking or immediately resubmitting if a timeout was indicated.
+          </div>
+        </div>
+      )}
+
       {/* Navigation & Submit Action */}
       <div
         style={{

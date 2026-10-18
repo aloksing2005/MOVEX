@@ -9,7 +9,7 @@
  * - Eliminates ref-in-render lint warnings by consuming isWatchingGps state
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const BANGALORE_PRESETS = [
   { name: 'Indiranagar', lat: 12.9784, lon: 77.6408 },
@@ -18,6 +18,11 @@ const BANGALORE_PRESETS = [
   { name: 'Koramangala 5th Block', lat: 12.9352, lon: 77.6245 },
   { name: 'Whitefield ITPL', lat: 12.9698, lon: 77.7499 },
 ];
+
+const isDev = Boolean(
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV) ||
+    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true')
+);
 
 function DriverGpsCard({
   profile,
@@ -40,10 +45,16 @@ function DriverGpsCard({
   onApplyPresetLocation,
 }) {
   const [showDevPanel, setShowDevPanel] = useState(false);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Determine location freshness (>45s = stale)
   const isLocationStale =
-    lastGpsFixTime && Date.now() - new Date(lastGpsFixTime).getTime() > 45000;
+    Boolean(lastGpsFixTime && currentTime - new Date(lastGpsFixTime).getTime() > 45000);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -262,15 +273,16 @@ function DriverGpsCard({
         </div>
       </div>
 
-      {/* Developer / Testing GPS Simulation Panel (Separated & Collapsible) */}
-      <div
-        className="glass-card"
-        style={{
-          padding: '1.25rem',
-          border: '1px dashed rgba(108, 99, 255, 0.35)',
-          background: 'rgba(108, 99, 255, 0.03)',
-        }}
-      >
+      {/* Developer / Testing GPS Simulation Panel (Separated & Collapsible) — Gated strictly to Dev / QA builds */}
+      {isDev && (
+        <div
+          className="glass-card"
+          style={{
+            padding: '1.25rem',
+            border: '1px dashed rgba(108, 99, 255, 0.35)',
+            background: 'rgba(108, 99, 255, 0.03)',
+          }}
+        >
         <button
           type="button"
           onClick={() => setShowDevPanel((prev) => !prev)}
@@ -390,6 +402,7 @@ function DriverGpsCard({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

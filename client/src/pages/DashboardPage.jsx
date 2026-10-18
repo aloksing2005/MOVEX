@@ -1,3 +1,4 @@
+
 /**
  * MOVEX — Passenger Account & Profile Console (Phase 8.6)
  *
@@ -89,8 +90,7 @@ function DashboardPage() {
     setRefreshing(true);
     setRefreshNotice(null);
     try {
-      const token = localStorage.getItem('movex_token');
-      await apiClient.auth.getMe(token);
+      await apiClient.auth.getMe();
       setRefreshNotice({
         type: 'success',
         message: 'Account profile details refreshed successfully.',

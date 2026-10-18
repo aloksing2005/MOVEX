@@ -8,12 +8,49 @@
  * The Authorization header is injected when a token is provided.
  */
 
+export class ApiError extends Error {
+  constructor(
+    message,
+    {
+      status = null,
+      code = 'API_ERROR',
+      data = null,
+      isTimeout = false,
+      isNetworkError = false,
+      isAborted = false,
+    } = {}
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.data = data;
+    this.isTimeout = isTimeout;
+    this.isNetworkError = isNetworkError;
+    this.isAborted = isAborted;
+  }
+}
+
+let defaultTimeoutMs = 15000; // 15s bounded default
+
+export function setDefaultTimeout(ms) {
+  if (typeof ms === 'number' && ms > 0 && ms <= 120000) {
+    defaultTimeoutMs = ms;
+  }
+}
+
+export function getDefaultTimeout() {
+  return defaultTimeoutMs;
+}
+
 /**
  * Normalizes the API base URL from environment configuration.
  *
  * Requirements:
  * - If unset, empty, or whitespace, returns '/api' (preserving Vite dev proxy behavior).
  * - Trims whitespace and strips any trailing slashes.
+ * - In production, rejects silent fallbacks to localhost.
+ * - Protects against sensitive secrets exposed in client bundle.
  * - If the URL already ends with '/api' (case-insensitive), avoids duplicate '/api/api'.
  * - If the URL is just '/' or multiple slashes, returns '/api' (avoiding '//api').
  * - Otherwise, appends '/api' exactly once.
@@ -22,6 +59,21 @@
  * @returns {string} Normalized base URL ending with '/api'
  */
 export function normalizeApiBaseUrl(rawUrl) {
+  const isProd =
+    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD) ||
+    (typeof process !== 'undefined' && process?.env && process.env.NODE_ENV === 'production');
+
+  // Verify no sensitive keys leaked into client environment
+  if (typeof import.meta !== 'undefined' && import.meta.env) {
+    for (const key of Object.keys(import.meta.env)) {
+      if (/SECRET|PASSWORD|PRIVATE_KEY|MONGODB/i.test(key)) {
+        throw new Error(
+          `ERR_EXPOSED_SECRET_IN_CLIENT: Sensitive environment variable '${key}' detected in client bundle.`
+        );
+      }
+    }
+  }
+
   if (!rawUrl || typeof rawUrl !== 'string') {
     return '/api';
   }
@@ -29,6 +81,19 @@ export function normalizeApiBaseUrl(rawUrl) {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     return '/api';
+  }
+
+  const isBrowserLocalHost =
+    typeof window !== 'undefined' &&
+    window.location &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+  if (isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(trimmed)) {
+    if (!isBrowserLocalHost) {
+      throw new Error(
+        `ERR_INVALID_PROD_API_URL: Production VITE_API_URL cannot point to localhost on non-local deployment: ${trimmed}`
+      );
+    }
   }
 
   // Strip all trailing slashes
@@ -66,11 +131,11 @@ function getToken() {
 }
 
 /**
- * Low-level fetch wrapper.
+ * Low-level fetch wrapper with bounded timeout, signal management, and safe error parsing.
  * Automatically attaches the Bearer token if available (and not overridden).
  *
  * @param {string} path           - API path (e.g. '/health')
- * @param {RequestInit} [options] - Fetch options
+ * @param {RequestInit & { timeoutMs?: number }} [options] - Fetch options with optional timeout override
  * @param {string} [token]        - Optional explicit token (for session restore)
  * @returns {Promise<unknown>}
  */
@@ -86,16 +151,111 @@ async function request(path, options = {}, token = null) {
     ...options.headers,
   };
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  const timeoutMs =
+    typeof options.timeoutMs === 'number' && options.timeoutMs > 0
+      ? Math.min(options.timeoutMs, 120000)
+      : defaultTimeoutMs;
 
-  const data = await response.json();
+  let controller = null;
+  let timeoutId = null;
+  let didTimeout = false;
+  let signal = options.signal;
+
+  if (typeof AbortController !== 'undefined') {
+    controller = new AbortController();
+
+    if (signal) {
+      if (signal.aborted) {
+        controller.abort(signal.reason);
+      } else {
+        signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true });
+      }
+    }
+
+    timeoutId = setTimeout(() => {
+      didTimeout = true;
+      controller.abort(new Error('REQUEST_TIMEOUT'));
+    }, timeoutMs);
+
+    signal = controller.signal;
+  }
+
+  let response;
+  try {
+    const fetchOptions = { ...options };
+    delete fetchOptions.timeoutMs;
+
+    response = await fetch(url, {
+      ...fetchOptions,
+      headers,
+      signal,
+    });
+  } catch (err) {
+    if (didTimeout) {
+      throw new ApiError(
+        `Request timed out after ${timeoutMs}ms. Please check your connection and retry.`,
+        {
+          status: 408,
+          code: 'REQUEST_TIMEOUT',
+          isTimeout: true,
+        }
+      );
+    }
+
+    if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+      if (didTimeout) {
+        throw new ApiError(
+          `Request timed out after ${timeoutMs}ms. Please check your connection and retry.`,
+          {
+            status: 408,
+            code: 'REQUEST_TIMEOUT',
+            isTimeout: true,
+          }
+        );
+      }
+      throw new ApiError('Request was cancelled.', {
+        code: 'REQUEST_ABORTED',
+        isAborted: true,
+      });
+    }
+
+    throw new ApiError(
+      err.message || 'Network connection failed. Please verify your connection.',
+      {
+        code: 'NETWORK_ERROR',
+        isNetworkError: true,
+      }
+    );
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  let data;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+  } else {
+    try {
+      const text = await response.text();
+      data = text ? { message: text } : null;
+    } catch {
+      data = null;
+    }
+  }
 
   if (!response.ok) {
     const message = data?.message || `HTTP error ${response.status}`;
-    throw new Error(message);
+    throw new ApiError(message, {
+      status: response.status,
+      code: data?.code || `HTTP_${response.status}`,
+      data,
+    });
   }
 
   return data;
@@ -103,8 +263,10 @@ async function request(path, options = {}, token = null) {
 
 // ── Exported API methods ───────────────────────────────────────
 export const apiClient = {
-  // ── Configuration Introspection ──────────────────────────────
+  // ── Configuration Introspection & Timeout ────────────────────
   getBaseUrl: () => BASE_URL,
+  setTimeoutMs: (ms) => setDefaultTimeout(ms),
+  getTimeoutMs: () => getDefaultTimeout(),
 
   // ── Health ────────────────────────────────────────────────────
   getHealth: () => request('/health'),

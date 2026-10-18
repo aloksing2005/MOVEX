@@ -12,6 +12,11 @@
 
 import { useState } from 'react';
 
+const isDev = Boolean(
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV) ||
+    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true')
+);
+
 function DriverActiveTripConsole({
   activeTrip,
   socketConnected,
@@ -436,93 +441,109 @@ function DriverActiveTripConsole({
             )}
           </div>
 
-          {/* Broadcast Current Location Button */}
-          <button
-            id="btn-stream-live-location"
-            type="button"
-            onClick={onStreamCurrentLocation}
-            className="btn-ghost"
-            style={{
-              width: '100%',
-              justifyContent: 'center',
-              padding: '0.65rem',
-              minHeight: '44px',
-              fontSize: '0.85rem',
-              marginBottom: '0.75rem',
-              borderColor: 'rgba(108, 99, 255, 0.4)',
-            }}
-          >
-            Broadcast Coordinates [{Number(customLat || 0).toFixed(4)}, {Number(customLon || 0).toFixed(4)}]
-          </button>
+          {/* Telemetry Broadcasting & Simulation Controls — Gated strictly to Dev / QA builds */}
+          {isDev ? (
+            <>
+              {/* Broadcast Current Location Button */}
+              <button
+                id="btn-stream-live-location"
+                type="button"
+                onClick={onStreamCurrentLocation}
+                className="btn-ghost"
+                style={{
+                  width: '100%',
+                  justifyContent: 'center',
+                  padding: '0.65rem',
+                  minHeight: '44px',
+                  fontSize: '0.85rem',
+                  marginBottom: '0.75rem',
+                  borderColor: 'rgba(108, 99, 255, 0.4)',
+                }}
+              >
+                Broadcast Coordinates [{Number(customLat || 0).toFixed(4)}, {Number(customLon || 0).toFixed(4)}]
+              </button>
 
-          {/* Collapsible Simulation Stepper */}
-          <button
-            type="button"
-            onClick={() => setShowDevControls((prev) => !prev)}
-            style={{
-              width: '100%',
-              background: 'none',
-              border: 'none',
-              padding: '0.35rem 0',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              cursor: 'pointer',
-              color: 'var(--color-text-muted)',
-              fontSize: '0.75rem',
-            }}
-          >
-            <span>🛠️ Waypoint Stepping (Dev / QA)</span>
-            <span>{showDevControls ? '▲ Hide' : '▼ Expand'}</span>
-          </button>
+              {/* Collapsible Simulation Stepper */}
+              <button
+                type="button"
+                onClick={() => setShowDevControls((prev) => !prev)}
+                style={{
+                  width: '100%',
+                  background: 'none',
+                  border: 'none',
+                  padding: '0.35rem 0',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  cursor: 'pointer',
+                  color: 'var(--color-text-muted)',
+                  fontSize: '0.75rem',
+                }}
+              >
+                <span>🛠️ Waypoint Stepping (Dev / QA)</span>
+                <span>{showDevControls ? '▲ Hide' : '▼ Expand'}</span>
+              </button>
 
-          {showDevControls && (
+              {showDevControls && (
+                <div
+                  style={{
+                    marginTop: '0.75rem',
+                    padding: '0.85rem',
+                    background: 'rgba(0, 0, 0, 0.25)',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px dashed rgba(255, 255, 255, 0.15)',
+                  }}
+                >
+                  <p style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', marginBottom: '0.65rem' }}>
+                    Simulate vehicle movement by stepping current coordinates 25% closer to waypoints:
+                  </p>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                    <button
+                      id="btn-simulate-to-pickup"
+                      type="button"
+                      onClick={() => onSimulateStep(activeTrip.pickup, 'Pickup')}
+                      className="btn-ghost"
+                      style={{
+                        padding: '0.55rem',
+                        minHeight: '40px',
+                        fontSize: '0.78rem',
+                        justifyContent: 'center',
+                        borderColor: 'rgba(245, 158, 11, 0.35)',
+                      }}
+                    >
+                      Step 25% → Pickup
+                    </button>
+
+                    <button
+                      id="btn-simulate-to-destination"
+                      type="button"
+                      onClick={() => onSimulateStep(activeTrip.destination, 'Destination')}
+                      className="btn-ghost"
+                      style={{
+                        padding: '0.55rem',
+                        minHeight: '40px',
+                        fontSize: '0.78rem',
+                        justifyContent: 'center',
+                        borderColor: 'rgba(0, 201, 167, 0.35)',
+                      }}
+                    >
+                      Step 25% → Destination
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
             <div
               style={{
-                marginTop: '0.75rem',
-                padding: '0.85rem',
-                background: 'rgba(0, 0, 0, 0.25)',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px dashed rgba(255, 255, 255, 0.15)',
+                fontSize: '0.78rem',
+                color: 'var(--color-text-muted)',
+                lineHeight: 1.4,
+                padding: '0.25rem 0',
               }}
             >
-              <p style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', marginBottom: '0.65rem' }}>
-                Simulate vehicle movement by stepping current coordinates 25% closer to waypoints:
-              </p>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                <button
-                  id="btn-simulate-to-pickup"
-                  type="button"
-                  onClick={() => onSimulateStep(activeTrip.pickup, 'Pickup')}
-                  className="btn-ghost"
-                  style={{
-                    padding: '0.55rem',
-                    minHeight: '40px',
-                    fontSize: '0.78rem',
-                    justifyContent: 'center',
-                    borderColor: 'rgba(245, 158, 11, 0.35)',
-                  }}
-                >
-                  Step 25% → Pickup
-                </button>
-
-                <button
-                  id="btn-simulate-to-destination"
-                  type="button"
-                  onClick={() => onSimulateStep(activeTrip.destination, 'Destination')}
-                  className="btn-ghost"
-                  style={{
-                    padding: '0.55rem',
-                    minHeight: '40px',
-                    fontSize: '0.78rem',
-                    justifyContent: 'center',
-                    borderColor: 'rgba(0, 201, 167, 0.35)',
-                  }}
-                >
-                  Step 25% → Destination
-                </button>
-              </div>
+              Hardware GPS telemetry is automatically streamed to the passenger during active travel.
             </div>
           )}
         </div>

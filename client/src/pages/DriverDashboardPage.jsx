@@ -23,6 +23,8 @@ import {
   onDriverOfferRevoked,
   emitDriverLocationUpdate,
   emitDriverHeartbeat,
+  reconnectSocket,
+  onReconnectFailed,
 } from '../services/socketClient.js';
 
 import DriverHeader from '../components/driver/DriverHeader.jsx';
@@ -31,6 +33,11 @@ import DriverGpsCard from '../components/driver/DriverGpsCard.jsx';
 import DriverActiveTripConsole from '../components/driver/DriverActiveTripConsole.jsx';
 import DriverOfferFeed from '../components/driver/DriverOfferFeed.jsx';
 import DriverEmergencyCancelModal from '../components/driver/DriverEmergencyCancelModal.jsx';
+
+const isDev = Boolean(
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV) ||
+    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true')
+);
 
 function DriverDashboardPage() {
   const { user } = useAuth();
@@ -54,6 +61,7 @@ function DriverDashboardPage() {
   // Active accepted trip & Phase 6 Real-Time State
   const [activeTrip, setActiveTrip] = useState(null);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [socketExhausted, setSocketExhausted] = useState(false);
   const [lastStreamedTime, setLastStreamedTime] = useState(null);
   const [advancingStatus, setAdvancingStatus] = useState(false);
 
@@ -136,12 +144,17 @@ function DriverDashboardPage() {
     if (socket) {
       const onConnect = () => {
         setSocketConnected(true);
+        setSocketExhausted(false);
         fetchAvailableRides();
       };
       const onDisconnect = () => setSocketConnected(false);
 
       socket.on('connect', onConnect);
       socket.on('disconnect', onDisconnect);
+
+      const unsubExhausted = onReconnectFailed(() => {
+        setSocketExhausted(true);
+      });
 
       const unsubOffer = onDriverOffer((offer) => {
         const offerId = offer?.id || offer?.rideId;
@@ -166,6 +179,7 @@ function DriverDashboardPage() {
       return () => {
         socket.off('connect', onConnect);
         socket.off('disconnect', onDisconnect);
+        unsubExhausted();
         unsubOffer();
         unsubRevoked();
       };
@@ -396,8 +410,12 @@ function DriverDashboardPage() {
     }
   }
 
-  // Preset location select
+  // Preset location select (development / testing only)
   function applyPresetLocation(preset) {
+    if (!isDev) {
+      setError('City preset coordinates are only available in development environments.');
+      return;
+    }
     setCustomLat(String(preset.lat));
     setCustomLon(String(preset.lon));
     apiClient.driver
@@ -564,9 +582,9 @@ function DriverDashboardPage() {
     }
   }
 
-  // Phase 6 & Phase 7F.12: Deterministic GPS Simulation with Monotonic Timestamp
+  // Phase 6 & Phase 7F.12: Deterministic GPS Simulation with Monotonic Timestamp (development / testing only)
   async function handleSimulateStep(target, targetLabel) {
-    if (!activeTrip?.id || !target?.coordinates) return;
+    if (!isDev || !activeTrip?.id || !target?.coordinates) return;
     const currentLat = Number(customLat) || profile?.currentLocation?.latitude || 12.9716;
     const currentLon = Number(customLon) || profile?.currentLocation?.longitude || 77.5946;
     const targetLon = target.coordinates[0];
@@ -594,6 +612,12 @@ function DriverDashboardPage() {
     } catch (err) {
       setError(err.message || 'Simulation step failed.');
     }
+  }
+
+  function handleRetrySocket() {
+    setSocketExhausted(false);
+    reconnectSocket();
+    fetchAvailableRides();
   }
 
   if (loading) {
@@ -633,6 +657,52 @@ function DriverDashboardPage() {
         error={error}
         onDismissError={() => setError('')}
       />
+
+      {/* Real-time Dispatch Reconnection Exhaustion Alert */}
+      {socketExhausted && (
+        <div
+          id="driver-socket-reconnect-exhausted-banner"
+          role="alert"
+          style={{
+            padding: '0.85rem 1.15rem',
+            backgroundColor: 'rgba(239, 68, 68, 0.08)',
+            border: '1.5px solid var(--color-danger)',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--color-danger)',
+            fontSize: '0.85rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            marginTop: '1.25rem',
+            marginBottom: '1rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span>⚠️</span>
+            <span>
+              Real-time dispatch connection was lost after repeated attempts. Background REST heartbeat fallback remains active.
+            </span>
+          </div>
+          <button
+            id="driver-retry-socket-btn"
+            type="button"
+            onClick={handleRetrySocket}
+            className="btn-secondary"
+            style={{
+              fontSize: '0.8rem',
+              padding: '0.35rem 0.75rem',
+              minHeight: '36px',
+              borderColor: 'var(--color-danger)',
+              color: 'var(--color-danger)',
+              fontWeight: '700',
+            }}
+          >
+            🔄 Reconnect Dispatch
+          </button>
+        </div>
+      )}
 
       {/* Driver Metric & Stats Bar */}
       <DriverStatsBar profile={profile} />

@@ -5,9 +5,31 @@
  * and site Footer. Standardized canvas background and light palette.
  */
 
+import { Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
+
+function PageFallback() {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 'calc(100vh - 128px)',
+        color: 'var(--color-text-muted)',
+        fontFamily: 'var(--font-body)',
+        fontSize: '0.9rem',
+      }}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+        <span className="spinner-sm" aria-hidden="true" />
+        <span>Loading MOVEX…</span>
+      </div>
+    </div>
+  );
+}
 
 function MainLayout() {
   return (
@@ -25,7 +47,9 @@ function MainLayout() {
     >
       <Navbar />
       <main id="main-content" style={{ flex: 1, width: '100%' }}>
-        <Outlet />
+        <Suspense fallback={<PageFallback />}>
+          <Outlet />
+        </Suspense>
       </main>
       <Footer />
     </div>

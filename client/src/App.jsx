@@ -1,14 +1,16 @@
+import { lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import MainLayout from './layouts/MainLayout.jsx';
-import HomePage from './pages/HomePage.jsx';
-import LoginPage from './pages/LoginPage.jsx';
-import RegisterPage from './pages/RegisterPage.jsx';
-import DashboardPage from './pages/DashboardPage.jsx';
-import BookRidePage from './pages/BookRidePage.jsx';
-import MyRidesPage from './pages/MyRidesPage.jsx';
-import DriverDashboardPage from './pages/DriverDashboardPage.jsx';
-import NotFoundPage from './pages/NotFoundPage.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
+
+const HomePage = lazy(() => import('./pages/HomePage.jsx'));
+const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
+const BookRidePage = lazy(() => import('./pages/BookRidePage.jsx'));
+const MyRidesPage = lazy(() => import('./pages/MyRidesPage.jsx'));
+const DriverDashboardPage = lazy(() => import('./pages/DriverDashboardPage.jsx'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 /**
  * MOVEX — Root Application Router
