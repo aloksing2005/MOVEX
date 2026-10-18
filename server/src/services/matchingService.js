@@ -160,7 +160,14 @@ export async function rankDriversForRide(rideOrId, options = {}) {
     'currentLocation.longitude': { $ne: null },
   };
 
-  if (rejectedDriverIds.length > 0) {
+  // Phase 8.41 Boundary 1: Candidate discovery isolation for test rides
+  if (ride.isTestRide) {
+    if (!ride.targetDriver) {
+      // Fail closed: test ride without designated target driver matches 0 candidates
+      return [];
+    }
+    query.user = new mongoose.Types.ObjectId(ride.targetDriver);
+  } else if (rejectedDriverIds.length > 0) {
     query.user = { $nin: rejectedDriverIds.map((id) => new mongoose.Types.ObjectId(id)) };
   }
 
@@ -175,6 +182,11 @@ export async function rankDriversForRide(rideOrId, options = {}) {
   for (const profile of candidateProfiles) {
     // Exclude deactivated users or invalid roles
     if (!profile.user || !profile.user.isActive || profile.user.role !== 'driver') {
+      continue;
+    }
+
+    // Phase 8.41 Boundary 1 defense-in-depth: strictly enforce target driver on test rides
+    if (ride.isTestRide && (!ride.targetDriver || profile.user._id.toString() !== ride.targetDriver.toString())) {
       continue;
     }
 
@@ -280,6 +292,11 @@ export async function getAvailableRidesForDriver(driverUserId) {
     vehicleCategory: profile.vehicleCategory,
     matchedDriver: null,
     'rejectedDrivers.driver': { $ne: new mongoose.Types.ObjectId(driverUserId) },
+    // Phase 8.41 Boundary 3: Polling feed isolation. Never expose test rides unless targeted to this driver
+    $or: [
+      { isTestRide: { $ne: true } },
+      { isTestRide: true, targetDriver: new mongoose.Types.ObjectId(driverUserId) },
+    ],
   })
     .sort({ createdAt: -1 })
     .lean();
@@ -287,6 +304,11 @@ export async function getAvailableRidesForDriver(driverUserId) {
   const results = [];
 
   for (const ride of eligibleRides) {
+    // Phase 8.41 Boundary 3 defense-in-depth:
+    if (ride.isTestRide && String(ride.targetDriver) !== String(driverUserId)) {
+      continue;
+    }
+
     const pickupHasCoords = hasValidCoordinates(ride.pickup);
     const { score, distanceKm, breakdown } = calculateDriverScore(profile, ride.pickup);
 
@@ -372,9 +394,18 @@ export async function dispatchOffersForRide(rideOrId) {
     return { success: true, candidateCount: 0, rideId: ride._id.toString() };
   }
 
+  // Phase 8.41 Boundary 2: Socket offer emission isolation for test rides
+  if (ride.isTestRide && !ride.targetDriver) {
+    return { success: false, candidateCount: 0, reason: 'MISSING_TEST_TARGET_DRIVER' };
+  }
+
   const { emitDriverOffer } = await import('../socket/index.js');
 
   for (const candidate of candidates) {
+    // Phase 8.41 Boundary 2 defense-in-depth:
+    if (ride.isTestRide && candidate.driverId.toString() !== ride.targetDriver.toString()) {
+      continue;
+    }
     const offerPayload = {
       id: ride._id.toString(),
       rideId: ride._id.toString(),

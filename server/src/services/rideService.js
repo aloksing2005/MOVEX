@@ -44,6 +44,8 @@ export async function createRideRequest({
   serviceAreaType,
   bookingType,
   scheduledPickupTime,
+  isTestRide = false,
+  targetDriver = null,
 }) {
   if (!passengerId) {
     throw new AppError('Authentication required to create a ride request.', 401);
@@ -145,6 +147,29 @@ export async function createRideRequest({
       ? RIDE_STATUS.SCHEDULED
       : RIDE_STATUS.REQUESTED;
 
+  // Phase 8.41 Boundary: Validate test ride isolation constraints
+  let validatedTargetDriver = null;
+  if (isTestRide) {
+    if (!targetDriver || !mongoose.Types.ObjectId.isValid(targetDriver)) {
+      throw new AppError('Valid target driver ID is required for test-mode rides.', 400);
+    }
+    const targetUser = await User.findById(targetDriver);
+    if (!targetUser || !targetUser.isActive || targetUser.role !== 'driver') {
+      throw new AppError('Target driver not found, inactive, or not a driver.', 400);
+    }
+    const targetProfile = await DriverProfile.findOne({ user: targetDriver });
+    if (!targetProfile) {
+      throw new AppError('Target driver profile not found.', 400);
+    }
+    if (targetProfile.vehicleCategory !== category) {
+      throw new AppError(
+        `Target driver vehicle category (${targetProfile.vehicleCategory}) does not match requested ride vehicle category (${category}).`,
+        400,
+      );
+    }
+    validatedTargetDriver = targetUser._id;
+  }
+
   // Persist the ride request
   const ride = await RideRequest.create({
     passenger: passengerId,
@@ -160,9 +185,48 @@ export async function createRideRequest({
     estimatedDuration: selectedCategory.estimatedDuration,
     estimatedFare: selectedCategory.estimatedFare,
     status: initialStatus,
+    isTestRide: Boolean(isTestRide),
+    targetDriver: validatedTargetDriver,
   });
 
   return ride.toSafeObject();
+}
+
+/**
+ * Creates an explicitly isolated test ride targeted to a specific driver.
+ * Strictly intended for automated tests and controlled staging verification.
+ *
+ * @param {object} params
+ * @returns {Promise<object>} Created ride request safe object
+ */
+export async function createTestRideRequest({
+  passengerId,
+  pickup,
+  destination,
+  vehicleCategory,
+  distanceKm,
+  targetDriverId,
+  serviceMode,
+  serviceAreaType,
+  bookingType,
+  scheduledPickupTime,
+}) {
+  if (!targetDriverId) {
+    throw new AppError('Target driver ID is required to create a targeted test ride.', 400);
+  }
+  return createRideRequest({
+    passengerId,
+    pickup,
+    destination,
+    vehicleCategory,
+    distanceKm,
+    serviceMode,
+    serviceAreaType,
+    bookingType,
+    scheduledPickupTime,
+    isTestRide: true,
+    targetDriver: targetDriverId,
+  });
 }
 
 /**
@@ -577,15 +641,33 @@ export async function acceptRideRequest(rideId, driverUserId) {
     throw new AppError('You previously rejected this ride request and cannot accept it.', 400);
   }
 
+  // Phase 8.41 Boundary 4: Target driver enforcement on test rides
+  if (existingRide.isTestRide) {
+    if (!existingRide.targetDriver) {
+      throw new AppError('Malformed test ride request: missing target driver.', 400);
+    }
+    if (existingRide.targetDriver.toString() !== driverUserId.toString()) {
+      throw new AppError('This ride request is restricted to an explicitly designated test driver.', 403);
+    }
+  }
+
   // 4. Atomic conditional update to prevent double-assignment race conditions
+  const updateFilter = {
+    _id: rideId,
+    status: RIDE_STATUS.MATCHING,
+    matchedDriver: null,
+    vehicleCategory: profile.vehicleCategory,
+    'rejectedDrivers.driver': { $ne: new mongoose.Types.ObjectId(driverUserId) },
+  };
+
+  // Phase 8.41 Boundary 4: Atomic concurrency lock ensuring target driver match
+  if (existingRide.isTestRide) {
+    updateFilter.isTestRide = true;
+    updateFilter.targetDriver = new mongoose.Types.ObjectId(driverUserId);
+  }
+
   const updatedRide = await RideRequest.findOneAndUpdate(
-    {
-      _id: rideId,
-      status: RIDE_STATUS.MATCHING,
-      matchedDriver: null,
-      vehicleCategory: profile.vehicleCategory,
-      'rejectedDrivers.driver': { $ne: new mongoose.Types.ObjectId(driverUserId) },
-    },
+    updateFilter,
     {
       $set: {
         status: RIDE_STATUS.ACCEPTED,

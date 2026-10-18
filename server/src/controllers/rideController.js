@@ -156,6 +156,11 @@ export async function estimateRide(req, res, next) {
  */
 export async function createRide(req, res, next) {
   try {
+    // Phase 8.41 Security Boundary: Untrusted passenger requests cannot set test dispatch fields
+    if (req.body?.isTestRide !== undefined || req.body?.targetDriver !== undefined) {
+      throw new AppError('Setting test dispatch isolation fields directly is not permitted.', 403);
+    }
+
     const {
       pickup,
       destination,

@@ -214,6 +214,20 @@ const rideRequestSchema = new mongoose.Schema(
       default: null,
     },
 
+    // ── Phase 8.41 Targeted test dispatch isolation fields ──────────────
+    isTestRide: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    targetDriver: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
+
     // ── Future matching engine & telematics compatibility fields ─────────
     matchedDriver: {
       type: mongoose.Schema.Types.ObjectId,
@@ -452,6 +466,8 @@ rideRequestSchema.methods.toSafeObject = function () {
     tripStartedAt: this.tripStartedAt,
     completedAt: this.completedAt,
     lastDriverLocation: this.lastDriverLocation,
+    isTestRide: Boolean(this.isTestRide),
+    targetDriver: this.targetDriver || null,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };
