@@ -172,7 +172,7 @@ function CancellationModal({
           >
             Are you sure you want to cancel your ride request{' '}
             {rideRefId && <strong>#{String(rideRefId).slice(-6).toUpperCase()}</strong>}?
-            Cancellation is free of charge while in the dispatch queue.
+            Cancellation incurs no penalty while in the dispatch queue.
           </p>
 
           {/* Actionable Error Alert */}

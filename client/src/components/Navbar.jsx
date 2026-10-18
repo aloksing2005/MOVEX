@@ -42,18 +42,35 @@ function Navbar() {
   }
 
   return (
-    <nav
-      id="main-nav"
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 100,
-        backgroundColor: '#ffffff',
-        borderBottom: '1px solid var(--color-brand-border)',
-        boxShadow: 'var(--shadow-sm)',
-        width: '100%',
-      }}
-    >
+    <header style={{ position: 'sticky', top: 0, zIndex: 100, width: '100%' }}>
+      {/* Persistent Demo Notice Banner (Phase 8.57) */}
+      <aside
+        id="demo-environment-banner"
+        aria-label="Demonstration Notice"
+        style={{
+          backgroundColor: '#fffbeb',
+          borderBottom: '1px solid #fde68a',
+          padding: '0.45rem 1rem',
+          textAlign: 'center',
+          fontSize: '0.8rem',
+          color: '#92400e',
+          fontWeight: '500',
+          lineHeight: '1.4',
+        }}
+      >
+        <strong style={{ fontWeight: '700', marginRight: '0.4rem' }}>[DEMO ENVIRONMENT]</strong>
+        Demonstration environment — public ride booking is disabled. Fare values are estimates; no payment is processed.
+      </aside>
+
+      <nav
+        id="main-nav"
+        style={{
+          backgroundColor: '#ffffff',
+          borderBottom: '1px solid var(--color-brand-border)',
+          boxShadow: 'var(--shadow-sm)',
+          width: '100%',
+        }}
+      >
       <div
         style={{
           maxWidth: '1200px',
@@ -355,7 +372,8 @@ function Navbar() {
         </div>
       )}
     </nav>
-  );
+  </header>
+);
 }
 
 export default Navbar;

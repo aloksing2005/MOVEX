@@ -267,7 +267,7 @@ function ActiveRideTracking({
 
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
-            {isCompleted ? 'Final Fare' : 'Estimated Fare'}
+            {isCompleted ? 'Trip Fare (Estimate)' : 'Estimated Fare'}
           </div>
           <div
             style={{
@@ -621,7 +621,7 @@ function ActiveRideTracking({
                 {activeRide.status === 'ACCEPTED' && 'Your driver is preparing to head towards your pickup location.'}
                 {activeRide.status === 'ARRIVING' && 'Driver is en route to your designated pickup point.'}
                 {activeRide.status === 'IN_PROGRESS' && 'Travelling towards your destination. Have a safe journey!'}
-                {isCompleted && `Trip completed. Authoritative Fare: ₹${activeRide.actualFare || activeRide.estimatedFare}`}
+                {isCompleted && `Journey completed. Estimated fare: ₹${activeRide.actualFare || activeRide.estimatedFare} (Demo trip — no payment processed)`}
               </div>
             </div>
           </div>

@@ -14,6 +14,7 @@ import {
   transitionRideToMatching,
 } from '../services/rideService.js';
 import { AppError } from '../utils/AppError.js';
+import { config } from '../config/env.js';
 
 /**
  * Validates and resolves top-level vs nested location references,
@@ -159,6 +160,15 @@ export async function createRide(req, res, next) {
     // Phase 8.41 Security Boundary: Untrusted passenger requests cannot set test dispatch fields
     if (req.body?.isTestRide !== undefined || req.body?.targetDriver !== undefined) {
       throw new AppError('Setting test dispatch isolation fields directly is not permitted.', 403);
+    }
+
+    // Phase 8.57 Demo Gate: Block public ride booking in demo mode
+    if (config.demoMode) {
+      throw new AppError(
+        'Public ride booking is disabled in demonstration mode. Live ride requests are not accepted at this time.',
+        403,
+        'ERR_DEMO_MODE_PUBLIC_RIDES_DISABLED'
+      );
     }
 
     const {

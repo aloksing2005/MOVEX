@@ -152,6 +152,40 @@ export function parseTrustProxy(isProduction, raw = process.env.TRUST_PROXY) {
   throw err;
 }
 
+/**
+ * Parses and validates the DEMO_MODE boolean flag.
+ *
+ * Rules:
+ *  - 'true', '1', 'yes', true  -> true
+ *  - 'false', '0', 'no', false -> false
+ *  - Absent / empty string:
+ *      * In production: FAILS SAFE to true (demo mode active / public rides blocked)
+ *      * In development/test: defaults to false (unrestricted local development)
+ *  - Non-empty invalid string (e.g. 'maybe', '2'):
+ *      * Throws fatal ERR_INVALID_DEMO_MODE_CONFIG to prevent misconfigurations
+ *
+ * @param {string|boolean|undefined} [raw=process.env.DEMO_MODE]
+ * @param {boolean} [isProd=isProduction]
+ * @returns {boolean}
+ */
+export function parseDemoMode(raw = process.env.DEMO_MODE, isProd = isProduction) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return Boolean(isProd);
+  }
+  if (typeof raw === 'boolean') {
+    return raw;
+  }
+  const val = String(raw).trim().toLowerCase();
+  if (['true', '1', 'yes'].includes(val)) return true;
+  if (['false', '0', 'no'].includes(val)) return false;
+
+  const msg = `FATAL: Invalid environment variable DEMO_MODE. Expected boolean ('true' or 'false'), received '${raw}'.`;
+  console.error(`❌ ${msg}`);
+  const err = new Error(msg);
+  err.code = 'ERR_INVALID_DEMO_MODE_CONFIG';
+  throw err;
+}
+
 const nodeEnv = parseNodeEnv();
 const isProduction = nodeEnv === 'production';
 
@@ -174,6 +208,7 @@ const driverLocationWindowResolved = resolveAliasedEnv(
 
 export const config = {
   nodeEnv,
+  demoMode: parseDemoMode(process.env.DEMO_MODE, isProduction),
   port: parsePositiveInt(process.env.PORT, 5000, 'PORT'),
 
   // ── Database ──────────────────────────────────────────────────

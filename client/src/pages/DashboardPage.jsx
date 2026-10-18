@@ -368,7 +368,7 @@ function DashboardPage() {
                 )}
               </div>
               <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.5' }}>
-                Track live active requests, inspect completed trip receipts, or rebook favorite routes.
+                Track live active requests, inspect completed trip records, or rebook favorite routes.
               </div>
             </div>
             <div

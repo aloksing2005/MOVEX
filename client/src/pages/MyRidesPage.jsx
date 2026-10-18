@@ -247,7 +247,7 @@ function MyRidesPage() {
             My <span className="text-gradient">Rides</span>
           </h1>
           <p style={{ color: 'var(--color-text-muted)', fontSize: '0.95rem' }}>
-            Inspect active trip telemetry, past journeys, transparent receipts, and booking recovery.
+            Inspect active trip telemetry, past journeys, transparent trip records, and booking recovery.
           </p>
         </div>
 
@@ -590,6 +590,9 @@ function MyRidesPage() {
 
                   {/* Fare Display */}
                   <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+                      Estimated Fare
+                    </div>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.35rem', justifyContent: 'flex-end' }}>
                       <span
                         style={{

@@ -233,7 +233,7 @@ function DriverActiveTripConsole({
         </div>
 
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Guaranteed Fare</div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Estimated Fare</div>
           <div style={{ fontSize: '1.45rem', fontWeight: '800', color: 'var(--color-brand-secondary)', fontFamily: 'var(--font-heading)' }}>
             ₹{activeTrip.estimatedFare}
           </div>
@@ -396,7 +396,7 @@ function DriverActiveTripConsole({
               Journey Successfully Completed!
             </div>
             <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
-              Fare ₹{activeTrip.estimatedFare} recorded to your driver account records.
+              Demo trip completed. Estimated tariff: ₹{activeTrip.estimatedFare} (No payment processed).
             </p>
             <button
               id="btn-dismiss-completed"

@@ -407,7 +407,7 @@ function BookRidePage() {
     } catch (err) {
       if (err.isTimeout) {
         setSubmitError(
-          'Booking request timed out while waiting for server confirmation. The server may still be processing your booking. To prevent duplicate charges or bookings, please check your Ride History or refresh before retrying.'
+          'Booking request timed out while waiting for server confirmation. The server may still be processing your booking. To prevent duplicate ride requests, please check your Ride History or refresh before retrying.'
         );
       } else if (err.isNetworkError) {
         setSubmitError(

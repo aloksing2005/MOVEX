@@ -50,6 +50,7 @@ export function errorHandler(err, req, res, _next) {
   const payload = {
     success: false,
     message,
+    ...(err.code && typeof err.code === 'string' && { code: err.code, error: err.code }),
     ...(config.nodeEnv === 'development' && { stack: err.stack }),
   };
 

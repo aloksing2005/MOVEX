@@ -361,7 +361,7 @@ function TripReviewStep({
           }}
         >
           <div style={{ fontWeight: '700', fontSize: '0.95rem', color: 'var(--color-text-primary)' }}>
-            Trip Summary & Fare Lock
+            Trip Summary & Fare Estimate
           </div>
           <span
             style={{
@@ -523,7 +523,7 @@ function TripReviewStep({
       >
         <span style={{ fontSize: '1.1rem' }}>✓</span>
         <div>
-          <strong>Free Cancellation:</strong> You can cancel free of charge while your ride is in REQUESTED or MATCHING status before driver arrival.
+          <strong>Cancellation Policy:</strong> You may cancel without penalty while your ride is in REQUESTED or MATCHING status before driver arrival.
         </div>
       </div>
 
