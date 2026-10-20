@@ -128,7 +128,7 @@ export async function estimateRide(req, res, next) {
       destLandmark,
     });
 
-    const estimates = getFareEstimates({
+    const estimates = await getFareEstimates({
       pickup: resolvedPickup,
       destination: resolvedDestination,
       distanceKm,

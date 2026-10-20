@@ -11,6 +11,7 @@
  */
 
 import { useState } from 'react';
+import BookingMapView from './BookingMapView.jsx';
 
 const QUICK_LOCATIONS = [
   { name: 'Indiranagar Metro Station', lat: 12.9784, lon: 77.6408 },
@@ -66,6 +67,9 @@ function BookingRouteStep({
   serviceMode,
   setServiceMode,
   onNext,
+  estimates = null,
+  estimating = false,
+  routeGeometry = null,
 }) {
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoMessage, setGeoMessage] = useState({ text: '', type: '' });
@@ -73,6 +77,29 @@ function BookingRouteStep({
     Boolean(pickupLandmark || destLandmark || pickupInstructions)
   );
   const [stepError, setStepError] = useState('');
+  const [mapSelectionMode, setMapSelectionMode] = useState('VIEW_ONLY'); // 'VIEW_ONLY' | 'SELECT_PICKUP' | 'SELECT_DEST'
+  const [pinNotice, setPinNotice] = useState(null);
+
+  // ── Map Click-to-Pin Handler (Phase 9.4) ────────────────────────
+  function handleMapSelectCoords(coords, mode) {
+    if (mode === 'SELECT_PICKUP') {
+      setPickupCoords(coords);
+      setPickupAddress(`Pinned Pickup (${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)})`);
+      setPinNotice({
+        type: 'pickup',
+        text: `Pickup coordinates pinned at [${coords.lat}, ${coords.lon}]. Address field updated — please refine street name/building if needed.`,
+      });
+      setStepError('');
+    } else if (mode === 'SELECT_DEST') {
+      setDestCoords(coords);
+      setDestAddress(`Pinned Destination (${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)})`);
+      setPinNotice({
+        type: 'dest',
+        text: `Destination coordinates pinned at [${coords.lat}, ${coords.lon}]. Address field updated — please refine street name/building if needed.`,
+      });
+      setStepError('');
+    }
+  }
 
   // ── Browser Geolocation ─────────────────────────────────────────
   function handleUseCurrentLocation() {
@@ -489,6 +516,180 @@ function BookingRouteStep({
             {geoMessage.text}
           </div>
         )}
+
+        {/* Interactive Route Preview & Click-to-Pin Map (Phase 9.4) */}
+        <div style={{ marginBottom: '1.5rem' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+              marginBottom: '0.5rem',
+            }}
+          >
+            <div>
+              <span
+                style={{
+                  fontSize: '0.8rem',
+                  fontWeight: '700',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
+                Interactive Route Map
+              </span>
+              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: '0.1rem' }}>
+                {mapSelectionMode === 'VIEW_ONLY'
+                  ? 'Map navigation only. Clicks will not move pins.'
+                  : mapSelectionMode === 'SELECT_PICKUP'
+                  ? 'Click map to place Green Pickup Pin (P).'
+                  : 'Click map to place Red Destination Pin (D).'}
+              </div>
+            </div>
+
+            {/* Selection Mode Controls */}
+            <div
+              role="group"
+              aria-label="Map pin selection mode"
+              style={{
+                display: 'inline-flex',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--color-bg-subtle)',
+                padding: '2px',
+                border: '1px solid var(--color-brand-border)',
+                gap: '2px',
+              }}
+            >
+              <button
+                type="button"
+                id="map-mode-view-only"
+                aria-pressed={mapSelectionMode === 'VIEW_ONLY'}
+                onClick={() => setMapSelectionMode('VIEW_ONLY')}
+                style={{
+                  padding: '0.3rem 0.6rem',
+                  fontSize: '0.72rem',
+                  fontWeight: mapSelectionMode === 'VIEW_ONLY' ? '700' : '500',
+                  borderRadius: 'var(--radius-sm)',
+                  border: 'none',
+                  backgroundColor: mapSelectionMode === 'VIEW_ONLY' ? '#ffffff' : 'transparent',
+                  color: mapSelectionMode === 'VIEW_ONLY' ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+                  boxShadow: mapSelectionMode === 'VIEW_ONLY' ? 'var(--shadow-sm)' : 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                }}
+              >
+                <span>👁️</span>
+                <span>View Only</span>
+              </button>
+
+              <button
+                type="button"
+                id="map-mode-select-pickup"
+                aria-pressed={mapSelectionMode === 'SELECT_PICKUP'}
+                onClick={() => setMapSelectionMode('SELECT_PICKUP')}
+                style={{
+                  padding: '0.3rem 0.6rem',
+                  fontSize: '0.72rem',
+                  fontWeight: mapSelectionMode === 'SELECT_PICKUP' ? '700' : '500',
+                  borderRadius: 'var(--radius-sm)',
+                  border: 'none',
+                  backgroundColor: mapSelectionMode === 'SELECT_PICKUP' ? '#ecfdf5' : 'transparent',
+                  color: mapSelectionMode === 'SELECT_PICKUP' ? '#059669' : 'var(--color-text-muted)',
+                  boxShadow: mapSelectionMode === 'SELECT_PICKUP' ? 'var(--shadow-sm)' : 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                }}
+              >
+                <span>🟢</span>
+                <span>Select Pickup</span>
+              </button>
+
+              <button
+                type="button"
+                id="map-mode-select-dest"
+                aria-pressed={mapSelectionMode === 'SELECT_DEST'}
+                onClick={() => setMapSelectionMode('SELECT_DEST')}
+                style={{
+                  padding: '0.3rem 0.6rem',
+                  fontSize: '0.72rem',
+                  fontWeight: mapSelectionMode === 'SELECT_DEST' ? '700' : '500',
+                  borderRadius: 'var(--radius-sm)',
+                  border: 'none',
+                  backgroundColor: mapSelectionMode === 'SELECT_DEST' ? '#fef2f2' : 'transparent',
+                  color: mapSelectionMode === 'SELECT_DEST' ? '#dc2626' : 'var(--color-text-muted)',
+                  boxShadow: mapSelectionMode === 'SELECT_DEST' ? 'var(--shadow-sm)' : 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                }}
+              >
+                <span>🔴</span>
+                <span>Select Destination</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Pin Notice / Address Confirmation Banner */}
+          {pinNotice && (
+            <div
+              role="status"
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '0.45rem 0.75rem',
+                borderRadius: 'var(--radius-md)',
+                fontSize: '0.78rem',
+                marginBottom: '0.65rem',
+                backgroundColor: pinNotice.type === 'pickup' ? '#ecfdf5' : '#fef2f2',
+                color: pinNotice.type === 'pickup' ? '#065f46' : '#991b1b',
+                border: `1px solid ${pinNotice.type === 'pickup' ? '#a7f3d0' : '#fecaca'}`,
+              }}
+            >
+              <span>📍 {pinNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setPinNotice(null)}
+                aria-label="Dismiss notice"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '0.75rem',
+                  color: 'inherit',
+                  fontWeight: '700',
+                  marginLeft: '0.5rem',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          <BookingMapView
+            pickupCoords={pickupCoords}
+            destCoords={destCoords}
+            routeGeometry={routeGeometry || estimates?.geometry || null}
+            estimates={estimates}
+            isRouteStale={Boolean(
+              estimating ||
+              mapSelectionMode !== 'VIEW_ONLY' ||
+              (estimates?.pickup?.address && pickupAddress.trim() !== estimates.pickup.address.trim()) ||
+              (estimates?.destination?.address && destAddress.trim() !== estimates.destination.address.trim())
+            )}
+            selectionMode={mapSelectionMode}
+            onSelectCoords={handleMapSelectCoords}
+            height="280px"
+          />
+        </div>
 
         {/* Service Mode Selector */}
         <div style={{ marginBottom: '1.5rem' }}>

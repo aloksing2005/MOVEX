@@ -294,6 +294,9 @@ export const config = {
     ),
   },
 
+  // ── Routing & External Services ───────────────────────────────
+  routingServiceUrl: (process.env.ROUTING_SERVICE_URL || '').trim(),
+
   // ── Future integrations ───────────────────────────────────────
   // mapsApiKey: process.env.MAPS_API_KEY,
   // paymentSecretKey: process.env.PAYMENT_SECRET_KEY,

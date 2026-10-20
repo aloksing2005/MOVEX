@@ -308,6 +308,7 @@ function BookRidePage() {
         const res = await apiClient.rides.estimate(payload);
         setEstimates(res.data);
       } catch (err) {
+        setEstimates(null);
         setEstimateError(err.message || 'Could not calculate fare estimate.');
       } finally {
         setEstimating(false);
@@ -706,6 +707,9 @@ function BookRidePage() {
               setPickupInstructions={setPickupInstructions}
               serviceMode={serviceMode}
               setServiceMode={setServiceMode}
+              estimates={estimates}
+              estimating={estimating}
+              routeGeometry={estimates?.geometry || null}
               onNext={() => setCurrentStep(2)}
             />
           )}

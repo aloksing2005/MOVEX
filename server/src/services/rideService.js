@@ -102,7 +102,7 @@ export async function createRideRequest({
   }
 
   // Calculate fare and validate pickup / destination (including location references)
-  const estimates = getFareEstimates({
+  const estimates = await getFareEstimates({
     pickup,
     destination,
     distanceKm,

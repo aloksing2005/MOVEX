@@ -15,6 +15,8 @@ import {
   RIDE_LIMITS,
 } from '../config/fareConstants.js';
 import { AppError } from '../utils/AppError.js';
+import { calculateRoadRoute } from './routingService.js';
+import { config } from '../config/env.js';
 
 /**
  * Calculates straight-line great-circle distance between two GPS coordinates
@@ -50,16 +52,22 @@ export function calculateHaversineDistance(lat1, lon1, lat2, lon2) {
 /**
  * Resolves distance between pickup and destination.
  * Supports:
- *  1. Lat/Lon coordinates on both endpoints
- *  2. Explicitly supplied distanceKm
- *  3. Fallback demo prototype distance when only address text is provided
+ *  1. Explicitly supplied manualDistanceKm
+ *  2. Opt-in road routing when config.routingServiceUrl is configured
+ *  3. Fallback to Haversine * detour factor when routing is unavailable or fails
+ *  4. Fallback demo prototype distance when coordinates are absent
  *
  * @param {object} pickup
  * @param {object} destination
  * @param {number} [manualDistanceKm]
- * @returns {{ distanceKm: number, isPrototypeDistance: boolean }}
+ * @param {object} [options]
+ * @param {string} [options.baseUrl] - Base URL of routing engine (overrides config.routingServiceUrl)
+ * @param {number} [options.timeoutMs] - Request timeout in milliseconds
+ * @param {Function} [options.fetchFn] - Custom fetch function for dependency injection / mocking
+ * @param {boolean} [options.useRouting] - Set to false to disable routing lookup explicitly
+ * @returns {object|Promise<object>} Distance resolution object (or Thenable Promise when async routing is invoked)
  */
-export function resolveDistance(pickup, destination, manualDistanceKm) {
+export function resolveDistance(pickup, destination, manualDistanceKm, options = {}) {
   if (manualDistanceKm !== undefined && manualDistanceKm !== null) {
     const d = Number(manualDistanceKm);
     if (isNaN(d) || d < RIDE_LIMITS.MIN_DISTANCE_KM || d > RIDE_LIMITS.MAX_DISTANCE_KM) {
@@ -68,7 +76,14 @@ export function resolveDistance(pickup, destination, manualDistanceKm) {
         400,
       );
     }
-    return { distanceKm: Math.round(d * 10) / 10, isPrototypeDistance: false };
+    return {
+      distanceKm: Math.round(d * 10) / 10,
+      isPrototypeDistance: false,
+      source: 'MANUAL',
+      distanceType: 'MANUAL',
+      fallback: false,
+      geometry: null,
+    };
   }
 
   const hasPickupCoords =
@@ -85,27 +100,92 @@ export function resolveDistance(pickup, destination, manualDistanceKm) {
     !isNaN(destination.latitude) &&
     !isNaN(destination.longitude);
 
-  if (hasPickupCoords && hasDestCoords) {
-    const d = calculateHaversineDistance(
-      pickup.latitude,
-      pickup.longitude,
-      destination.latitude,
-      destination.longitude,
-    );
-
-    const bounded = Math.max(
-      RIDE_LIMITS.MIN_DISTANCE_KM,
-      Math.min(RIDE_LIMITS.MAX_DISTANCE_KM, d),
-    );
-
-    return { distanceKm: bounded, isPrototypeDistance: false };
+  if (!hasPickupCoords || !hasDestCoords) {
+    return {
+      distanceKm: RIDE_LIMITS.DEFAULT_PROTOTYPE_DISTANCE_KM,
+      isPrototypeDistance: true,
+      source: 'PROTOTYPE_FALLBACK',
+      distanceType: 'PROTOTYPE_FALLBACK',
+      fallback: true,
+      geometry: null,
+    };
   }
 
-  // Prototype fallback when no coordinates are supplied
-  return {
-    distanceKm: RIDE_LIMITS.DEFAULT_PROTOTYPE_DISTANCE_KM,
-    isPrototypeDistance: true,
+  const d = calculateHaversineDistance(
+    pickup.latitude,
+    pickup.longitude,
+    destination.latitude,
+    destination.longitude,
+  );
+
+  const bounded = Math.max(
+    RIDE_LIMITS.MIN_DISTANCE_KM,
+    Math.min(RIDE_LIMITS.MAX_DISTANCE_KM, d),
+  );
+
+  const fallbackResult = {
+    distanceKm: bounded,
+    isPrototypeDistance: false,
+    source: 'HAVERSINE_DETOUR',
+    distanceType: 'COORDINATE_GEOMETRY',
+    fallback: true,
+    geometry: null,
   };
+
+  const rawBaseUrl = options.baseUrl ?? config.routingServiceUrl;
+  const isRoutingConfigured = Boolean(
+    rawBaseUrl && typeof rawBaseUrl === 'string' && rawBaseUrl.trim(),
+  );
+  const isRoutingEnabled = options.useRouting !== false && isRoutingConfigured;
+
+  if (!isRoutingEnabled) {
+    return fallbackResult;
+  }
+
+  const promise = (async () => {
+    try {
+      const roadRoute = await calculateRoadRoute(
+        { latitude: pickup.latitude, longitude: pickup.longitude },
+        { latitude: destination.latitude, longitude: destination.longitude },
+        {
+          baseUrl: rawBaseUrl,
+          timeoutMs: options.timeoutMs,
+          fetchFn: options.fetchFn,
+        },
+      );
+
+      if (
+        roadRoute &&
+        roadRoute.success === true &&
+        !roadRoute.fallback &&
+        typeof roadRoute.distanceKm === 'number' &&
+        !isNaN(roadRoute.distanceKm)
+      ) {
+        return {
+          distanceKm: roadRoute.distanceKm,
+          durationMinutes: roadRoute.durationMinutes,
+          geometry: roadRoute.geometry || null,
+          isPrototypeDistance: false,
+          source: 'OSRM',
+          distanceType: 'ROAD_ROUTING',
+          fallback: false,
+        };
+      }
+      return fallbackResult;
+    } catch {
+      return fallbackResult;
+    }
+  })();
+
+  Object.assign(promise, fallbackResult);
+  return promise;
+}
+
+/**
+ * Explicit async variant of resolveDistance.
+ */
+export async function resolveRouteDistance(pickup, destination, manualDistanceKm, options = {}) {
+  return await resolveDistance(pickup, destination, manualDistanceKm, options);
 }
 
 /**
@@ -215,6 +295,7 @@ export function getFareEstimates({
   serviceMode,
   bookingType,
   scheduledPickupTime,
+  routingOptions,
 }) {
   if (!pickup || typeof pickup !== 'object' || Array.isArray(pickup)) {
     throw new AppError('Pickup location must be an object with an address.', 400);
@@ -322,47 +403,7 @@ export function getFareEstimates({
     }
   }
 
-  const { distanceKm: resolvedDistance, isPrototypeDistance } = resolveDistance(
-    pickup,
-    destination,
-    distanceKm,
-  );
-
-  const estimates = {};
-  for (const cat of VEHICLE_CATEGORY_LIST) {
-    estimates[cat] = calculateFareForCategory(cat, resolvedDistance);
-  }
-
-  const result = {
-    pickup: {
-      address: pickup.address.trim(),
-      landmark: pickup.landmark ? pickup.landmark.trim() : null,
-      locality: pickup.locality ? pickup.locality.trim() : null,
-      instructions: pickup.instructions ? pickup.instructions.trim() : null,
-      latitude: pickup.latitude ?? null,
-      longitude: pickup.longitude ?? null,
-    },
-    destination: {
-      address: destination.address.trim(),
-      landmark: destination.landmark ? destination.landmark.trim() : null,
-      locality: destination.locality ? destination.locality.trim() : null,
-      instructions: destination.instructions ? destination.instructions.trim() : null,
-      latitude: destination.latitude ?? null,
-      longitude: destination.longitude ?? null,
-    },
-    serviceAreaType: resolvedServiceMode,
-    serviceMode: resolvedServiceMode,
-    bookingType: resolvedBookingType,
-    scheduledPickupTime: scheduledPickupTime || null,
-    estimatedDistance: resolvedDistance,
-    isPrototypeDistance,
-    distanceType: isPrototypeDistance ? 'PROTOTYPE_FALLBACK' : 'COORDINATE_GEOMETRY',
-    note: isPrototypeDistance
-      ? 'Estimated distance based on prototype benchmark (6.5 km) because coordinates were not supplied. Not a verified road route distance.'
-      : 'Distance calculated via coordinate geometry with urban route curvature factor.',
-    estimates,
-  };
-
+  // Validate vehicle category eagerly if provided
   if (vehicleCategory) {
     const upperCategory = vehicleCategory.toUpperCase();
     if (!VEHICLE_CATEGORY_LIST.includes(upperCategory)) {
@@ -371,8 +412,92 @@ export function getFareEstimates({
         400,
       );
     }
-    result.selected = estimates[upperCategory];
   }
 
-  return result;
+  const distanceResolution = resolveDistance(
+    pickup,
+    destination,
+    distanceKm,
+    routingOptions || {},
+  );
+
+  const buildEstimateResponse = (resolved) => {
+    const resolvedDistance = resolved.distanceKm;
+    const isPrototypeDistance = resolved.isPrototypeDistance;
+    const distanceType = resolved.distanceType;
+
+    const estimates = {};
+    for (const cat of VEHICLE_CATEGORY_LIST) {
+      estimates[cat] = calculateFareForCategory(cat, resolvedDistance);
+    }
+
+    const note = isPrototypeDistance
+      ? 'Estimated distance based on prototype benchmark (6.5 km) because coordinates were not supplied. Not a verified road route distance.'
+      : resolved.source === 'OSRM'
+      ? 'Distance calculated via verified road network routing.'
+      : 'Distance calculated via coordinate geometry with urban route curvature factor.';
+
+    const result = {
+      pickup: {
+        address: pickup.address.trim(),
+        landmark: pickup.landmark ? pickup.landmark.trim() : null,
+        locality: pickup.locality ? pickup.locality.trim() : null,
+        instructions: pickup.instructions ? pickup.instructions.trim() : null,
+        latitude: pickup.latitude ?? null,
+        longitude: pickup.longitude ?? null,
+      },
+      destination: {
+        address: destination.address.trim(),
+        landmark: destination.landmark ? destination.landmark.trim() : null,
+        locality: destination.locality ? destination.locality.trim() : null,
+        instructions: destination.instructions ? destination.instructions.trim() : null,
+        latitude: destination.latitude ?? null,
+        longitude: destination.longitude ?? null,
+      },
+      serviceAreaType: resolvedServiceMode,
+      serviceMode: resolvedServiceMode,
+      bookingType: resolvedBookingType,
+      scheduledPickupTime: scheduledPickupTime || null,
+      estimatedDistance: resolvedDistance,
+      isPrototypeDistance,
+      distanceType,
+      note,
+      estimates,
+    };
+
+    if (resolved.geometry !== undefined && resolved.geometry !== null) {
+      result.geometry = resolved.geometry;
+    }
+
+    if (vehicleCategory) {
+      const upperCategory = vehicleCategory.toUpperCase();
+      result.selected = estimates[upperCategory];
+    }
+
+    return result;
+  };
+
+  if (typeof distanceResolution?.then !== 'function') {
+    return buildEstimateResponse(distanceResolution);
+  }
+
+  const syncFallback = buildEstimateResponse(distanceResolution);
+  const promise = (async () => {
+    try {
+      const resolved = await distanceResolution;
+      return buildEstimateResponse(resolved);
+    } catch {
+      return syncFallback;
+    }
+  })();
+
+  Object.assign(promise, syncFallback);
+  return promise;
+}
+
+/**
+ * Explicit async variant of getFareEstimates.
+ */
+export async function getFareEstimatesAsync(params) {
+  return await getFareEstimates(params);
 }
