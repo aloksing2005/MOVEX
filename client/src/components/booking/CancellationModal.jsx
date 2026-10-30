@@ -22,10 +22,16 @@ function CancellationModal({
   isOpen,
   onClose,
   onConfirmCancel,
+  onConfirm,
   cancelling,
   cancelError,
+  apiError,
   rideRefId,
+  rideId,
 }) {
+  const handleConfirm = onConfirmCancel || onConfirm;
+  const effectiveError = cancelError || apiError;
+  const effectiveRideRefId = rideRefId || rideId;
   const [selectedReason, setSelectedReason] = useState(CANCEL_REASONS[0]);
   const [customReason, setCustomReason] = useState('');
   const dialogRef = useRef(null);
@@ -68,7 +74,9 @@ function CancellationModal({
         ? `Cancelled by passenger: ${customReason.trim()}`
         : `Cancelled by passenger: ${selectedReason}`;
 
-    onConfirmCancel(finalReason);
+    if (typeof handleConfirm === 'function') {
+      handleConfirm(finalReason);
+    }
   }
 
   return (
@@ -171,12 +179,12 @@ function CancellationModal({
             }}
           >
             Are you sure you want to cancel your ride request{' '}
-            {rideRefId && <strong>#{String(rideRefId).slice(-6).toUpperCase()}</strong>}?
+            {effectiveRideRefId && <strong>#{String(effectiveRideRefId).slice(-6).toUpperCase()}</strong>}?
             Cancellation incurs no penalty while in the dispatch queue.
           </p>
 
           {/* Actionable Error Alert */}
-          {cancelError && (
+          {effectiveError && (
             <div
               role="alert"
               style={{
@@ -194,7 +202,7 @@ function CancellationModal({
             >
               <span>⚠️</span>
               <div>
-                <strong>Cancellation failed:</strong> {cancelError}
+                <strong>Cancellation failed:</strong> {effectiveError}
                 <div style={{ fontSize: '0.78rem', marginTop: '0.25rem' }}>
                   Please try again or refresh to view updated ride status.
                 </div>

@@ -938,9 +938,12 @@ function MyRidesPage() {
           setCancelModalRide(null);
           setCancelModalError('');
         }}
+        onConfirmCancel={handleConfirmCancel}
         onConfirm={handleConfirmCancel}
         cancelling={cancellingId === cancelModalRide?.id}
+        rideRefId={cancelModalRide?.id}
         rideId={cancelModalRide?.id}
+        cancelError={cancelModalError}
         apiError={cancelModalError}
       />
     </div>
