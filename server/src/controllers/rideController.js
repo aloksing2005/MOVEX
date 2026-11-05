@@ -111,6 +111,7 @@ export async function estimateRide(req, res, next) {
       destination,
       distanceKm,
       vehicleCategory,
+      serviceType,
       serviceMode,
       serviceAreaType,
       bookingType,
@@ -133,6 +134,7 @@ export async function estimateRide(req, res, next) {
       destination: resolvedDestination,
       distanceKm,
       vehicleCategory,
+      serviceType,
       serviceMode,
       serviceAreaType,
       bookingType,
@@ -175,6 +177,9 @@ export async function createRide(req, res, next) {
       pickup,
       destination,
       vehicleCategory,
+      serviceType,
+      shiftingDetails,
+      parcelDetails,
       distanceKm,
       serviceMode,
       serviceAreaType,
@@ -198,6 +203,9 @@ export async function createRide(req, res, next) {
       pickup: resolvedPickup,
       destination: resolvedDestination,
       vehicleCategory,
+      serviceType,
+      shiftingDetails,
+      parcelDetails,
       distanceKm,
       serviceMode,
       serviceAreaType,
@@ -223,9 +231,9 @@ export async function createRide(req, res, next) {
  */
 export async function getMyRides(req, res, next) {
   try {
-    const { status } = req.query;
+    const { status, serviceType } = req.query;
 
-    const rides = await getPassengerRides(req.user.id, { status });
+    const rides = await getPassengerRides(req.user.id, { status, serviceType });
 
     res.status(200).json({
       success: true,

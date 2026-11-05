@@ -16,10 +16,22 @@ import RideRequest, {
 } from '../models/RideRequest.js';
 import User from '../models/User.js';
 import DriverProfile from '../models/DriverProfile.js';
-import { getFareEstimates } from './fareService.js';
-import { VEHICLE_CATEGORY_LIST } from '../config/fareConstants.js';
+import {
+  VEHICLE_CATEGORIES,
+  VEHICLE_CATEGORY_LIST,
+  SERVICE_TYPES,
+  SERVICE_TYPE_LIST,
+  FARE_CONFIG,
+  PARCEL_LIMITS,
+  PARCEL_CATEGORIES,
+  PACKAGE_SIZES,
+  SHIFTING_TYPES,
+  normalizeVehicleCategory,
+} from '../config/fareConstants.js';
 import { VALID_FORWARD_STATUS_TRANSITIONS } from '../config/socketConstants.js';
 import { AppError } from '../utils/AppError.js';
+
+const INDIAN_PHONE_REGEX = /^[6-9]\d{9}$/;
 
 /**
  * Creates a new ride request for an authenticated passenger.
@@ -39,6 +51,9 @@ export async function createRideRequest({
   pickup,
   destination,
   vehicleCategory,
+  serviceType,
+  shiftingDetails,
+  parcelDetails,
   distanceKm,
   serviceMode,
   serviceAreaType,
@@ -57,6 +72,19 @@ export async function createRideRequest({
     throw new AppError('Passenger account not found or deactivated.', 404);
   }
 
+  // Validate service type (RIDE, ROOM_SHIFTING, PARCEL)
+  let normalizedServiceType = SERVICE_TYPES.RIDE;
+  if (serviceType !== undefined && serviceType !== null) {
+    const stUpper = String(serviceType).trim().toUpperCase();
+    if (!SERVICE_TYPE_LIST.includes(stUpper)) {
+      throw new AppError(
+        `Invalid service type '${serviceType}'. Allowed types: ${SERVICE_TYPE_LIST.join(', ')}`,
+        400,
+      );
+    }
+    normalizedServiceType = stUpper;
+  }
+
   // Validate vehicle category
   if (!vehicleCategory) {
     throw new AppError(
@@ -65,12 +93,108 @@ export async function createRideRequest({
     );
   }
 
-  const category = vehicleCategory.toUpperCase();
-  if (!VEHICLE_CATEGORY_LIST.includes(category)) {
+  const category = normalizeVehicleCategory(vehicleCategory);
+  if (!category || !VEHICLE_CATEGORY_LIST.includes(category)) {
     throw new AppError(
       `Invalid vehicle category '${vehicleCategory}'. Allowed categories: ${VEHICLE_CATEGORY_LIST.join(', ')}`,
       400,
     );
+  }
+
+  // Check vehicle category eligibility for requested service type
+  const catFareConfig = FARE_CONFIG[category];
+  if (catFareConfig?.eligibleServices && !catFareConfig.eligibleServices.includes(normalizedServiceType)) {
+    const allowed = Object.keys(FARE_CONFIG).filter(
+      (c) => FARE_CONFIG[c]?.eligibleServices?.includes(normalizedServiceType),
+    );
+    throw new AppError(
+      `Vehicle category '${category}' is not eligible for service '${normalizedServiceType}'. Eligible categories: ${allowed.join(', ')}`,
+      400,
+    );
+  }
+
+  // Validate Room Shifting details if serviceType is ROOM_SHIFTING
+  let validatedShiftingDetails = null;
+  if (normalizedServiceType === SERVICE_TYPES.ROOM_SHIFTING) {
+    if (category !== VEHICLE_CATEGORIES.MINI_TRUCK) {
+      throw new AppError(
+        `Room shifting requests must be booked with ${VEHICLE_CATEGORIES.MINI_TRUCK}.`,
+        400,
+      );
+    }
+    const pickupContact = shiftingDetails?.pickupContact || {};
+    const deliveryContact = shiftingDetails?.deliveryContact || {};
+    if (!pickupContact.name || typeof pickupContact.name !== 'string' || !pickupContact.name.trim()) {
+      throw new AppError('Pickup contact person name is required for room shifting.', 400);
+    }
+    if (!pickupContact.phone || !INDIAN_PHONE_REGEX.test(String(pickupContact.phone).trim())) {
+      throw new AppError('Valid 10-digit Indian mobile number required for pickup contact.', 400);
+    }
+    if (!deliveryContact.name || typeof deliveryContact.name !== 'string' || !deliveryContact.name.trim()) {
+      throw new AppError('Delivery contact person name is required for room shifting.', 400);
+    }
+    if (!deliveryContact.phone || !INDIAN_PHONE_REGEX.test(String(deliveryContact.phone).trim())) {
+      throw new AppError('Valid 10-digit Indian mobile number required for delivery contact.', 400);
+    }
+
+    validatedShiftingDetails = {
+      shiftingType: shiftingDetails.shiftingType || SHIFTING_TYPES.ONE_BHK,
+      itemsChecklist: Array.isArray(shiftingDetails.itemsChecklist) ? shiftingDetails.itemsChecklist : [],
+      pickupFloor: Number(shiftingDetails.pickupFloor) || 0,
+      pickupHasLift: Boolean(shiftingDetails.pickupHasLift),
+      deliveryFloor: Number(shiftingDetails.deliveryFloor) || 0,
+      deliveryHasLift: Boolean(shiftingDetails.deliveryHasLift),
+      pickupContact: {
+        name: pickupContact.name.trim(),
+        phone: String(pickupContact.phone).trim(),
+      },
+      deliveryContact: {
+        name: deliveryContact.name.trim(),
+        phone: String(deliveryContact.phone).trim(),
+      },
+      customerInstructions: shiftingDetails.customerInstructions
+        ? String(shiftingDetails.customerInstructions).trim()
+        : '',
+    };
+  }
+
+  // Validate Parcel details if serviceType is PARCEL
+  let validatedParcelDetails = null;
+  if (normalizedServiceType === SERVICE_TYPES.PARCEL) {
+    const sender = parcelDetails?.sender || {};
+    const receiver = parcelDetails?.receiver || {};
+    if (!sender.name || typeof sender.name !== 'string' || !sender.name.trim()) {
+      throw new AppError('Sender name is required for parcel delivery.', 400);
+    }
+    if (!sender.phone || !INDIAN_PHONE_REGEX.test(String(sender.phone).trim())) {
+      throw new AppError('Valid 10-digit Indian mobile number required for sender.', 400);
+    }
+    if (!receiver.name || typeof receiver.name !== 'string' || !receiver.name.trim()) {
+      throw new AppError('Receiver name is required for parcel delivery.', 400);
+    }
+    if (!receiver.phone || !INDIAN_PHONE_REGEX.test(String(receiver.phone).trim())) {
+      throw new AppError('Valid 10-digit Indian mobile number required for receiver.', 400);
+    }
+
+    validatedParcelDetails = {
+      sender: {
+        name: sender.name.trim(),
+        phone: String(sender.phone).trim(),
+      },
+      receiver: {
+        name: receiver.name.trim(),
+        phone: String(receiver.phone).trim(),
+      },
+      parcelCategory: parcelDetails.parcelCategory || PARCEL_CATEGORIES.OTHER,
+      weightKg: parcelDetails.weightKg ? Number(parcelDetails.weightKg) : null,
+      packageSize: parcelDetails.packageSize || PACKAGE_SIZES.SMALL,
+      dimensions: parcelDetails.dimensions
+        ? String(parcelDetails.dimensions).trim()
+        : '',
+      deliveryInstructions: parcelDetails.deliveryInstructions
+        ? String(parcelDetails.deliveryInstructions).trim()
+        : '',
+    };
   }
 
   // Check for conflicting service area classifications
@@ -107,9 +231,22 @@ export async function createRideRequest({
     destination,
     distanceKm,
     vehicleCategory: category,
+    serviceType: normalizedServiceType,
     serviceAreaType: mode,
     serviceMode: mode,
   });
+
+  // Enforce truck parcel maximum route distance limit (50 km)
+  if (
+    normalizedServiceType === SERVICE_TYPES.PARCEL &&
+    category === VEHICLE_CATEGORIES.MINI_TRUCK &&
+    estimates.estimatedDistance > PARCEL_LIMITS.TRUCK_MAX_DISTANCE_KM
+  ) {
+    throw new AppError(
+      `Truck parcel delivery is limited to a maximum route distance of ${PARCEL_LIMITS.TRUCK_MAX_DISTANCE_KM} km. Calculated route distance is ${estimates.estimatedDistance} km.`,
+      400,
+    );
+  }
 
   const selectedCategory = estimates.selected;
 
@@ -173,6 +310,7 @@ export async function createRideRequest({
   // Persist the ride request
   const ride = await RideRequest.create({
     passenger: passengerId,
+    serviceType: normalizedServiceType,
     pickup: estimates.pickup,
     destination: estimates.destination,
     vehicleCategory: category,
@@ -187,9 +325,11 @@ export async function createRideRequest({
     status: initialStatus,
     isTestRide: Boolean(isTestRide),
     targetDriver: validatedTargetDriver,
+    shiftingDetails: validatedShiftingDetails,
+    parcelDetails: validatedParcelDetails,
   });
 
-  return ride.toSafeObject();
+  return ride.toSafeObject({ user: passenger });
 }
 
 /**
@@ -283,7 +423,7 @@ export async function transitionRideToMatching(rideId, passengerId) {
     console.warn('Real-time offer dispatch warning:', offerErr.message);
   }
 
-  return ride.toSafeObject();
+  return ride.toSafeObject({ user: { _id: passengerId, role: 'passenger' } });
 }
 
 /**
@@ -302,6 +442,9 @@ export async function getPassengerRides(passengerId, filter = {}) {
   if (filter.status && filter.status !== 'ALL') {
     query.status = filter.status.toUpperCase();
   }
+  if (filter.serviceType && filter.serviceType !== 'ALL') {
+    query.serviceType = filter.serviceType.toUpperCase();
+  }
 
   const rides = await RideRequest.find(query)
     .populate('matchedDriver', 'name phone email role')
@@ -309,7 +452,7 @@ export async function getPassengerRides(passengerId, filter = {}) {
 
   const safeRides = [];
   for (const r of rides) {
-    const safeObj = r.toSafeObject();
+    const safeObj = r.toSafeObject({ user: { _id: passengerId, role: 'passenger' } });
     if (r.status === RIDE_STATUS.ACCEPTED && r.matchedDriver) {
       const driverId = r.matchedDriver._id || r.matchedDriver;
       const profile = await DriverProfile.findOne({ user: driverId });
@@ -365,7 +508,7 @@ export async function getRideById(rideId, requesterId, requesterRole = 'passenge
     throw new AppError('You do not have permission to view this ride request.', 403);
   }
 
-  const safeObj = ride.toSafeObject();
+  const safeObj = ride.toSafeObject({ user: { _id: requesterId, role: requesterRole } });
 
   // If ride is ACCEPTED and matchedDriver exists, enrich with driver profile details
   if (ride.status === RIDE_STATUS.ACCEPTED && ride.matchedDriver) {
@@ -543,7 +686,7 @@ export async function cancelRideRequest(rideId, userId, reason, options = {}) {
     console.warn('Socket revoke emit error on ride cancellation:', revokeErr.message);
   }
 
-  return updatedRide.toSafeObject();
+  return updatedRide.toSafeObject({ user: { _id: userId, role: effectiveRole } });
 }
 
 /**
@@ -634,6 +777,26 @@ export async function acceptRideRequest(rideId, driverUserId) {
     );
   }
 
+  if (
+    existingRide.serviceType === SERVICE_TYPES.ROOM_SHIFTING &&
+    profile.vehicleCategory !== VEHICLE_CATEGORIES.MINI_TRUCK
+  ) {
+    throw new AppError(
+      `Room shifting requests can only be accepted by ${VEHICLE_CATEGORIES.MINI_TRUCK} drivers.`,
+      400,
+    );
+  }
+
+  if (
+    existingRide.serviceType === SERVICE_TYPES.PARCEL &&
+    profile.canDeliverParcels === false
+  ) {
+    throw new AppError(
+      'Your driver profile is not currently configured for parcel deliveries.',
+      400,
+    );
+  }
+
   const isRejectedByThisDriver = existingRide.rejectedDrivers?.some(
     (r) => r.driver.toString() === driverUserId.toString(),
   );
@@ -689,7 +852,7 @@ export async function acceptRideRequest(rideId, driverUserId) {
   profile.isAvailable = false;
   await profile.save();
 
-  const safeObj = updatedRide.toSafeObject();
+  const safeObj = updatedRide.toSafeObject({ user: driverUser });
   safeObj.assignedDriver = {
     id: driverUser._id,
     name: driverUser.name,
@@ -962,7 +1125,7 @@ export async function transitionRideStatus(rideId, driverUserId, newStatus) {
     console.warn('Socket emit error on status transition:', socketErr.message);
   }
 
-  return ride.toSafeObject();
+  return ride.toSafeObject({ user: { _id: driverUserId, role: 'driver' } });
 }
 
 /**

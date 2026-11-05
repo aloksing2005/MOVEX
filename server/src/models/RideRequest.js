@@ -16,7 +16,17 @@
  */
 
 import mongoose from 'mongoose';
-import { VEHICLE_CATEGORY_LIST } from '../config/fareConstants.js';
+import {
+  VEHICLE_CATEGORY_LIST,
+  SERVICE_TYPES,
+  SERVICE_TYPE_LIST,
+  PARCEL_CATEGORIES,
+  PARCEL_CATEGORY_LIST,
+  PACKAGE_SIZES,
+  PACKAGE_SIZE_LIST,
+  SHIFTING_TYPES,
+  SHIFTING_TYPE_LIST,
+} from '../config/fareConstants.js';
 
 export const BOOKING_TYPE = Object.freeze({
   IMMEDIATE: 'IMMEDIATE',
@@ -92,12 +102,173 @@ const locationSchema = new mongoose.Schema(
   { _id: false },
 );
 
+export const INDIAN_PHONE_REGEX = /^[6-9]\d{9}$/;
+
+export function maskPhoneNumber(phone) {
+  if (!phone || typeof phone !== 'string') return '';
+  const clean = phone.trim();
+  if (clean.length === 10) {
+    return clean.slice(0, 2) + 'XXXXXX' + clean.slice(8);
+  }
+  return clean ? 'XXXXXXXXXX' : '';
+}
+
+const parcelContactSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, 'Contact name is required'],
+      trim: true,
+      minlength: [2, 'Name must be at least 2 characters'],
+      maxlength: [60, 'Name cannot exceed 60 characters'],
+    },
+    phone: {
+      type: String,
+      required: [true, '10-digit mobile number is required'],
+      trim: true,
+      validate: {
+        validator: function (v) {
+          return INDIAN_PHONE_REGEX.test(v);
+        },
+        message: 'Mobile number must be a valid 10-digit Indian number starting with 6-9',
+      },
+    },
+  },
+  { _id: false },
+);
+
+const parcelDetailsSchema = new mongoose.Schema(
+  {
+    sender: {
+      type: parcelContactSchema,
+      required: [true, 'Sender contact details are required'],
+    },
+    receiver: {
+      type: parcelContactSchema,
+      required: [true, 'Receiver contact details are required'],
+    },
+    parcelCategory: {
+      type: String,
+      enum: {
+        values: PARCEL_CATEGORY_LIST,
+        message: 'Invalid parcel category',
+      },
+      default: PARCEL_CATEGORIES.OTHER,
+    },
+    weightKg: {
+      type: Number,
+      min: [0.1, 'Weight must be at least 0.1 kg'],
+      max: [500, 'Weight cannot exceed 500 kg'],
+      default: 2,
+    },
+    packageSize: {
+      type: String,
+      enum: {
+        values: PACKAGE_SIZE_LIST,
+        message: 'Invalid package size',
+      },
+      default: PACKAGE_SIZES.SMALL,
+    },
+    dimensions: {
+      type: String,
+      trim: true,
+      maxlength: [100, 'Dimensions cannot exceed 100 characters'],
+      default: '',
+    },
+    deliveryInstructions: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Delivery instructions cannot exceed 500 characters'],
+      default: '',
+    },
+  },
+  { _id: false },
+);
+
+const shiftingDetailsSchema = new mongoose.Schema(
+  {
+    shiftingType: {
+      type: String,
+      enum: {
+        values: SHIFTING_TYPE_LIST,
+        message: 'Invalid shifting type',
+      },
+      default: SHIFTING_TYPES.ONE_BHK,
+    },
+    itemsChecklist: {
+      type: [String],
+      default: [],
+    },
+    pickupFloor: {
+      type: Number,
+      default: 0,
+    },
+    pickupHasLift: {
+      type: Boolean,
+      default: false,
+    },
+    deliveryFloor: {
+      type: Number,
+      default: 0,
+    },
+    deliveryHasLift: {
+      type: Boolean,
+      default: false,
+    },
+    pickupContact: {
+      name: { type: String, trim: true, default: '' },
+      phone: {
+        type: String,
+        trim: true,
+        default: '',
+        validate: {
+          validator: function (v) {
+            return !v || INDIAN_PHONE_REGEX.test(v);
+          },
+          message: 'Pickup contact must be a valid 10-digit Indian mobile number',
+        },
+      },
+    },
+    deliveryContact: {
+      name: { type: String, trim: true, default: '' },
+      phone: {
+        type: String,
+        trim: true,
+        default: '',
+        validate: {
+          validator: function (v) {
+            return !v || INDIAN_PHONE_REGEX.test(v);
+          },
+          message: 'Delivery contact must be a valid 10-digit Indian mobile number',
+        },
+      },
+    },
+    customerInstructions: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Customer instructions cannot exceed 500 characters'],
+      default: '',
+    },
+  },
+  { _id: false },
+);
+
 const rideRequestSchema = new mongoose.Schema(
   {
     passenger: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: [true, 'Passenger is required'],
+      index: true,
+    },
+
+    serviceType: {
+      type: String,
+      enum: {
+        values: SERVICE_TYPE_LIST,
+        message: 'Service type must be RIDE, ROOM_SHIFTING, or PARCEL',
+      },
+      default: SERVICE_TYPES.RIDE,
       index: true,
     },
 
@@ -116,9 +287,19 @@ const rideRequestSchema = new mongoose.Schema(
       required: [true, 'Vehicle category is required'],
       enum: {
         values: VEHICLE_CATEGORY_LIST,
-        message: 'Vehicle category must be BIKE, AUTO, or CAB',
+        message: `Vehicle category must be one of: ${VEHICLE_CATEGORY_LIST.join(', ')}`,
       },
       index: true,
+    },
+
+    shiftingDetails: {
+      type: shiftingDetailsSchema,
+      default: null,
+    },
+
+    parcelDetails: {
+      type: parcelDetailsSchema,
+      default: null,
     },
 
     serviceMode: {
@@ -435,12 +616,37 @@ rideRequestSchema.methods.canBeCancelledByDriver = function () {
   return [RIDE_STATUS.ACCEPTED, RIDE_STATUS.ARRIVING].includes(this.status);
 };
 
-// Safe JSON serialization
-rideRequestSchema.methods.toSafeObject = function () {
+// Safe JSON serialization with role-aware and assignment-aware PII protection
+rideRequestSchema.methods.toSafeObject = function (viewerContext = {}) {
   const mode = this.serviceAreaType || this.serviceMode || SERVICE_MODE.CITY;
+  const viewerUser = viewerContext?.user || viewerContext;
+  const viewerId = viewerUser?._id
+    ? String(viewerUser._id)
+    : viewerUser?.id
+    ? String(viewerUser.id)
+    : null;
+
+  const isPassengerOwner = Boolean(
+    viewerId && String(this.passenger?._id || this.passenger) === viewerId,
+  );
+  const isAcceptedDriver = Boolean(
+    viewerId &&
+      this.matchedDriver &&
+      String(this.matchedDriver?._id || this.matchedDriver) === viewerId &&
+      [
+        RIDE_STATUS.ACCEPTED,
+        RIDE_STATUS.ARRIVING,
+        RIDE_STATUS.IN_PROGRESS,
+        RIDE_STATUS.COMPLETED,
+      ].includes(this.status),
+  );
+  const isAdmin = viewerUser?.role === 'admin';
+  const isAuthorizedForContacts = Boolean(isPassengerOwner || isAcceptedDriver || isAdmin);
+
   const obj = {
     id: this._id,
     passenger: this.passenger,
+    serviceType: this.serviceType || SERVICE_TYPES.RIDE,
     pickup: this.pickup,
     destination: this.destination,
     vehicleCategory: this.vehicleCategory,
@@ -471,6 +677,54 @@ rideRequestSchema.methods.toSafeObject = function () {
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };
+
+  // Safe parcel details serialization
+  if (this.parcelDetails) {
+    obj.parcelDetails = {
+      sender: {
+        name: this.parcelDetails.sender?.name || '',
+        phone: isAuthorizedForContacts
+          ? this.parcelDetails.sender?.phone || ''
+          : null,
+      },
+      receiver: {
+        name: this.parcelDetails.receiver?.name || '',
+        phone: isAuthorizedForContacts
+          ? this.parcelDetails.receiver?.phone || ''
+          : null,
+      },
+      parcelCategory: this.parcelDetails.parcelCategory || PARCEL_CATEGORIES.OTHER,
+      weightKg: this.parcelDetails.weightKg,
+      packageSize: this.parcelDetails.packageSize || PACKAGE_SIZES.SMALL,
+      dimensions: this.parcelDetails.dimensions || '',
+      deliveryInstructions: this.parcelDetails.deliveryInstructions || '',
+    };
+  }
+
+  // Safe shifting details serialization
+  if (this.shiftingDetails) {
+    obj.shiftingDetails = {
+      shiftingType: this.shiftingDetails.shiftingType || SHIFTING_TYPES.ONE_BHK,
+      itemsChecklist: this.shiftingDetails.itemsChecklist || [],
+      pickupFloor: this.shiftingDetails.pickupFloor || 0,
+      pickupHasLift: Boolean(this.shiftingDetails.pickupHasLift),
+      deliveryFloor: this.shiftingDetails.deliveryFloor || 0,
+      deliveryHasLift: Boolean(this.shiftingDetails.deliveryHasLift),
+      pickupContact: {
+        name: this.shiftingDetails.pickupContact?.name || '',
+        phone: isAuthorizedForContacts
+          ? this.shiftingDetails.pickupContact?.phone || ''
+          : null,
+      },
+      deliveryContact: {
+        name: this.shiftingDetails.deliveryContact?.name || '',
+        phone: isAuthorizedForContacts
+          ? this.shiftingDetails.deliveryContact?.phone || ''
+          : null,
+      },
+      customerInstructions: this.shiftingDetails.customerInstructions || '',
+    };
+  }
 
   // Safe matching operation metadata for status tracking
   if (this.matchingOperation) {

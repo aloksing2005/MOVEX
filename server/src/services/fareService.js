@@ -13,6 +13,10 @@ import {
   VEHICLE_CATEGORY_LIST,
   FARE_CONFIG,
   RIDE_LIMITS,
+  PARCEL_LIMITS,
+  SERVICE_TYPES,
+  SERVICE_TYPE_LIST,
+  normalizeVehicleCategory,
 } from '../config/fareConstants.js';
 import { AppError } from '../utils/AppError.js';
 import { calculateRoadRoute } from './routingService.js';
@@ -196,7 +200,8 @@ export async function resolveRouteDistance(pickup, destination, manualDistanceKm
  * @returns {{ fare: number, durationMinutes: number, breakdown: object }}
  */
 export function calculateFareForCategory(category, distanceKm) {
-  const config = FARE_CONFIG[category];
+  const normCategory = normalizeVehicleCategory(category);
+  const config = normCategory ? FARE_CONFIG[normCategory] : null;
   if (!config) {
     throw new AppError(
       `Invalid vehicle category '${category}'. Allowed categories: ${VEHICLE_CATEGORY_LIST.join(', ')}`,
@@ -223,7 +228,7 @@ export function calculateFareForCategory(category, distanceKm) {
   const durationMinutes = Math.max(5, Math.round(durationHours * 60));
 
   return {
-    category,
+    category: normCategory,
     name: config.name,
     capacity: config.capacity,
     estimatedFare: finalFare,
@@ -291,6 +296,7 @@ export function getFareEstimates({
   destination,
   distanceKm,
   vehicleCategory,
+  serviceType,
   serviceAreaType,
   serviceMode,
   bookingType,
@@ -352,6 +358,19 @@ export function getFareEstimates({
     resolvedServiceMode = modeUpper;
   }
 
+  // Validate service type (RIDE, ROOM_SHIFTING, PARCEL)
+  let resolvedServiceType = SERVICE_TYPES.RIDE;
+  if (serviceType !== undefined && serviceType !== null) {
+    const stUpper = String(serviceType).trim().toUpperCase();
+    if (!SERVICE_TYPE_LIST.includes(stUpper)) {
+      throw new AppError(
+        `Invalid service type '${serviceType}'. Allowed types: ${SERVICE_TYPE_LIST.join(', ')}`,
+        400,
+      );
+    }
+    resolvedServiceType = stUpper;
+  }
+
   // Validate booking type if provided
   let resolvedBookingType = 'IMMEDIATE';
   if (bookingType !== undefined && bookingType !== null) {
@@ -404,14 +423,12 @@ export function getFareEstimates({
   }
 
   // Validate vehicle category eagerly if provided
-  if (vehicleCategory) {
-    const upperCategory = vehicleCategory.toUpperCase();
-    if (!VEHICLE_CATEGORY_LIST.includes(upperCategory)) {
-      throw new AppError(
-        `Invalid vehicle category '${vehicleCategory}'. Allowed categories: ${VEHICLE_CATEGORY_LIST.join(', ')}`,
-        400,
-      );
-    }
+  const normCategory = vehicleCategory ? normalizeVehicleCategory(vehicleCategory) : null;
+  if (vehicleCategory && (!normCategory || !VEHICLE_CATEGORY_LIST.includes(normCategory))) {
+    throw new AppError(
+      `Invalid vehicle category '${vehicleCategory}'. Allowed categories: ${VEHICLE_CATEGORY_LIST.join(', ')}`,
+      400,
+    );
   }
 
   const distanceResolution = resolveDistance(
@@ -426,9 +443,35 @@ export function getFareEstimates({
     const isPrototypeDistance = resolved.isPrototypeDistance;
     const distanceType = resolved.distanceType;
 
+    // Enforce truck parcel distance limit if vehicle was explicitly requested
+    if (
+      resolvedServiceType === SERVICE_TYPES.PARCEL &&
+      normCategory === VEHICLE_CATEGORIES.MINI_TRUCK &&
+      resolvedDistance > PARCEL_LIMITS.TRUCK_MAX_DISTANCE_KM
+    ) {
+      throw new AppError(
+        `Truck parcel delivery is limited to a maximum route distance of ${PARCEL_LIMITS.TRUCK_MAX_DISTANCE_KM} km. Calculated route distance is ${resolvedDistance} km.`,
+        400,
+      );
+    }
+
     const estimates = {};
     for (const cat of VEHICLE_CATEGORY_LIST) {
-      estimates[cat] = calculateFareForCategory(cat, resolvedDistance);
+      const catConfig = FARE_CONFIG[cat];
+      const isEligible = catConfig?.eligibleServices
+        ? catConfig.eligibleServices.includes(resolvedServiceType)
+        : true;
+      if (isEligible) {
+        // Truck parcel delivery is restricted to maximum 50 km
+        if (
+          resolvedServiceType === SERVICE_TYPES.PARCEL &&
+          cat === VEHICLE_CATEGORIES.MINI_TRUCK &&
+          resolvedDistance > PARCEL_LIMITS.TRUCK_MAX_DISTANCE_KM
+        ) {
+          continue;
+        }
+        estimates[cat] = calculateFareForCategory(cat, resolvedDistance);
+      }
     }
 
     const note = isPrototypeDistance
@@ -438,6 +481,7 @@ export function getFareEstimates({
       : 'Distance calculated via coordinate geometry with urban route curvature factor.';
 
     const result = {
+      serviceType: resolvedServiceType,
       pickup: {
         address: pickup.address.trim(),
         landmark: pickup.landmark ? pickup.landmark.trim() : null,
@@ -469,9 +513,8 @@ export function getFareEstimates({
       result.geometry = resolved.geometry;
     }
 
-    if (vehicleCategory) {
-      const upperCategory = vehicleCategory.toUpperCase();
-      result.selected = estimates[upperCategory];
+    if (normCategory) {
+      result.selected = estimates[normCategory] || calculateFareForCategory(normCategory, resolvedDistance);
     }
 
     return result;

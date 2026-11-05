@@ -33,6 +33,8 @@ const CATEGORY_ICONS = {
   BIKE: '🛵',
   AUTO: '🛺',
   CAB: '🚗',
+  E_RICKSHAW: '🛺⚡',
+  MINI_TRUCK: '🚚',
 };
 
 function MyRidesPage() {
@@ -553,6 +555,38 @@ function MyRidesPage() {
                       {ride.bookingType === 'SCHEDULED' ? '📅 Scheduled' : '⚡ Immediate'}
                     </span>
 
+                    {/* Service Type Badge */}
+                    {ride.serviceType === 'PARCEL' && (
+                      <span
+                        style={{
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: '4px',
+                          fontSize: '0.75rem',
+                          fontWeight: '700',
+                          backgroundColor: '#fef9c3',
+                          color: '#a16207',
+                          border: '1px solid #fde047',
+                        }}
+                      >
+                        📦 Parcel
+                      </span>
+                    )}
+                    {ride.serviceType === 'ROOM_SHIFTING' && (
+                      <span
+                        style={{
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: '4px',
+                          fontSize: '0.75rem',
+                          fontWeight: '700',
+                          backgroundColor: '#dbeafe',
+                          color: '#1d4ed8',
+                          border: '1px solid #93c5fd',
+                        }}
+                      >
+                        🚚 Room Shifting
+                      </span>
+                    )}
+
                     {/* Date / Time */}
                     <span style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
                       {new Date(ride.createdAt).toLocaleDateString('en-IN', {
@@ -660,6 +694,60 @@ function MyRidesPage() {
                     )}
                   </div>
                 </div>
+
+                {/* Parcel Manifest Details */}
+                {ride.serviceType === 'PARCEL' && ride.parcelDetails && (
+                  <div
+                    style={{
+                      padding: '0.65rem 0.85rem',
+                      backgroundColor: '#fefce8',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid #fef08a',
+                      fontSize: '0.8rem',
+                      color: 'var(--color-text-primary)',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '0.75rem',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span><strong>Sender:</strong> {ride.parcelDetails.sender?.name}</span>
+                    <span>•</span>
+                    <span><strong>Receiver:</strong> {ride.parcelDetails.receiver?.name}</span>
+                    <span>•</span>
+                    <span>Category: <strong>{ride.parcelDetails.parcelCategory}</strong></span>
+                    {ride.parcelDetails.weightKg && (
+                      <>
+                        <span>•</span>
+                        <span>Weight: <strong>{ride.parcelDetails.weightKg} kg</strong></span>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Room Shifting Details */}
+                {ride.serviceType === 'ROOM_SHIFTING' && ride.shiftingDetails && (
+                  <div
+                    style={{
+                      padding: '0.65rem 0.85rem',
+                      backgroundColor: '#eff6ff',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid #bfdbfe',
+                      fontSize: '0.8rem',
+                      color: 'var(--color-text-primary)',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '0.75rem',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span><strong>House:</strong> {ride.shiftingDetails.shiftingType}</span>
+                    <span>•</span>
+                    <span>Pickup: <strong>Fl. {ride.shiftingDetails.pickupFloor}</strong> ({ride.shiftingDetails.pickupHasLift ? 'Lift' : 'Stairs'})</span>
+                    <span>•</span>
+                    <span>Drop: <strong>Fl. {ride.shiftingDetails.deliveryFloor}</strong> ({ride.shiftingDetails.deliveryHasLift ? 'Lift' : 'Stairs'})</span>
+                  </div>
+                )}
 
                 {/* Scheduled Status & Overdue Warning */}
                 {ride.status === 'SCHEDULED' && (

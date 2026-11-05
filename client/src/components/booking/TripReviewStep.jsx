@@ -24,6 +24,9 @@ function getTodayDateString() {
 }
 
 function TripReviewStep({
+  serviceType = 'RIDE',
+  parcelDetails = null,
+  shiftingDetails = null,
   pickupAddress,
   pickupLandmark,
   pickupInstructions,
@@ -48,9 +51,41 @@ function TripReviewStep({
   const [minDate] = useState(getTodayDateString);
 
   const selectedVehicle = estimates?.selected || estimates?.estimates?.[category];
-  const vehicleName = category === 'BIKE' ? 'MOVEX Bike' : category === 'AUTO' ? 'MOVEX Auto' : 'MOVEX Cab';
-  const vehicleIcon = category === 'BIKE' ? '🛵' : category === 'AUTO' ? '🛺' : '🚗';
-  const vehicleCapacity = category === 'BIKE' ? '1 Passenger' : category === 'AUTO' ? 'Up to 3 Passengers' : 'Up to 4 Passengers';
+  const vehicleName =
+    category === 'BIKE'
+      ? 'MOVEX Bike'
+      : category === 'AUTO'
+      ? 'MOVEX Auto'
+      : category === 'E_RICKSHAW'
+      ? 'MOVEX E-Rickshaw'
+      : category === 'MINI_TRUCK'
+      ? 'MOVEX Mini Truck'
+      : 'MOVEX Car';
+  const vehicleIcon =
+    category === 'BIKE'
+      ? '🛵'
+      : category === 'AUTO'
+      ? '🛺'
+      : category === 'E_RICKSHAW'
+      ? '🛺⚡'
+      : category === 'MINI_TRUCK'
+      ? '🚚'
+      : '🚗';
+  const vehicleCapacity =
+    category === 'BIKE'
+      ? '1 Passenger / Parcel'
+      : category === 'AUTO'
+      ? 'Up to 3 Passengers'
+      : category === 'E_RICKSHAW'
+      ? 'Up to 4 Passengers / Parcel'
+      : category === 'MINI_TRUCK'
+      ? 'Room Shifting & Cargo'
+      : 'Up to 4 Passengers';
+
+  const isTruckOverLimit =
+    serviceType === 'PARCEL' &&
+    category === 'MINI_TRUCK' &&
+    estimates?.estimatedDistance > 50;
 
   function handleQuickSchedule(hoursAhead, customTime = null) {
     const d = new Date(Date.now() + hoursAhead * 60 * 60 * 1000);
@@ -504,7 +539,127 @@ function TripReviewStep({
             </div>
           </div>
         </div>
+
+        {/* Parcel Review Details Block */}
+        {serviceType === 'PARCEL' && parcelDetails && (
+          <div
+            style={{
+              padding: '1rem 1.25rem',
+              backgroundColor: '#f8fafc',
+              borderTop: '1px solid var(--color-brand-border)',
+              fontSize: '0.82rem',
+            }}
+          >
+            <div style={{ fontWeight: '700', color: 'var(--color-text-primary)', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span>📦</span>
+              <span>Parcel Manifest & Authorized Contacts</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginBottom: '0.65rem' }}>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Sender: </span>
+                <strong style={{ color: 'var(--color-text-primary)' }}>{parcelDetails.sender?.name}</strong> ({parcelDetails.sender?.phone})
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Receiver: </span>
+                <strong style={{ color: 'var(--color-text-primary)' }}>{parcelDetails.receiver?.name}</strong> ({parcelDetails.receiver?.phone})
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem', color: 'var(--color-text-secondary)', marginBottom: '0.5rem' }}>
+              <div>Category: <strong>{parcelDetails.parcelCategory}</strong></div>
+              <div>Weight: <strong>{parcelDetails.weightKg} kg</strong></div>
+              <div>Dimensions: <strong>{parcelDetails.dimensions || 'Standard'}</strong></div>
+            </div>
+            {parcelDetails.deliveryInstructions && (
+              <div style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
+                Instructions: "{parcelDetails.deliveryInstructions}"
+              </div>
+            )}
+            <div style={{ marginTop: '0.5rem', fontSize: '0.74rem', color: 'var(--color-brand-primary)' }}>
+              🔒 Privacy Protected: Contact mobile numbers are disclosed exclusively to your assigned delivery partner.
+            </div>
+          </div>
+        )}
+
+        {/* Room Shifting Review Details Block */}
+        {serviceType === 'ROOM_SHIFTING' && shiftingDetails && (
+          <div
+            style={{
+              padding: '1rem 1.25rem',
+              backgroundColor: '#f8fafc',
+              borderTop: '1px solid var(--color-brand-border)',
+              fontSize: '0.82rem',
+            }}
+          >
+            <div style={{ fontWeight: '700', color: 'var(--color-text-primary)', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span>🚚</span>
+              <span>Room Shifting Scope & Access</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', marginBottom: '0.65rem' }}>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>House Size: </span>
+                <strong style={{ color: 'var(--color-text-primary)' }}>{shiftingDetails.shiftingType} (Mini Truck)</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Pickup: </span>
+                <strong>Floor {shiftingDetails.pickupFloor}</strong> ({shiftingDetails.pickupHasLift ? 'Lift available' : 'No lift'})
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Delivery: </span>
+                <strong>Floor {shiftingDetails.deliveryFloor}</strong> ({shiftingDetails.deliveryHasLift ? 'Lift available' : 'No lift'})
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginBottom: '0.65rem' }}>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Pickup Contact: </span>
+                <strong>{shiftingDetails.pickupContact?.name}</strong> ({shiftingDetails.pickupContact?.phone})
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Delivery Contact: </span>
+                <strong>{shiftingDetails.deliveryContact?.name}</strong> ({shiftingDetails.deliveryContact?.phone})
+              </div>
+            </div>
+            {shiftingDetails.itemsChecklist?.length > 0 && (
+              <div style={{ marginBottom: '0.4rem' }}>
+                <span style={{ color: 'var(--color-text-muted)' }}>Items: </span>
+                <span style={{ color: 'var(--color-text-secondary)' }}>{shiftingDetails.itemsChecklist.join(', ')}</span>
+              </div>
+            )}
+            {shiftingDetails.customerInstructions && (
+              <div style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
+                Instructions: "{shiftingDetails.customerInstructions}"
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Truck 50 km Over-Limit Error Alert */}
+      {isTruckOverLimit && (
+        <div
+          role="alert"
+          style={{
+            padding: '0.85rem 1.15rem',
+            backgroundColor: '#fee2e2',
+            color: '#b91c1c',
+            border: '1.5px solid #fca5a5',
+            borderRadius: 'var(--radius-md)',
+            fontSize: '0.875rem',
+            marginBottom: '1.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.75rem',
+          }}
+        >
+          <span style={{ fontSize: '1.5rem' }}>⚠️</span>
+          <div>
+            <strong>Truck Parcel Delivery Limit Exceeded:</strong>
+            <div>
+              Route distance is {estimates?.estimatedDistance} km, but Truck parcel bookings are strictly restricted to 50 km maximum.
+              Please go back and select Bike or Electric Rickshaw to proceed.
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Safety and Cancellation Notice */}
       <div
@@ -585,15 +740,15 @@ function TripReviewStep({
           type="button"
           id="submit-ride-btn"
           onClick={onSubmitRide}
-          disabled={submitting}
+          disabled={submitting || isTruckOverLimit}
           className="btn-primary"
           style={{
             minHeight: '48px',
             padding: '0.85rem 2rem',
             fontSize: '1rem',
             fontWeight: '700',
-            opacity: submitting ? 0.65 : 1,
-            cursor: submitting ? 'not-allowed' : 'pointer',
+            opacity: submitting || isTruckOverLimit ? 0.65 : 1,
+            cursor: submitting || isTruckOverLimit ? 'not-allowed' : 'pointer',
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
@@ -604,6 +759,12 @@ function TripReviewStep({
               <span className="spinner-sm" aria-hidden="true" />
               <span>Processing Booking…</span>
             </>
+          ) : isTruckOverLimit ? (
+            'Distance Exceeds 50 km Limit'
+          ) : serviceType === 'PARCEL' ? (
+            bookingType === 'SCHEDULED' ? 'Confirm & Schedule Parcel Delivery' : 'Confirm & Request Parcel Delivery'
+          ) : serviceType === 'ROOM_SHIFTING' ? (
+            bookingType === 'SCHEDULED' ? 'Confirm & Schedule Room Shifting' : 'Confirm & Request Room Shifting'
           ) : bookingType === 'SCHEDULED' ? (
             `Confirm & Schedule ${category}`
           ) : (

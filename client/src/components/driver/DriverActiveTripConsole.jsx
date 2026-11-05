@@ -279,6 +279,190 @@ function DriverActiveTripConsole({
         </div>
       )}
 
+      {/* Authorized Parcel Delivery Contacts & Manifest Card */}
+      {activeTrip.serviceType === 'PARCEL' && activeTrip.parcelDetails && (
+        <div
+          id="driver-parcel-contacts-card"
+          style={{
+            padding: '1.25rem',
+            background: 'rgba(234, 179, 8, 0.08)',
+            border: '1.5px solid rgba(234, 179, 8, 0.35)',
+            borderRadius: 'var(--radius-md)',
+            marginBottom: '1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '1.35rem' }}>📦</span>
+              <strong style={{ fontSize: '1rem', color: '#facc15' }}>Authorized Parcel Manifest & Contacts</strong>
+            </div>
+            <span style={{ fontSize: '0.72rem', background: 'rgba(34, 197, 94, 0.2)', color: '#4ade80', padding: '0.2rem 0.5rem', borderRadius: 'var(--radius-sm)', fontWeight: '700' }}>
+              ✓ Direct Dial Authorized
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+            {/* Sender Contact */}
+            <div style={{ padding: '0.85rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--color-brand-primary)', textTransform: 'uppercase', fontWeight: '800', marginBottom: '0.35rem' }}>
+                📤 Sender (Pickup Contact)
+              </div>
+              <div style={{ fontWeight: '700', fontSize: '0.95rem', color: 'var(--color-text-primary)' }}>
+                {activeTrip.parcelDetails.sender?.name}
+              </div>
+              {activeTrip.parcelDetails.sender?.phone ? (
+                <div style={{ marginTop: '0.45rem' }}>
+                  <a
+                    href={`tel:${activeTrip.parcelDetails.sender.phone}`}
+                    id="driver-call-sender-btn"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.4rem 0.75rem',
+                      background: 'rgba(0, 201, 167, 0.2)',
+                      color: '#00c9a7',
+                      borderRadius: 'var(--radius-sm)',
+                      fontWeight: '700',
+                      fontSize: '0.85rem',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    📞 Call {activeTrip.parcelDetails.sender.phone}
+                  </a>
+                </div>
+              ) : (
+                <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
+                  Contact phone not available
+                </div>
+              )}
+            </div>
+
+            {/* Receiver Contact */}
+            <div style={{ padding: '0.85rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+              <div style={{ fontSize: '0.72rem', color: '#f59e0b', textTransform: 'uppercase', fontWeight: '800', marginBottom: '0.35rem' }}>
+                📥 Receiver (Delivery Contact)
+              </div>
+              <div style={{ fontWeight: '700', fontSize: '0.95rem', color: 'var(--color-text-primary)' }}>
+                {activeTrip.parcelDetails.receiver?.name}
+              </div>
+              {activeTrip.parcelDetails.receiver?.phone ? (
+                <div style={{ marginTop: '0.45rem' }}>
+                  <a
+                    href={`tel:${activeTrip.parcelDetails.receiver.phone}`}
+                    id="driver-call-receiver-btn"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.4rem 0.75rem',
+                      background: 'rgba(245, 158, 11, 0.2)',
+                      color: '#fbbf24',
+                      borderRadius: 'var(--radius-sm)',
+                      fontWeight: '700',
+                      fontSize: '0.85rem',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    📞 Call {activeTrip.parcelDetails.receiver.phone}
+                  </a>
+                </div>
+              ) : (
+                <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
+                  Contact phone not available
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.8rem', color: 'var(--color-text-secondary)', paddingBottom: '0.5rem' }}>
+            <span>Category: <strong>{activeTrip.parcelDetails.parcelCategory}</strong></span>
+            <span>Weight: <strong>{activeTrip.parcelDetails.weightKg ? `${activeTrip.parcelDetails.weightKg} kg` : 'Standard'}</strong></span>
+            <span>Dimensions: <strong>{activeTrip.parcelDetails.dimensions || activeTrip.parcelDetails.packageSize}</strong></span>
+          </div>
+          {activeTrip.parcelDetails.deliveryInstructions && (
+            <div style={{ fontSize: '0.8rem', color: '#fde68a', fontStyle: 'italic', marginTop: '0.35rem' }}>
+              Instructions: "{activeTrip.parcelDetails.deliveryInstructions}"
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Authorized Room Shifting Logistics & Contacts Card */}
+      {activeTrip.serviceType === 'ROOM_SHIFTING' && activeTrip.shiftingDetails && (
+        <div
+          id="driver-shifting-contacts-card"
+          style={{
+            padding: '1.25rem',
+            background: 'rgba(59, 130, 246, 0.08)',
+            border: '1.5px solid rgba(59, 130, 246, 0.35)',
+            borderRadius: 'var(--radius-md)',
+            marginBottom: '1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '1.35rem' }}>🚚</span>
+              <strong style={{ fontSize: '1rem', color: '#60a5fa' }}>Room Shifting Logistics & Access</strong>
+            </div>
+            <span style={{ fontSize: '0.72rem', background: 'rgba(59, 130, 246, 0.2)', color: '#93c5fd', padding: '0.2rem 0.5rem', borderRadius: 'var(--radius-sm)', fontWeight: '700' }}>
+              {activeTrip.shiftingDetails.shiftingType}
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+            <div style={{ padding: '0.85rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-sm)' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--color-brand-primary)', textTransform: 'uppercase', fontWeight: '800' }}>
+                Pickup: Floor {activeTrip.shiftingDetails.pickupFloor}
+              </div>
+              <div style={{ fontSize: '0.8rem', color: activeTrip.shiftingDetails.pickupHasLift ? '#4ade80' : '#fbbf24', marginTop: '0.15rem' }}>
+                {activeTrip.shiftingDetails.pickupHasLift ? '🛗 Elevator Available' : '⚠️ No Elevator (Stairs)'}
+              </div>
+              {activeTrip.shiftingDetails.pickupContact?.name && (
+                <div style={{ marginTop: '0.5rem', fontSize: '0.85rem' }}>
+                  <div>{activeTrip.shiftingDetails.pickupContact.name}</div>
+                  {activeTrip.shiftingDetails.pickupContact.phone && (
+                    <a href={`tel:${activeTrip.shiftingDetails.pickupContact.phone}`} style={{ color: '#00c9a7', fontWeight: '700', textDecoration: 'none' }}>
+                      📞 {activeTrip.shiftingDetails.pickupContact.phone}
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div style={{ padding: '0.85rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-sm)' }}>
+              <div style={{ fontSize: '0.72rem', color: '#f59e0b', textTransform: 'uppercase', fontWeight: '800' }}>
+                Drop: Floor {activeTrip.shiftingDetails.deliveryFloor}
+              </div>
+              <div style={{ fontSize: '0.8rem', color: activeTrip.shiftingDetails.deliveryHasLift ? '#4ade80' : '#fbbf24', marginTop: '0.15rem' }}>
+                {activeTrip.shiftingDetails.deliveryHasLift ? '🛗 Elevator Available' : '⚠️ No Elevator (Stairs)'}
+              </div>
+              {activeTrip.shiftingDetails.deliveryContact?.name && (
+                <div style={{ marginTop: '0.5rem', fontSize: '0.85rem' }}>
+                  <div>{activeTrip.shiftingDetails.deliveryContact.name}</div>
+                  {activeTrip.shiftingDetails.deliveryContact.phone && (
+                    <a href={`tel:${activeTrip.shiftingDetails.deliveryContact.phone}`} style={{ color: '#fbbf24', fontWeight: '700', textDecoration: 'none' }}>
+                      📞 {activeTrip.shiftingDetails.deliveryContact.phone}
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {activeTrip.shiftingDetails.itemsChecklist?.length > 0 && (
+            <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginBottom: '0.4rem' }}>
+              <strong>Items:</strong> {activeTrip.shiftingDetails.itemsChecklist.join(', ')}
+            </div>
+          )}
+          {activeTrip.shiftingDetails.customerInstructions && (
+            <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
+              Notes: "{activeTrip.shiftingDetails.customerInstructions}"
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Primary Trip Progression Controls */}
       <div style={{ marginBottom: '1.5rem' }}>
         <div style={{ fontSize: '0.76rem', fontWeight: '800', color: 'var(--color-text-muted)', marginBottom: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>

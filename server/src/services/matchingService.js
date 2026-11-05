@@ -160,6 +160,11 @@ export async function rankDriversForRide(rideOrId, options = {}) {
     'currentLocation.longitude': { $ne: null },
   };
 
+  // Enforce parcel delivery preference
+  if (ride.serviceType === 'PARCEL') {
+    query.canDeliverParcels = { $ne: false };
+  }
+
   // Phase 8.41 Boundary 1: Candidate discovery isolation for test rides
   if (ride.isTestRide) {
     if (!ride.targetDriver) {
@@ -287,7 +292,7 @@ export async function getAvailableRidesForDriver(driverUserId) {
   }
 
   // Query all MATCHING rides for this vehicle category where this driver hasn't rejected
-  const eligibleRides = await RideRequest.find({
+  const eligibleRidesQuery = {
     status: RIDE_STATUS.MATCHING,
     vehicleCategory: profile.vehicleCategory,
     matchedDriver: null,
@@ -297,7 +302,14 @@ export async function getAvailableRidesForDriver(driverUserId) {
       { isTestRide: { $ne: true } },
       { isTestRide: true, targetDriver: new mongoose.Types.ObjectId(driverUserId) },
     ],
-  })
+  };
+
+  // Exclude parcel requests if driver cannot deliver parcels
+  if (profile.canDeliverParcels === false) {
+    eligibleRidesQuery.serviceType = { $ne: 'PARCEL' };
+  }
+
+  const eligibleRides = await RideRequest.find(eligibleRidesQuery)
     .sort({ createdAt: -1 })
     .lean();
 
@@ -317,8 +329,9 @@ export async function getAvailableRidesForDriver(driverUserId) {
       continue;
     }
 
-    results.push({
+    const rideItem = {
       id: ride._id,
+      serviceType: ride.serviceType || 'RIDE',
       pickup: {
         address: ride.pickup?.address || 'Pickup location',
         landmark: ride.pickup?.landmark || '',
@@ -340,7 +353,31 @@ export async function getAvailableRidesForDriver(driverUserId) {
       distanceToPickupKm: distanceKm,
       matchingScore: score,
       scoreBreakdown: breakdown,
-    });
+    };
+
+    if (ride.serviceType === 'PARCEL' && ride.parcelDetails) {
+      rideItem.parcelDetails = {
+        parcelCategory: ride.parcelDetails.parcelCategory,
+        weightKg: ride.parcelDetails.weightKg,
+        packageSize: ride.parcelDetails.packageSize,
+        dimensions: ride.parcelDetails.dimensions || '',
+        deliveryInstructions: ride.parcelDetails.deliveryInstructions,
+      };
+    }
+
+    if (ride.serviceType === 'ROOM_SHIFTING' && ride.shiftingDetails) {
+      rideItem.shiftingDetails = {
+        shiftingType: ride.shiftingDetails.shiftingType,
+        itemsChecklist: ride.shiftingDetails.itemsChecklist,
+        pickupFloor: ride.shiftingDetails.pickupFloor,
+        pickupHasLift: ride.shiftingDetails.pickupHasLift,
+        deliveryFloor: ride.shiftingDetails.deliveryFloor,
+        deliveryHasLift: ride.shiftingDetails.deliveryHasLift,
+        customerInstructions: ride.shiftingDetails.customerInstructions,
+      };
+    }
+
+    results.push(rideItem);
   }
 
   // Sort available rides for this driver by matchingScore descending (nearest/best first)
@@ -409,6 +446,7 @@ export async function dispatchOffersForRide(rideOrId) {
     const offerPayload = {
       id: ride._id.toString(),
       rideId: ride._id.toString(),
+      serviceType: ride.serviceType || 'RIDE',
       pickup: {
         address: ride.pickup?.address || 'Pickup location',
         landmark: ride.pickup?.landmark || '',
@@ -432,6 +470,27 @@ export async function dispatchOffersForRide(rideOrId) {
       createdAt: ride.createdAt,
       expiresAt: new Date(Date.now() + 60000),
     };
+
+    if (ride.serviceType === 'PARCEL' && ride.parcelDetails) {
+      offerPayload.parcelDetails = {
+        parcelCategory: ride.parcelDetails.parcelCategory,
+        weightKg: ride.parcelDetails.weightKg,
+        packageSize: ride.parcelDetails.packageSize,
+        deliveryInstructions: ride.parcelDetails.deliveryInstructions,
+      };
+    }
+
+    if (ride.serviceType === 'ROOM_SHIFTING' && ride.shiftingDetails) {
+      offerPayload.shiftingDetails = {
+        shiftingType: ride.shiftingDetails.shiftingType,
+        itemsChecklist: ride.shiftingDetails.itemsChecklist,
+        pickupFloor: ride.shiftingDetails.pickupFloor,
+        pickupHasLift: ride.shiftingDetails.pickupHasLift,
+        deliveryFloor: ride.shiftingDetails.deliveryFloor,
+        deliveryHasLift: ride.shiftingDetails.deliveryHasLift,
+        customerInstructions: ride.shiftingDetails.customerInstructions,
+      };
+    }
 
     emitDriverOffer(candidate.driverId.toString(), offerPayload);
   }

@@ -51,8 +51,65 @@ function BookRidePage() {
   const [destCoords, setDestCoords] = useState(navState.destCoords || null);
   const [destLandmark, setDestLandmark] = useState(navState.destLandmark || '');
 
-  const [category, setCategory] = useState(navState.category || 'AUTO');
+  const [serviceType, setServiceType] = useState(navState.serviceType || 'RIDE');
+  const [category, setCategory] = useState(() => {
+    if (navState.category) return navState.category;
+    if (navState.serviceType === 'ROOM_SHIFTING') return 'MINI_TRUCK';
+    if (navState.serviceType === 'PARCEL') return 'BIKE';
+    return 'AUTO';
+  });
   const [serviceMode, setServiceMode] = useState(navState.serviceMode || 'CITY');
+
+  // Parcel delivery details
+  const [parcelDetails, setParcelDetails] = useState(() => ({
+    sender: {
+      name: navState.parcelDetails?.sender?.name || user?.name || '',
+      phone: navState.parcelDetails?.sender?.phone || user?.phone || '',
+    },
+    receiver: {
+      name: navState.parcelDetails?.receiver?.name || '',
+      phone: navState.parcelDetails?.receiver?.phone || '',
+    },
+    parcelCategory: navState.parcelDetails?.parcelCategory || 'OTHER',
+    weightKg: navState.parcelDetails?.weightKg || 2,
+    dimensions: navState.parcelDetails?.dimensions || '',
+    packageSize: navState.parcelDetails?.packageSize || 'SMALL',
+    deliveryInstructions: navState.parcelDetails?.deliveryInstructions || '',
+  }));
+
+  // Room shifting details
+  const [shiftingDetails, setShiftingDetails] = useState(() => ({
+    shiftingType: navState.shiftingDetails?.shiftingType || '1_BHK',
+    itemsChecklist: navState.shiftingDetails?.itemsChecklist || ['Bed', 'Wardrobe', 'Refrigerator'],
+    pickupFloor: navState.shiftingDetails?.pickupFloor || 0,
+    pickupHasLift: Boolean(navState.shiftingDetails?.pickupHasLift),
+    deliveryFloor: navState.shiftingDetails?.deliveryFloor || 0,
+    deliveryHasLift: Boolean(navState.shiftingDetails?.deliveryHasLift),
+    pickupContact: {
+      name: navState.shiftingDetails?.pickupContact?.name || user?.name || '',
+      phone: navState.shiftingDetails?.pickupContact?.phone || user?.phone || '',
+    },
+    deliveryContact: {
+      name: navState.shiftingDetails?.deliveryContact?.name || '',
+      phone: navState.shiftingDetails?.deliveryContact?.phone || '',
+    },
+    customerInstructions: navState.shiftingDetails?.customerInstructions || '',
+  }));
+
+  function handleServiceTypeChange(newType) {
+    setServiceType(newType);
+    if (newType === 'ROOM_SHIFTING') {
+      setCategory('MINI_TRUCK');
+    } else if (newType === 'PARCEL') {
+      if (category === 'AUTO' || category === 'CAB') {
+        setCategory('BIKE');
+      }
+    } else {
+      if (category === 'MINI_TRUCK') {
+        setCategory('AUTO');
+      }
+    }
+  }
 
   // Scheduling state
   const [bookingType, setBookingType] = useState(navState.bookingType || 'IMMEDIATE');
@@ -301,6 +358,7 @@ function BookRidePage() {
             ...(destCoords ? { latitude: destCoords.lat, longitude: destCoords.lon } : {}),
           },
           vehicleCategory: category,
+          serviceType,
           serviceMode,
           serviceAreaType: serviceMode,
         };
@@ -322,6 +380,7 @@ function BookRidePage() {
     pickupCoords,
     destCoords,
     category,
+    serviceType,
     serviceMode,
     pickupLandmark,
     destLandmark,
@@ -360,6 +419,56 @@ function BookRidePage() {
       }
     }
 
+    // 50 km Truck Parcel Limit Guard
+    if (
+      serviceType === 'PARCEL' &&
+      category === 'MINI_TRUCK' &&
+      estimates?.estimatedDistance > 50
+    ) {
+      setSubmitError(
+        `Truck parcel delivery is limited to a maximum route distance of 50 km. Calculated distance: ${estimates.estimatedDistance} km.`
+      );
+      return;
+    }
+
+    if (serviceType === 'PARCEL') {
+      if (!parcelDetails.sender?.name?.trim()) {
+        setSubmitError('Sender name is required for parcel delivery.');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(String(parcelDetails.sender?.phone || '').trim())) {
+        setSubmitError('Sender mobile number must be a valid 10-digit Indian number.');
+        return;
+      }
+      if (!parcelDetails.receiver?.name?.trim()) {
+        setSubmitError('Receiver name is required for parcel delivery.');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(String(parcelDetails.receiver?.phone || '').trim())) {
+        setSubmitError('Receiver mobile number must be a valid 10-digit Indian number.');
+        return;
+      }
+    }
+
+    if (serviceType === 'ROOM_SHIFTING') {
+      if (!shiftingDetails.pickupContact?.name?.trim()) {
+        setSubmitError('Pickup contact name is required for room shifting.');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(String(shiftingDetails.pickupContact?.phone || '').trim())) {
+        setSubmitError('Pickup contact mobile number must be a valid 10-digit Indian number.');
+        return;
+      }
+      if (!shiftingDetails.deliveryContact?.name?.trim()) {
+        setSubmitError('Delivery contact name is required for room shifting.');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(String(shiftingDetails.deliveryContact?.phone || '').trim())) {
+        setSubmitError('Delivery contact mobile number must be a valid 10-digit Indian number.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     setSubmitError('');
     setRecoveryData(null);
@@ -379,6 +488,9 @@ function BookRidePage() {
           ...(destCoords ? { latitude: destCoords.lat, longitude: destCoords.lon } : {}),
         },
         vehicleCategory: category,
+        serviceType,
+        ...(serviceType === 'PARCEL' ? { parcelDetails } : {}),
+        ...(serviceType === 'ROOM_SHIFTING' ? { shiftingDetails } : {}),
         serviceMode,
         serviceAreaType: serviceMode,
         bookingType,
@@ -691,6 +803,12 @@ function BookRidePage() {
           {/* Progressive Step Contents */}
           {currentStep === 1 && (
             <BookingRouteStep
+              serviceType={serviceType}
+              setServiceType={handleServiceTypeChange}
+              parcelDetails={parcelDetails}
+              setParcelDetails={setParcelDetails}
+              shiftingDetails={shiftingDetails}
+              setShiftingDetails={setShiftingDetails}
               pickupAddress={pickupAddress}
               setPickupAddress={setPickupAddress}
               pickupCoords={pickupCoords}
@@ -718,6 +836,7 @@ function BookRidePage() {
             <VehicleSelectorStep
               category={category}
               setCategory={setCategory}
+              serviceType={serviceType}
               estimates={estimates}
               estimating={estimating}
               estimateError={estimateError}
@@ -731,6 +850,9 @@ function BookRidePage() {
 
           {currentStep === 3 && (
             <TripReviewStep
+              serviceType={serviceType}
+              parcelDetails={parcelDetails}
+              shiftingDetails={shiftingDetails}
               pickupAddress={pickupAddress}
               pickupLandmark={pickupLandmark}
               pickupInstructions={pickupInstructions}

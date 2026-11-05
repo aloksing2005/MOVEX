@@ -37,7 +37,7 @@ const VEHICLES = [
     icon: '🛵',
     capacity: '1 Seat',
     tagline: 'Fastest commute',
-    base: '₹25 base + ₹9/km',
+    base: '₹25 base + ₹12/km',
   },
   {
     id: 'AUTO',
@@ -45,15 +45,31 @@ const VEHICLES = [
     icon: '🛺',
     capacity: '3 Seats',
     tagline: 'Reliable everyday',
-    base: '₹40 base + ₹13/km',
+    base: '₹40 base + ₹18/km',
   },
   {
     id: 'CAB',
-    name: 'Cab',
+    name: 'Car',
     icon: '🚗',
     capacity: '4 Seats',
     tagline: 'Spacious AC ride',
-    base: '₹75 base + ₹19/km',
+    base: '₹75 base + ₹25/km',
+  },
+  {
+    id: 'E_RICKSHAW',
+    name: 'E-Rickshaw',
+    icon: '🛺⚡',
+    capacity: '4 Seats',
+    tagline: 'Budget & eco-friendly',
+    base: '₹15 base + ₹5/km',
+  },
+  {
+    id: 'MINI_TRUCK',
+    name: 'Mini Truck',
+    icon: '🚚',
+    capacity: 'Shifting & Cargo',
+    tagline: 'Room shifting & parcel',
+    base: '₹450 base + ₹35/km',
   },
 ];
 

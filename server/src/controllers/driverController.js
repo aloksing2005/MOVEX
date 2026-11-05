@@ -50,7 +50,7 @@ export async function getProfile(req, res, next) {
       data: {
         profile: profile.toSafeObject(),
         user: user ? user.toSafeObject() : null,
-        activeRide: activeRide ? activeRide.toSafeObject() : null,
+        activeRide: activeRide ? activeRide.toSafeObject({ user: req.user }) : null,
       },
     });
   } catch (error) {

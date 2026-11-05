@@ -22,7 +22,7 @@ import RideRequest, { RIDE_STATUS } from '../models/RideRequest.js';
 import DriverProfile from '../models/DriverProfile.js';
 import { rankDriversForRide, hasValidCoordinates } from './matchingService.js';
 import { calculateHaversineDistance } from './fareService.js';
-import { VEHICLE_CATEGORY_LIST } from '../config/fareConstants.js';
+import { VEHICLE_CATEGORY_LIST, FARE_CONFIG, SERVICE_TYPES } from '../config/fareConstants.js';
 import {
   RECOVERY_LIMITS,
   RECOVERY_WEIGHTS,
@@ -91,11 +91,14 @@ export async function countAvailableDriversForCategory(category, pickupLocation)
  */
 export async function generateAlternativeOptions(ride) {
   const alternatives = [];
+  const serviceType = ride.serviceType || SERVICE_TYPES.RIDE;
 
   // 1. DIFFERENT_VEHICLE: Check if other categories have active drivers nearby
-  const otherCategories = VEHICLE_CATEGORY_LIST.filter(
-    (c) => c !== ride.vehicleCategory,
-  );
+  const otherCategories = VEHICLE_CATEGORY_LIST.filter((c) => {
+    if (c === ride.vehicleCategory) return false;
+    const catCfg = FARE_CONFIG[c];
+    return catCfg?.eligibleServices ? catCfg.eligibleServices.includes(serviceType) : true;
+  });
 
   for (const cat of otherCategories) {
     const driverCount = await countAvailableDriversForCategory(cat, ride.pickup);

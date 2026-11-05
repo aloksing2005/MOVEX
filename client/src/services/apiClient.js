@@ -312,10 +312,13 @@ export const apiClient = {
 
     /**
      * GET /api/rides
-     * @param {{ status?: string }} [params]
+     * @param {{ status?: string, serviceType?: string }} [params]
      */
     getAll: (params = {}) => {
-      const query = params.status ? `?status=${encodeURIComponent(params.status)}` : '';
+      const queryParts = [];
+      if (params.status) queryParts.push(`status=${encodeURIComponent(params.status)}`);
+      if (params.serviceType) queryParts.push(`serviceType=${encodeURIComponent(params.serviceType)}`);
+      const query = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
       return request(`/rides${query}`);
     },
 
