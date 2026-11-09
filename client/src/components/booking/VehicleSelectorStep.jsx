@@ -17,7 +17,8 @@ const VEHICLES = [
     icon: '🛵',
     capacity: '1 Seat',
     description: 'Fastest commute through traffic, ideal for solo riders',
-    baseRate: '₹25 base + ₹9/km',
+    baseRate: '₹25 base + ₹12/km',
+    eligibleServices: ['RIDE', 'PARCEL'],
   },
   {
     id: 'AUTO',
@@ -25,21 +26,42 @@ const VEHICLES = [
     icon: '🛺',
     capacity: '3 Seats',
     description: 'Economical, reliable doorstep transit for everyday travel',
-    baseRate: '₹40 base + ₹13/km',
+    baseRate: '₹40 base + ₹18/km',
+    eligibleServices: ['RIDE'],
   },
   {
     id: 'CAB',
-    name: 'MOVEX Cab',
+    name: 'MOVEX Car',
     icon: '🚗',
     capacity: '4 Seats',
-    description: 'Comfortable air-conditioned ride for small groups or luggage',
-    baseRate: '₹75 base + ₹19/km',
+    description: 'Comfortable air-conditioned ride for city and family travel',
+    baseRate: '₹75 base + ₹25/km',
+    eligibleServices: ['RIDE'],
+  },
+  {
+    id: 'E_RICKSHAW',
+    name: 'MOVEX E-Rickshaw',
+    icon: '🛺⚡',
+    capacity: '4 Seats',
+    description: 'Eco-friendly, budget-first neighbourhood transit',
+    baseRate: '₹15 base + ₹5/km',
+    eligibleServices: ['RIDE', 'PARCEL'],
+  },
+  {
+    id: 'MINI_TRUCK',
+    name: 'MOVEX Mini Truck',
+    icon: '🚚',
+    capacity: 'Cargo & Shifting',
+    description: 'Dependable mini-truck for room shifting and freight delivery',
+    baseRate: '₹450 base + ₹35/km',
+    eligibleServices: ['ROOM_SHIFTING', 'PARCEL'],
   },
 ];
 
 function VehicleSelectorStep({
   category,
   setCategory,
+  serviceType = 'RIDE',
   estimates,
   estimating,
   estimateError,
@@ -49,8 +71,15 @@ function VehicleSelectorStep({
   onBack,
   onNext,
 }) {
-  const selectedVehicle = VEHICLES.find((v) => v.id === category) || VEHICLES[1];
+  const availableVehicles = VEHICLES.filter((v) =>
+    v.eligibleServices.includes(serviceType)
+  );
+  const selectedVehicle = availableVehicles.find((v) => v.id === category) || availableVehicles[0] || VEHICLES[1];
   const selectedEstimate = estimates?.selected || estimates?.estimates?.[category];
+  const isSelectedTruckOverLimit =
+    serviceType === 'PARCEL' &&
+    category === 'MINI_TRUCK' &&
+    estimates?.estimatedDistance > 50;
 
   return (
     <div className="card-surface" style={{ padding: 'clamp(1.5rem, 4vw, 2.25rem)' }}>
@@ -209,20 +238,26 @@ function VehicleSelectorStep({
           marginBottom: '1.75rem',
         }}
       >
-        {VEHICLES.map((v) => {
+        {availableVehicles.map((v) => {
           const isSelected = category === v.id;
           const catEstimate = estimates?.estimates?.[v.id];
+          const isTruckOverLimit =
+            serviceType === 'PARCEL' &&
+            v.id === 'MINI_TRUCK' &&
+            estimates?.estimatedDistance > 50;
 
           return (
             <div
               key={v.id}
               role="radio"
               aria-checked={isSelected}
-              tabIndex={0}
+              tabIndex={isTruckOverLimit ? -1 : 0}
               id={`vehicle-card-${v.id.toLowerCase()}`}
-              onClick={() => setCategory(v.id)}
+              onClick={() => {
+                if (!isTruckOverLimit) setCategory(v.id);
+              }}
               onKeyDown={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') {
+                if ((e.key === ' ' || e.key === 'Enter') && !isTruckOverLimit) {
                   e.preventDefault();
                   setCategory(v.id);
                 }
@@ -234,12 +269,19 @@ function VehicleSelectorStep({
                 justifyContent: 'space-between',
                 padding: '1.25rem',
                 borderRadius: 'var(--radius-lg)',
-                backgroundColor: isSelected ? 'var(--color-brand-primary-light)' : '#ffffff',
-                border: isSelected
+                backgroundColor: isTruckOverLimit
+                  ? '#fef2f2'
+                  : isSelected
+                  ? 'var(--color-brand-primary-light)'
+                  : '#ffffff',
+                border: isTruckOverLimit
+                  ? '1.5px solid #fca5a5'
+                  : isSelected
                   ? '2px solid var(--color-brand-primary)'
                   : '1.5px solid var(--color-brand-border)',
-                boxShadow: isSelected ? 'var(--shadow-md)' : 'none',
-                cursor: 'pointer',
+                boxShadow: isSelected && !isTruckOverLimit ? 'var(--shadow-md)' : 'none',
+                cursor: isTruckOverLimit ? 'not-allowed' : 'pointer',
+                opacity: isTruckOverLimit ? 0.7 : 1,
                 transition: 'all 0.15s ease',
                 outline: 'none',
               }}
@@ -300,11 +342,29 @@ function VehicleSelectorStep({
                     backgroundColor: isSelected ? 'rgba(255,255,255,0.7)' : 'var(--color-bg-subtle)',
                     borderRadius: 'var(--radius-sm)',
                     display: 'inline-block',
-                    marginBottom: '1rem',
+                    marginBottom: '0.5rem',
                   }}
                 >
                   Standard Rate: {v.baseRate}
                 </div>
+
+                {isTruckOverLimit && (
+                  <div
+                    style={{
+                      fontSize: '0.74rem',
+                      fontWeight: '700',
+                      color: '#b91c1c',
+                      padding: '0.4rem 0.6rem',
+                      backgroundColor: '#fee2e2',
+                      border: '1px solid #fca5a5',
+                      borderRadius: 'var(--radius-sm)',
+                      marginBottom: '0.75rem',
+                      lineHeight: '1.35',
+                    }}
+                  >
+                    ⚠️ Route exceeds 50 km limit ({estimates?.estimatedDistance} km). Truck parcel delivery is restricted to max 50 km.
+                  </div>
+                )}
               </div>
 
               {/* Card Footer: Fare & Duration */}
@@ -443,6 +503,30 @@ function VehicleSelectorStep({
         </div>
       )}
 
+      {/* Truck 50 km Limit Warning Alert */}
+      {isSelectedTruckOverLimit && (
+        <div
+          role="alert"
+          style={{
+            padding: '0.85rem 1rem',
+            backgroundColor: '#fee2e2',
+            color: '#b91c1c',
+            border: '1.5px solid #fca5a5',
+            borderRadius: 'var(--radius-md)',
+            fontSize: '0.875rem',
+            marginBottom: '1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.65rem',
+          }}
+        >
+          <span style={{ fontSize: '1.25rem' }}>⚠️</span>
+          <div>
+            <strong>Truck parcel delivery exceeds 50 km limit:</strong> The calculated route distance is {estimates?.estimatedDistance} km, but Truck parcel bookings are strictly restricted to 50 km maximum. Please select a Bike or Electric Rickshaw, or shorten the route.
+          </div>
+        </div>
+      )}
+
       {/* Disclaimers & Fair Pricing Notice */}
       <div
         style={{
@@ -492,15 +576,15 @@ function VehicleSelectorStep({
           type="button"
           id="btn-proceed-to-review"
           onClick={onNext}
-          disabled={estimating || !selectedEstimate}
+          disabled={estimating || !selectedEstimate || isSelectedTruckOverLimit}
           className="btn-primary"
           style={{
             minHeight: '44px',
             padding: '0.75rem 1.75rem',
             fontSize: '0.95rem',
             fontWeight: '700',
-            opacity: estimating || !selectedEstimate ? 0.6 : 1,
-            cursor: estimating || !selectedEstimate ? 'not-allowed' : 'pointer',
+            opacity: estimating || !selectedEstimate || isSelectedTruckOverLimit ? 0.6 : 1,
+            cursor: estimating || !selectedEstimate || isSelectedTruckOverLimit ? 'not-allowed' : 'pointer',
           }}
         >
           Proceed to Trip Review →

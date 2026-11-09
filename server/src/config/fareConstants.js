@@ -1,17 +1,43 @@
 /**
  * MOVEX — Fare Configuration & Constants
  *
- * Defines vehicle categories, base rates, per-km rates, and estimation rules.
+ * Defines vehicle categories, service types, base rates, per-km rates, and estimation rules.
  * All numbers are centralized here rather than scattered across controllers.
  */
+
+export const SERVICE_TYPES = Object.freeze({
+  RIDE: 'RIDE',
+  ROOM_SHIFTING: 'ROOM_SHIFTING',
+  PARCEL: 'PARCEL',
+});
+
+export const SERVICE_TYPE_LIST = Object.values(SERVICE_TYPES);
 
 export const VEHICLE_CATEGORIES = Object.freeze({
   BIKE: 'BIKE',
   AUTO: 'AUTO',
   CAB: 'CAB',
+  E_RICKSHAW: 'E_RICKSHAW',
+  MINI_TRUCK: 'MINI_TRUCK',
 });
 
 export const VEHICLE_CATEGORY_LIST = Object.values(VEHICLE_CATEGORIES);
+
+/**
+ * Normalizes vehicle category input, supporting 'CAR' as a seamless alias for 'CAB',
+ * 'TRUCK' as an alias for 'MINI_TRUCK', and 'ELECTRIC_RICKSHAW' as an alias for 'E_RICKSHAW'.
+ *
+ * @param {string} [category]
+ * @returns {string|null}
+ */
+export function normalizeVehicleCategory(category) {
+  if (!category || typeof category !== 'string') return null;
+  const upper = category.trim().toUpperCase().replace(/[-\s]+/g, '_');
+  if (upper === 'CAR') return VEHICLE_CATEGORIES.CAB;
+  if (upper === 'TRUCK') return VEHICLE_CATEGORIES.MINI_TRUCK;
+  if (upper === 'ELECTRIC_RICKSHAW' || upper === 'E_RICKSHAW') return VEHICLE_CATEGORIES.E_RICKSHAW;
+  return upper;
+}
 
 /**
  * Deterministic pricing configuration per vehicle category.
@@ -26,33 +52,100 @@ export const FARE_CONFIG = Object.freeze({
     name: 'MOVEX Bike',
     baseFare: 25,
     baseDistanceKm: 1.5,
-    perKmRate: 9,
+    perKmRate: 12,
     minimumFare: 30,
     avgSpeedKmh: 30,
     capacity: '1 Passenger',
     description: 'Fastest through traffic for solo travellers',
+    eligibleServices: [SERVICE_TYPES.RIDE, SERVICE_TYPES.PARCEL],
   },
   [VEHICLE_CATEGORIES.AUTO]: {
     name: 'MOVEX Auto',
     baseFare: 40,
     baseDistanceKm: 2.0,
-    perKmRate: 13,
+    perKmRate: 18,
     minimumFare: 50,
     avgSpeedKmh: 24,
     capacity: '3 Passengers',
     description: 'Convenient and economical for daily commutes',
+    eligibleServices: [SERVICE_TYPES.RIDE],
   },
   [VEHICLE_CATEGORIES.CAB]: {
-    name: 'MOVEX Cab',
+    name: 'MOVEX Car',
     baseFare: 75,
     baseDistanceKm: 2.5,
-    perKmRate: 19,
+    perKmRate: 25,
     minimumFare: 90,
     avgSpeedKmh: 32,
     capacity: '4 Passengers',
     description: 'Comfortable air-conditioned city travel',
+    eligibleServices: [SERVICE_TYPES.RIDE],
+  },
+  [VEHICLE_CATEGORIES.E_RICKSHAW]: {
+    name: 'MOVEX E-Rickshaw',
+    baseFare: 15,
+    baseDistanceKm: 1.5,
+    perKmRate: 5,
+    minimumFare: 20,
+    avgSpeedKmh: 18,
+    capacity: '4 Passengers',
+    description: 'Eco-friendly, budget-first neighbourhood transit',
+    eligibleServices: [SERVICE_TYPES.RIDE, SERVICE_TYPES.PARCEL],
+  },
+  [VEHICLE_CATEGORIES.MINI_TRUCK]: {
+    name: 'MOVEX Mini Truck',
+    baseFare: 450,
+    baseDistanceKm: 3.0,
+    perKmRate: 35,
+    minimumFare: 500,
+    avgSpeedKmh: 25,
+    capacity: 'Room Shifting & Cargo',
+    description: 'Dependable mini-truck for room shifting and freight delivery',
+    eligibleServices: [SERVICE_TYPES.ROOM_SHIFTING, SERVICE_TYPES.PARCEL],
   },
 });
+
+/**
+ * Parcel delivery operational limits
+ */
+export const PARCEL_LIMITS = Object.freeze({
+  TRUCK_MAX_DISTANCE_KM: 50,
+});
+
+/**
+ * Parcel delivery category and package classifications
+ */
+export const PARCEL_CATEGORIES = Object.freeze({
+  DOCUMENTS: 'DOCUMENTS',
+  ELECTRONICS: 'ELECTRONICS',
+  FOOD_GROCERY: 'FOOD_GROCERY',
+  CLOTHING: 'CLOTHING',
+  FRAGILE: 'FRAGILE',
+  OTHER: 'OTHER',
+});
+
+export const PARCEL_CATEGORY_LIST = Object.values(PARCEL_CATEGORIES);
+
+export const PACKAGE_SIZES = Object.freeze({
+  SMALL: 'SMALL',
+  MEDIUM: 'MEDIUM',
+  LARGE: 'LARGE',
+});
+
+export const PACKAGE_SIZE_LIST = Object.values(PACKAGE_SIZES);
+
+/**
+ * Room shifting classification types
+ */
+export const SHIFTING_TYPES = Object.freeze({
+  ONE_RK: '1_RK',
+  ONE_BHK: '1_BHK',
+  TWO_BHK: '2_BHK',
+  THREE_BHK: '3_BHK',
+  FEW_ITEMS: 'FEW_ITEMS',
+});
+
+export const SHIFTING_TYPE_LIST = Object.values(SHIFTING_TYPES);
 
 /**
  * Constraints on ride distance and duration for validation

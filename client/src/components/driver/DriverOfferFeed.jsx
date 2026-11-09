@@ -154,6 +154,38 @@ function DriverOfferFeed({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    {ride.serviceType === 'PARCEL' && (
+                      <span
+                        style={{
+                          background: 'rgba(234, 179, 8, 0.18)',
+                          color: '#facc15',
+                          padding: '0.25rem 0.6rem',
+                          borderRadius: 'var(--radius-sm)',
+                          fontWeight: '700',
+                          fontSize: '0.76rem',
+                          border: '1px solid rgba(234, 179, 8, 0.35)',
+                        }}
+                      >
+                        📦 Parcel Delivery
+                      </span>
+                    )}
+
+                    {ride.serviceType === 'ROOM_SHIFTING' && (
+                      <span
+                        style={{
+                          background: 'rgba(59, 130, 246, 0.18)',
+                          color: '#60a5fa',
+                          padding: '0.25rem 0.6rem',
+                          borderRadius: 'var(--radius-sm)',
+                          fontWeight: '700',
+                          fontSize: '0.76rem',
+                          border: '1px solid rgba(59, 130, 246, 0.35)',
+                        }}
+                      >
+                        🚚 Room Shifting
+                      </span>
+                    )}
+
                     <span
                       style={{
                         background: 'rgba(108, 99, 255, 0.15)',
@@ -238,6 +270,60 @@ function DriverOfferFeed({
                     </div>
                   </div>
                 </div>
+
+                {/* Parcel Manifest Preview */}
+                {ride.serviceType === 'PARCEL' && ride.parcelDetails && (
+                  <div
+                    style={{
+                      padding: '0.65rem 0.85rem',
+                      background: 'rgba(234, 179, 8, 0.08)',
+                      border: '1px solid rgba(234, 179, 8, 0.25)',
+                      borderRadius: 'var(--radius-sm)',
+                      marginBottom: '1rem',
+                      fontSize: '0.8rem',
+                      color: 'var(--color-text-primary)',
+                    }}
+                  >
+                    <div style={{ fontWeight: '700', color: '#facc15', marginBottom: '0.25rem' }}>
+                      📦 Parcel: {ride.parcelDetails.parcelCategory} • {ride.parcelDetails.weightKg ? `${ride.parcelDetails.weightKg} kg` : 'Standard'} • {ride.parcelDetails.dimensions || ride.parcelDetails.packageSize}
+                    </div>
+                    {ride.parcelDetails.deliveryInstructions && (
+                      <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
+                        "{ride.parcelDetails.deliveryInstructions}"
+                      </div>
+                    )}
+                    <div style={{ fontSize: '0.7rem', color: '#fbbf24', marginTop: '0.25rem' }}>
+                      🔒 Sender and receiver contact numbers become available immediately upon acceptance.
+                    </div>
+                  </div>
+                )}
+
+                {/* Room Shifting Preview */}
+                {ride.serviceType === 'ROOM_SHIFTING' && ride.shiftingDetails && (
+                  <div
+                    style={{
+                      padding: '0.65rem 0.85rem',
+                      background: 'rgba(59, 130, 246, 0.08)',
+                      border: '1px solid rgba(59, 130, 246, 0.25)',
+                      borderRadius: 'var(--radius-sm)',
+                      marginBottom: '1rem',
+                      fontSize: '0.8rem',
+                      color: 'var(--color-text-primary)',
+                    }}
+                  >
+                    <div style={{ fontWeight: '700', color: '#60a5fa', marginBottom: '0.25rem' }}>
+                      🚚 Room Shifting: {ride.shiftingDetails.shiftingType}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
+                      Pickup: Floor {ride.shiftingDetails.pickupFloor} ({ride.shiftingDetails.pickupHasLift ? 'Lift' : 'No lift'}) • Drop: Floor {ride.shiftingDetails.deliveryFloor} ({ride.shiftingDetails.deliveryHasLift ? 'Lift' : 'No lift'})
+                    </div>
+                    {ride.shiftingDetails.itemsChecklist?.length > 0 && (
+                      <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                        Items: {ride.shiftingDetails.itemsChecklist.slice(0, 5).join(', ')}{ride.shiftingDetails.itemsChecklist.length > 5 ? '…' : ''}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Trip Metrics */}
                 <div

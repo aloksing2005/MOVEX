@@ -50,6 +50,12 @@ const SERVICE_MODES = [
 ];
 
 function BookingRouteStep({
+  serviceType = 'RIDE',
+  setServiceType,
+  parcelDetails,
+  setParcelDetails,
+  shiftingDetails,
+  setShiftingDetails,
   pickupAddress,
   setPickupAddress,
   pickupCoords,
@@ -187,6 +193,44 @@ function BookingRouteStep({
       return;
     }
 
+    if (serviceType === 'PARCEL') {
+      if (!parcelDetails?.sender?.name?.trim()) {
+        setStepError('Please enter sender contact name.');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(String(parcelDetails?.sender?.phone || '').trim())) {
+        setStepError('Sender mobile number must be a valid 10-digit Indian number.');
+        return;
+      }
+      if (!parcelDetails?.receiver?.name?.trim()) {
+        setStepError('Please enter receiver contact name.');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(String(parcelDetails?.receiver?.phone || '').trim())) {
+        setStepError('Receiver mobile number must be a valid 10-digit Indian number.');
+        return;
+      }
+    }
+
+    if (serviceType === 'ROOM_SHIFTING') {
+      if (!shiftingDetails?.pickupContact?.name?.trim()) {
+        setStepError('Please enter pickup contact person name.');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(String(shiftingDetails?.pickupContact?.phone || '').trim())) {
+        setStepError('Pickup contact mobile number must be a valid 10-digit Indian number.');
+        return;
+      }
+      if (!shiftingDetails?.deliveryContact?.name?.trim()) {
+        setStepError('Please enter delivery contact person name.');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(String(shiftingDetails?.deliveryContact?.phone || '').trim())) {
+        setStepError('Delivery contact mobile number must be a valid 10-digit Indian number.');
+        return;
+      }
+    }
+
     setStepError('');
     onNext();
   }
@@ -227,6 +271,63 @@ function BookingRouteStep({
           ⚠️ {stepError}
         </div>
       )}
+
+      {/* ── Service Type Selector ── */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        <label
+          style={{
+            display: 'block',
+            fontSize: '0.8rem',
+            fontWeight: '700',
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            color: 'var(--color-text-secondary)',
+            marginBottom: '0.5rem',
+          }}
+        >
+          Select Service Type
+        </label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+          {[
+            { id: 'RIDE', name: 'Passenger Ride', icon: '🚗', desc: 'Bike, Auto, Cab & E-Rickshaw' },
+            { id: 'PARCEL', name: 'Parcel Delivery', icon: '📦', desc: 'Doorstep package delivery' },
+            { id: 'ROOM_SHIFTING', name: 'Room Shifting', icon: '🚚', desc: 'Dedicated Mini Truck shifting' },
+          ].map((s) => {
+            const isSelected = serviceType === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                id={`service-type-tab-${s.id.toLowerCase()}`}
+                onClick={() => setServiceType && setServiceType(s.id)}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  padding: '0.85rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: isSelected ? '2px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
+                  backgroundColor: isSelected ? 'var(--color-brand-primary-light)' : '#ffffff',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  transition: 'all 0.15s ease',
+                  boxShadow: isSelected ? 'var(--shadow-sm)' : 'none',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem' }}>
+                  <span style={{ fontSize: '1.25rem' }}>{s.icon}</span>
+                  <span style={{ fontWeight: '700', fontSize: '0.9rem', color: isSelected ? 'var(--color-brand-primary)' : 'var(--color-text-primary)' }}>
+                    {s.name}
+                  </span>
+                </div>
+                <span style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)' }}>
+                  {s.desc}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <form onSubmit={handleContinue}>
         {/* Visual Route Container */}
@@ -873,6 +974,535 @@ function BookingRouteStep({
             </div>
           )}
         </div>
+
+        {/* ── Parcel Delivery Form Section ── */}
+        {serviceType === 'PARCEL' && parcelDetails && (
+          <div
+            id="parcel-booking-details-card"
+            style={{
+              padding: '1.25rem',
+              backgroundColor: 'var(--color-bg-subtle)',
+              border: '1.5px solid var(--color-brand-border)',
+              borderRadius: 'var(--radius-lg)',
+              marginBottom: '1.75rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
+              <span style={{ fontSize: '1.35rem' }}>📦</span>
+              <div>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 }}>
+                  Parcel Contact & Package Details
+                </h3>
+                <p style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', margin: '0.15rem 0 0 0' }}>
+                  Sender and receiver phone numbers will be shared exclusively with your assigned delivery driver.
+                </p>
+              </div>
+            </div>
+
+            {/* Contacts Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+              {/* Sender Block */}
+              <div style={{ padding: '0.85rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-brand-border)' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-brand-primary)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
+                  📤 Sender (Pickup Contact)
+                </div>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label htmlFor="parcel-sender-name" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.2rem' }}>
+                    Sender Name *
+                  </label>
+                  <input
+                    id="parcel-sender-name"
+                    type="text"
+                    required
+                    value={parcelDetails.sender?.name || ''}
+                    onChange={(e) =>
+                      setParcelDetails((prev) => ({
+                        ...prev,
+                        sender: { ...prev.sender, name: e.target.value },
+                      }))
+                    }
+                    placeholder="Full Name"
+                    style={{
+                      width: '100%',
+                      padding: '0.5rem 0.75rem',
+                      fontSize: '0.85rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--color-brand-border-strong)',
+                    }}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="parcel-sender-phone" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.2rem' }}>
+                    Sender Mobile (10-digit) *
+                  </label>
+                  <input
+                    id="parcel-sender-phone"
+                    type="tel"
+                    required
+                    maxLength={10}
+                    value={parcelDetails.sender?.phone || ''}
+                    onChange={(e) =>
+                      setParcelDetails((prev) => ({
+                        ...prev,
+                        sender: { ...prev.sender, phone: e.target.value.replace(/\D/g, '') },
+                      }))
+                    }
+                    placeholder="e.g. 9876543210"
+                    style={{
+                      width: '100%',
+                      padding: '0.5rem 0.75rem',
+                      fontSize: '0.85rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--color-brand-border-strong)',
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Receiver Block */}
+              <div style={{ padding: '0.85rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-brand-border)' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-brand-secondary)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
+                  📥 Receiver (Drop Contact)
+                </div>
+                <div style={{ marginBottom: '0.65rem' }}>
+                  <label htmlFor="parcel-receiver-name" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.2rem' }}>
+                    Receiver Name *
+                  </label>
+                  <input
+                    id="parcel-receiver-name"
+                    type="text"
+                    required
+                    value={parcelDetails.receiver?.name || ''}
+                    onChange={(e) =>
+                      setParcelDetails((prev) => ({
+                        ...prev,
+                        receiver: { ...prev.receiver, name: e.target.value },
+                      }))
+                    }
+                    placeholder="Full Name"
+                    style={{
+                      width: '100%',
+                      padding: '0.5rem 0.75rem',
+                      fontSize: '0.85rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--color-brand-border-strong)',
+                    }}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="parcel-receiver-phone" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.2rem' }}>
+                    Receiver Mobile (10-digit) *
+                  </label>
+                  <input
+                    id="parcel-receiver-phone"
+                    type="tel"
+                    required
+                    maxLength={10}
+                    value={parcelDetails.receiver?.phone || ''}
+                    onChange={(e) =>
+                      setParcelDetails((prev) => ({
+                        ...prev,
+                        receiver: { ...prev.receiver, phone: e.target.value.replace(/\D/g, '') },
+                      }))
+                    }
+                    placeholder="e.g. 9123456789"
+                    style={{
+                      width: '100%',
+                      padding: '0.5rem 0.75rem',
+                      fontSize: '0.85rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--color-brand-border-strong)',
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Package Specifications Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.85rem', marginBottom: '1rem' }}>
+              <div>
+                <label htmlFor="parcel-category-select" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
+                  Parcel Category
+                </label>
+                <select
+                  id="parcel-category-select"
+                  value={parcelDetails.parcelCategory || 'OTHER'}
+                  onChange={(e) =>
+                    setParcelDetails((prev) => ({ ...prev, parcelCategory: e.target.value }))
+                  }
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    fontSize: '0.85rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--color-brand-border-strong)',
+                    backgroundColor: '#ffffff',
+                  }}
+                >
+                  <option value="DOCUMENTS">📄 Documents & Papers</option>
+                  <option value="ELECTRONICS">💻 Electronics & Gadgets</option>
+                  <option value="FOOD_GROCERY">🍱 Food & Grocery</option>
+                  <option value="CLOTHING">👕 Clothing & Apparel</option>
+                  <option value="FRAGILE">⚠️ Fragile Item</option>
+                  <option value="OTHER">📦 General Parcel / Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="parcel-weight-input" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
+                  Weight (approx. kg)
+                </label>
+                <input
+                  id="parcel-weight-input"
+                  type="number"
+                  min="0.1"
+                  max="500"
+                  step="0.5"
+                  value={parcelDetails.weightKg || ''}
+                  onChange={(e) =>
+                    setParcelDetails((prev) => ({ ...prev, weightKg: parseFloat(e.target.value) || 1 }))
+                  }
+                  placeholder="e.g. 2.5"
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    fontSize: '0.85rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--color-brand-border-strong)',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="parcel-dimensions-input" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
+                  Dimensions (L × W × H)
+                </label>
+                <input
+                  id="parcel-dimensions-input"
+                  type="text"
+                  maxLength={100}
+                  value={parcelDetails.dimensions || ''}
+                  onChange={(e) =>
+                    setParcelDetails((prev) => ({ ...prev, dimensions: e.target.value }))
+                  }
+                  placeholder="e.g. 30x20x15 cm"
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    fontSize: '0.85rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--color-brand-border-strong)',
+                  }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="parcel-instructions-input" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
+                Delivery Instructions (Optional)
+              </label>
+              <input
+                id="parcel-instructions-input"
+                type="text"
+                maxLength={500}
+                value={parcelDetails.deliveryInstructions || ''}
+                onChange={(e) =>
+                  setParcelDetails((prev) => ({ ...prev, deliveryInstructions: e.target.value }))
+                }
+                placeholder="e.g. Leave with security desk, call receiver on arrival, fragile package"
+                style={{
+                  width: '100%',
+                  padding: '0.55rem 0.75rem',
+                  fontSize: '0.85rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--color-brand-border-strong)',
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* ── Room Shifting Form Section ── */}
+        {serviceType === 'ROOM_SHIFTING' && shiftingDetails && (
+          <div
+            id="room-shifting-details-card"
+            style={{
+              padding: '1.25rem',
+              backgroundColor: 'var(--color-bg-subtle)',
+              border: '1.5px solid var(--color-brand-border)',
+              borderRadius: 'var(--radius-lg)',
+              marginBottom: '1.75rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
+              <span style={{ fontSize: '1.35rem' }}>🚚</span>
+              <div>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 }}>
+                  Room Shifting Logistics & Floor Details
+                </h3>
+                <p style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', margin: '0.15rem 0 0 0' }}>
+                  Dedicated MOVEX Mini Truck service for safe household relocation and freight transport.
+                </p>
+              </div>
+            </div>
+
+            {/* Shifting Configuration Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div>
+                <label htmlFor="shifting-type-select" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
+                  House / Shifting Size *
+                </label>
+                <select
+                  id="shifting-type-select"
+                  value={shiftingDetails.shiftingType || '1_BHK'}
+                  onChange={(e) =>
+                    setShiftingDetails((prev) => ({ ...prev, shiftingType: e.target.value }))
+                  }
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    fontSize: '0.85rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--color-brand-border-strong)',
+                    backgroundColor: '#ffffff',
+                  }}
+                >
+                  <option value="1_RK">1 RK (Single Room)</option>
+                  <option value="1_BHK">1 BHK Apartment</option>
+                  <option value="2_BHK">2 BHK Apartment</option>
+                  <option value="3_BHK">3 BHK / Independent House</option>
+                  <option value="FEW_ITEMS">Few Large Household Items</option>
+                </select>
+              </div>
+
+              {/* Floor and Lift at Pickup */}
+              <div style={{ padding: '0.75rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-brand-border)' }}>
+                <div style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--color-brand-primary)', marginBottom: '0.4rem' }}>
+                  Pickup Floor & Lift
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <div style={{ flex: 1 }}>
+                    <label htmlFor="pickup-floor-input" style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'block' }}>Floor</label>
+                    <input
+                      id="pickup-floor-input"
+                      type="number"
+                      min="0"
+                      max="50"
+                      value={shiftingDetails.pickupFloor ?? 0}
+                      onChange={(e) =>
+                        setShiftingDetails((prev) => ({ ...prev, pickupFloor: parseInt(e.target.value, 10) || 0 }))
+                      }
+                      style={{ width: '100%', padding: '0.35rem 0.5rem', fontSize: '0.82rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-brand-border-strong)' }}
+                    />
+                  </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', cursor: 'pointer', marginTop: '1rem' }}>
+                    <input
+                      id="pickup-has-lift-checkbox"
+                      type="checkbox"
+                      checked={Boolean(shiftingDetails.pickupHasLift)}
+                      onChange={(e) =>
+                        setShiftingDetails((prev) => ({ ...prev, pickupHasLift: e.target.checked }))
+                      }
+                    />
+                    <span>Lift Available</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Floor and Lift at Delivery */}
+              <div style={{ padding: '0.75rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-brand-border)' }}>
+                <div style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--color-brand-secondary)', marginBottom: '0.4rem' }}>
+                  Delivery Floor & Lift
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <div style={{ flex: 1 }}>
+                    <label htmlFor="delivery-floor-input" style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'block' }}>Floor</label>
+                    <input
+                      id="delivery-floor-input"
+                      type="number"
+                      min="0"
+                      max="50"
+                      value={shiftingDetails.deliveryFloor ?? 0}
+                      onChange={(e) =>
+                        setShiftingDetails((prev) => ({ ...prev, deliveryFloor: parseInt(e.target.value, 10) || 0 }))
+                      }
+                      style={{ width: '100%', padding: '0.35rem 0.5rem', fontSize: '0.82rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-brand-border-strong)' }}
+                    />
+                  </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', cursor: 'pointer', marginTop: '1rem' }}>
+                    <input
+                      id="delivery-has-lift-checkbox"
+                      type="checkbox"
+                      checked={Boolean(shiftingDetails.deliveryHasLift)}
+                      onChange={(e) =>
+                        setShiftingDetails((prev) => ({ ...prev, deliveryHasLift: e.target.checked }))
+                      }
+                    />
+                    <span>Lift Available</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            {/* Contacts Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div style={{ padding: '0.85rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-brand-border)' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-brand-primary)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
+                  Pickup Person Contact *
+                </div>
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <input
+                    id="shifting-pickup-contact-name"
+                    type="text"
+                    required
+                    value={shiftingDetails.pickupContact?.name || ''}
+                    onChange={(e) =>
+                      setShiftingDetails((prev) => ({
+                        ...prev,
+                        pickupContact: { ...prev.pickupContact, name: e.target.value },
+                      }))
+                    }
+                    placeholder="Contact Name"
+                    style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.85rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-brand-border-strong)' }}
+                  />
+                </div>
+                <div>
+                  <input
+                    id="shifting-pickup-contact-phone"
+                    type="tel"
+                    required
+                    maxLength={10}
+                    value={shiftingDetails.pickupContact?.phone || ''}
+                    onChange={(e) =>
+                      setShiftingDetails((prev) => ({
+                        ...prev,
+                        pickupContact: { ...prev.pickupContact, phone: e.target.value.replace(/\D/g, '') },
+                      }))
+                    }
+                    placeholder="10-digit Mobile Number"
+                    style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.85rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-brand-border-strong)' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ padding: '0.85rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-brand-border)' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-brand-secondary)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
+                  Delivery Person Contact *
+                </div>
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <input
+                    id="shifting-delivery-contact-name"
+                    type="text"
+                    required
+                    value={shiftingDetails.deliveryContact?.name || ''}
+                    onChange={(e) =>
+                      setShiftingDetails((prev) => ({
+                        ...prev,
+                        deliveryContact: { ...prev.deliveryContact, name: e.target.value },
+                      }))
+                    }
+                    placeholder="Contact Name"
+                    style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.85rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-brand-border-strong)' }}
+                  />
+                </div>
+                <div>
+                  <input
+                    id="shifting-delivery-contact-phone"
+                    type="tel"
+                    required
+                    maxLength={10}
+                    value={shiftingDetails.deliveryContact?.phone || ''}
+                    onChange={(e) =>
+                      setShiftingDetails((prev) => ({
+                        ...prev,
+                        deliveryContact: { ...prev.deliveryContact, phone: e.target.value.replace(/\D/g, '') },
+                      }))
+                    }
+                    placeholder="10-digit Mobile Number"
+                    style={{ width: '100%', padding: '0.45rem 0.65rem', fontSize: '0.85rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-brand-border-strong)' }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Items Checklist Tags */}
+            <div style={{ marginBottom: '1rem' }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-text-secondary)', marginBottom: '0.4rem' }}>
+                Major Furniture & Household Items (Select all that apply)
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                {[
+                  'Double Bed & Mattress',
+                  'Single Bed',
+                  'Wardrobe / Almirah',
+                  'Sofa Set (3+1+1)',
+                  'Dining Table & Chairs',
+                  'Refrigerator',
+                  'Washing Machine',
+                  'Television & TV Unit',
+                  'Study Table & Chair',
+                  'Kitchen Boxes / Utensils',
+                  'Clothing & Luggage Cartons',
+                ].map((item) => {
+                  const isChecked = shiftingDetails.itemsChecklist?.includes(item);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => {
+                        setShiftingDetails((prev) => {
+                          const list = prev.itemsChecklist || [];
+                          const updated = isChecked
+                            ? list.filter((i) => i !== item)
+                            : [...list, item];
+                          return { ...prev, itemsChecklist: updated };
+                        });
+                      }}
+                      style={{
+                        padding: '0.35rem 0.65rem',
+                        fontSize: '0.75rem',
+                        borderRadius: 'var(--radius-full)',
+                        border: isChecked ? '1.5px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
+                        backgroundColor: isChecked ? 'var(--color-brand-primary-light)' : '#ffffff',
+                        color: isChecked ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)',
+                        fontWeight: isChecked ? '700' : '500',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      {isChecked ? '✓ ' : '+ '}
+                      {item}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Special Instructions */}
+            <div>
+              <label htmlFor="shifting-instructions-input" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
+                Special Handling Instructions / Notes
+              </label>
+              <input
+                id="shifting-instructions-input"
+                type="text"
+                maxLength={500}
+                value={shiftingDetails.customerInstructions || ''}
+                onChange={(e) =>
+                  setShiftingDetails((prev) => ({ ...prev, customerInstructions: e.target.value }))
+                }
+                placeholder="e.g. Fragile glass dining table, extra care for refrigerator, narrow staircase at pickup"
+                style={{
+                  width: '100%',
+                  padding: '0.55rem 0.75rem',
+                  fontSize: '0.85rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--color-brand-border-strong)',
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Action Button */}
         <button

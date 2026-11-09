@@ -690,6 +690,132 @@ function ActiveRideTracking({
             </div>
           </div>
 
+          {/* Parcel Delivery Details & Authorized Contacts */}
+          {activeRide.serviceType === 'PARCEL' && activeRide.parcelDetails && (
+            <div
+              id="passenger-parcel-contacts-card"
+              style={{
+                padding: '1.15rem',
+                backgroundColor: '#ffffff',
+                borderRadius: 'var(--radius-md)',
+                border: '1.5px solid var(--color-brand-border)',
+                marginBottom: '1.25rem',
+                fontSize: '0.85rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                <span style={{ fontSize: '1.25rem' }}>📦</span>
+                <strong style={{ color: 'var(--color-text-primary)', fontSize: '0.95rem' }}>
+                  Parcel Manifest & Contacts
+                </strong>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                <div style={{ padding: '0.65rem', backgroundColor: 'var(--color-bg-subtle)', borderRadius: 'var(--radius-sm)' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+                    Sender
+                  </div>
+                  <div style={{ fontWeight: '700', color: 'var(--color-text-primary)', marginTop: '0.15rem' }}>
+                    {activeRide.parcelDetails.sender?.name}
+                  </div>
+                  {activeRide.parcelDetails.sender?.phone && (
+                    <div style={{ fontSize: '0.8rem', color: 'var(--color-brand-primary)' }}>
+                      📞 {activeRide.parcelDetails.sender.phone}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ padding: '0.65rem', backgroundColor: 'var(--color-bg-subtle)', borderRadius: 'var(--radius-sm)' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+                    Receiver
+                  </div>
+                  <div style={{ fontWeight: '700', color: 'var(--color-text-primary)', marginTop: '0.15rem' }}>
+                    {activeRide.parcelDetails.receiver?.name}
+                  </div>
+                  {activeRide.parcelDetails.receiver?.phone && (
+                    <div style={{ fontSize: '0.8rem', color: 'var(--color-brand-secondary)' }}>
+                      📞 {activeRide.parcelDetails.receiver.phone}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
+                <span>Category: <strong>{activeRide.parcelDetails.parcelCategory}</strong></span>
+                <span>Weight: <strong>{activeRide.parcelDetails.weightKg ? `${activeRide.parcelDetails.weightKg} kg` : 'Standard'}</strong></span>
+                <span>Dimensions: <strong>{activeRide.parcelDetails.dimensions || activeRide.parcelDetails.packageSize}</strong></span>
+              </div>
+              {activeRide.parcelDetails.deliveryInstructions && (
+                <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontStyle: 'italic', marginTop: '0.35rem' }}>
+                  Instructions: "{activeRide.parcelDetails.deliveryInstructions}"
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Room Shifting Logistics & Access Details */}
+          {activeRide.serviceType === 'ROOM_SHIFTING' && activeRide.shiftingDetails && (
+            <div
+              id="passenger-shifting-contacts-card"
+              style={{
+                padding: '1.15rem',
+                backgroundColor: '#ffffff',
+                borderRadius: 'var(--radius-md)',
+                border: '1.5px solid var(--color-brand-border)',
+                marginBottom: '1.25rem',
+                fontSize: '0.85rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                <span style={{ fontSize: '1.25rem' }}>🚚</span>
+                <strong style={{ color: 'var(--color-text-primary)', fontSize: '0.95rem' }}>
+                  Room Shifting Details ({activeRide.shiftingDetails.shiftingType})
+                </strong>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                <div style={{ padding: '0.65rem', backgroundColor: 'var(--color-bg-subtle)', borderRadius: 'var(--radius-sm)' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+                    Pickup Access
+                  </div>
+                  <div style={{ fontWeight: '700', marginTop: '0.15rem' }}>
+                    Floor {activeRide.shiftingDetails.pickupFloor} ({activeRide.shiftingDetails.pickupHasLift ? '🛗 Lift Available' : '⚠️ No Lift'})
+                  </div>
+                  {activeRide.shiftingDetails.pickupContact?.name && (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.2rem' }}>
+                      Contact: {activeRide.shiftingDetails.pickupContact.name} ({activeRide.shiftingDetails.pickupContact.phone})
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ padding: '0.65rem', backgroundColor: 'var(--color-bg-subtle)', borderRadius: 'var(--radius-sm)' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+                    Drop Access
+                  </div>
+                  <div style={{ fontWeight: '700', marginTop: '0.15rem' }}>
+                    Floor {activeRide.shiftingDetails.deliveryFloor} ({activeRide.shiftingDetails.deliveryHasLift ? '🛗 Lift Available' : '⚠️ No Lift'})
+                  </div>
+                  {activeRide.shiftingDetails.deliveryContact?.name && (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.2rem' }}>
+                      Contact: {activeRide.shiftingDetails.deliveryContact.name} ({activeRide.shiftingDetails.deliveryContact.phone})
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {activeRide.shiftingDetails.itemsChecklist?.length > 0 && (
+                <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginBottom: '0.35rem' }}>
+                  <strong>Inventory:</strong> {activeRide.shiftingDetails.itemsChecklist.join(', ')}
+                </div>
+              )}
+              {activeRide.shiftingDetails.customerInstructions && (
+                <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
+                  Instructions: "{activeRide.shiftingDetails.customerInstructions}"
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Live Telemetry Proximity Console (Textual Tracking Panel) */}
           <div
             id="passenger-live-telemetry"

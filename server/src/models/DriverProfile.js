@@ -26,8 +26,14 @@ const driverProfileSchema = new mongoose.Schema(
       required: [true, 'Vehicle category is required'],
       enum: {
         values: VEHICLE_CATEGORY_LIST,
-        message: 'Vehicle category must be BIKE, AUTO, or CAB',
+        message: `Vehicle category must be one of: ${VEHICLE_CATEGORY_LIST.join(', ')}`,
       },
+      index: true,
+    },
+
+    canDeliverParcels: {
+      type: Boolean,
+      default: true,
       index: true,
     },
 
@@ -122,6 +128,7 @@ driverProfileSchema.methods.toSafeObject = function () {
     totalTrips: this.totalTrips,
     acceptanceRate: this.acceptanceRate,
     cancellationRate: this.cancellationRate,
+    canDeliverParcels: Boolean(this.canDeliverParcels !== false),
     lastSeenAt: this.lastSeenAt,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
