@@ -8,10 +8,10 @@
  * - Confirmation & Active Tracking: Real-time status lifecycle, Socket.IO telemetry, recovery matching, cancellation
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { apiClient } from '../services/apiClient.js';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../hooks/useAuth.js';
 import {
   getSocket,
   joinRideRoom,
@@ -21,11 +21,18 @@ import {
   reconnectSocket,
   onReconnectFailed,
 } from '../services/socketClient.js';
+import {
+  createSocketConnectionStore,
+  mergeDriverLocationState,
+  resolveEffectiveDriverLocation,
+} from '../utils/rideTelemetry.js';
 
 import BookingRouteStep from '../components/booking/BookingRouteStep.jsx';
 import VehicleSelectorStep from '../components/booking/VehicleSelectorStep.jsx';
 import TripReviewStep from '../components/booking/TripReviewStep.jsx';
 import ActiveRideTracking from '../components/booking/ActiveRideTracking.jsx';
+
+const socketConnectionStore = createSocketConnectionStore(getSocket);
 
 function BookRidePage() {
   const { user } = useAuth();
@@ -141,207 +148,295 @@ function BookRidePage() {
   const [isRetrying, setIsRetrying] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
 
-  // Phase 6 & Phase 8.8 Real-time Socket.IO tracking state
-  const [driverLocation, setDriverLocation] = useState(null);
-  const [socketConnected, setSocketConnected] = useState(false);
+  // Phase 6, Phase 8.8 & Phase 12.1 Real-time Socket.IO tracking state
+  const [driverLocationState, setDriverLocationState] = useState(null);
+  const socketConnected = useSyncExternalStore(
+    socketConnectionStore.subscribe,
+    socketConnectionStore.getSnapshot,
+    socketConnectionStore.getSnapshot
+  );
   const [socketExhausted, setSocketExhausted] = useState(false);
 
-  // Initialize driver location from activeRide if present
-  useEffect(() => {
-    if (activeRide?.lastDriverLocation?.latitude != null) {
-      setDriverLocation(activeRide.lastDriverLocation);
-    }
-  }, [activeRide?.id]);
-
-  // ── Real-time Socket.IO Connection & Listeners ────────────────────
-  useEffect(() => {
-    if (
-      !activeRide?.id ||
-      !['REQUESTED', 'MATCHING', 'ACCEPTED', 'ARRIVING', 'IN_PROGRESS', 'COMPLETED'].includes(
-        activeRide.status
+  const activeRideId = activeRide?.id || null;
+  const activeRideStatus = activeRide?.status || null;
+  const isTrackableRide = Boolean(
+    activeRideId &&
+      ['REQUESTED', 'MATCHING', 'ACCEPTED', 'ARRIVING', 'IN_PROGRESS', 'COMPLETED'].includes(
+        activeRideStatus
       )
-    ) {
+  );
+  const activeRideIdRef = useRef(activeRideId);
+
+  // Sync imperative ride-ID ref after render (React Compiler safe)
+  useEffect(() => {
+    activeRideIdRef.current = activeRideId;
+  }, [activeRideId]);
+
+  // Derived effective driver location: strictly ride-scoped and timestamp-ordered
+  const effectiveDriverLocation = resolveEffectiveDriverLocation({
+    driverLocationState,
+    activeRide,
+  });
+
+  // ── Mount-Level Socket Connection & Reconnect-Failure Sync ────────
+  useEffect(() => {
+    const socket = getSocket();
+    socketConnectionStore.resync();
+
+    const unsubscribeReconnectFailed = onReconnectFailed(() => {
+      setSocketExhausted(true);
+    });
+
+    if (!socket) {
+      return () => {
+        unsubscribeReconnectFailed();
+      };
+    }
+
+    const handleGlobalConnect = () => {
+      setSocketExhausted(false);
+    };
+    socket.on('connect', handleGlobalConnect);
+
+    return () => {
+      socket.off('connect', handleGlobalConnect);
+      unsubscribeReconnectFailed();
+    };
+  }, []);
+
+  // ── Real-time Socket.IO Room Subscription & Telemetry Listeners ───
+  useEffect(() => {
+    if (!activeRideId || !isTrackableRide) {
       return;
     }
 
     const socket = getSocket();
     if (!socket) return;
 
-    setSocketConnected(socket.connected);
+    let isCancelled = false;
+
+    const applyRoomAckStatus = (ack) => {
+      if (isCancelled || activeRideIdRef.current !== activeRideId || !ack?.status) return;
+      setActiveRide((prev) =>
+        prev && String(prev.id) === String(activeRideId) && prev.status !== ack.status
+          ? { ...prev, status: ack.status }
+          : prev
+      );
+    };
 
     // Reconcile and re-join room on reconnect
     const handleConnect = async () => {
-      setSocketConnected(true);
+      if (isCancelled || activeRideIdRef.current !== activeRideId) return;
       setSocketExhausted(false);
-      joinRideRoom(activeRide.id, (ack) => {
-        if (ack?.status && ack.status !== activeRide.status) {
-          setActiveRide((prev) => (prev ? { ...prev, status: ack.status } : prev));
-        }
-      });
+      joinRideRoom(activeRideId, applyRoomAckStatus);
 
       // REST reconciliation after reconnect to ensure authoritative state
       try {
-        const res = await apiClient.rides.getById(activeRide.id);
-        if (res.data?.ride) {
-          setActiveRide((prev) => ({ ...prev, ...res.data.ride }));
-          if (res.data.ride.lastDriverLocation?.latitude != null) {
-            setDriverLocation((prev) => {
-              const prevTime = prev?.updatedAt ? new Date(prev.updatedAt).getTime() : 0;
-              const restTime = res.data.ride.lastDriverLocation.updatedAt
-                ? new Date(res.data.ride.lastDriverLocation.updatedAt).getTime()
-                : 0;
-              return restTime >= prevTime ? res.data.ride.lastDriverLocation : prev;
-            });
+        const res = await apiClient.rides.getById(activeRideId);
+        if (isCancelled || activeRideIdRef.current !== activeRideId) return;
+
+        const fetchedRide = res.data?.ride;
+        if (fetchedRide && String(fetchedRide.id || activeRideId) === String(activeRideId)) {
+          setActiveRide((prev) =>
+            prev && String(prev.id) === String(activeRideId) ? { ...prev, ...fetchedRide } : prev
+          );
+          if (fetchedRide.lastDriverLocation) {
+            setDriverLocationState((prev) =>
+              mergeDriverLocationState(prev, {
+                rideId: activeRideId,
+                location: fetchedRide.lastDriverLocation,
+                activeRideId: activeRideIdRef.current,
+                source: 'REST',
+              })
+            );
           }
         }
       } catch (e) {
-        console.warn('[MOVEX Reconnect] Failed to reconcile ride state:', e.message);
+        if (!isCancelled) {
+          console.warn('[MOVEX Reconnect] Failed to reconcile ride state:', e.message);
+        }
       }
     };
 
-    const handleDisconnect = () => setSocketConnected(false);
-
     socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
 
     // Join authorized private ride room
-    joinRideRoom(activeRide.id, (ack) => {
-      if (ack?.status && ack.status !== activeRide.status) {
-        setActiveRide((prev) => (prev ? { ...prev, status: ack.status } : prev));
-      }
-    });
+    joinRideRoom(activeRideId, applyRoomAckStatus);
 
     // Listen to real-time status transitions
     const unsubscribeStatus = onRideStatus((data) => {
-      if (data && String(data.rideId) === String(activeRide.id)) {
-        setActiveRide((prev) => ({
+      if (isCancelled || activeRideIdRef.current !== activeRideId) return;
+      if (!data || String(data.rideId) !== String(activeRideId)) return;
+
+      setActiveRide((prev) => {
+        if (!prev || String(prev.id) !== String(activeRideId)) return prev;
+        return {
           ...prev,
           status: data.status,
-          driverArrivedAt: data.driverArrivedAt || prev?.driverArrivedAt,
-          tripStartedAt: data.tripStartedAt || prev?.tripStartedAt,
-          completedAt: data.completedAt || prev?.completedAt,
-          updatedAt: data.updatedAt || prev?.updatedAt,
-          cancelledAt: data.cancelledAt || prev?.cancelledAt,
-          cancellationReason: data.cancellationReason || prev?.cancellationReason,
-          cancelledBy: data.cancelledBy || prev?.cancelledBy,
-          assignedDriver: data.assignedDriver || prev?.assignedDriver,
-          assignedVehicle: data.assignedVehicle || prev?.assignedVehicle,
+          driverArrivedAt: data.driverArrivedAt || prev.driverArrivedAt,
+          tripStartedAt: data.tripStartedAt || prev.tripStartedAt,
+          completedAt: data.completedAt || prev.completedAt,
+          updatedAt: data.updatedAt || prev.updatedAt,
+          cancelledAt: data.cancelledAt || prev.cancelledAt,
+          cancellationReason: data.cancellationReason || prev.cancellationReason,
+          cancelledBy: data.cancelledBy || prev.cancelledBy,
+          assignedDriver: data.assignedDriver || prev.assignedDriver,
+          assignedVehicle: data.assignedVehicle || prev.assignedVehicle,
           matchingAttempts:
-            data.matchingAttempts != null ? data.matchingAttempts : prev?.matchingAttempts,
+            data.matchingAttempts != null ? data.matchingAttempts : prev.matchingAttempts,
           recoveryAttempts:
-            data.recoveryAttempts != null ? data.recoveryAttempts : prev?.recoveryAttempts,
-        }));
+            data.recoveryAttempts != null ? data.recoveryAttempts : prev.recoveryAttempts,
+        };
+      });
 
-        if (data.status === 'CANCELLED') {
-          setCancelMessage(`Ride was cancelled (${data.cancellationReason || 'No reason provided'}).`);
-        }
+      if (data.status === 'CANCELLED') {
+        setCancelMessage(`Ride was cancelled (${data.cancellationReason || 'No reason provided'}).`);
+      }
 
-        if (data.status === 'MATCHING') {
-          apiClient.rides
-            .getRecovery(activeRide.id)
-            .then((rec) => {
-              if (rec?.data) setRecoveryData(rec.data);
-            })
-            .catch(() => {});
-        }
+      if (data.status === 'MATCHING') {
+        apiClient.rides
+          .getRecovery(activeRideId)
+          .then((rec) => {
+            if (!isCancelled && activeRideIdRef.current === activeRideId && rec?.data) {
+              setRecoveryData(rec.data);
+            }
+          })
+          .catch(() => {});
       }
     });
 
-    // Listen to real-time driver telemetry coordinates with monotonic ordering check
+    // Listen to real-time driver telemetry coordinates with ride-ID isolation & monotonic ordering
     const unsubscribeLocation = onDriverLocation((data) => {
-      if (data && String(data.rideId) === String(activeRide.id)) {
-        setDriverLocation((prev) => {
-          if (!prev) return data;
-          const prevTime = prev.updatedAt ? new Date(prev.updatedAt).getTime() : 0;
-          const newTime = data.updatedAt ? new Date(data.updatedAt).getTime() : 0;
-          if (newTime >= prevTime) {
-            return data;
-          }
-          return prev;
-        });
-      }
-    });
+      if (isCancelled || activeRideIdRef.current !== activeRideId) return;
+      if (!data || String(data.rideId) !== String(activeRideId)) return;
 
-    // Listen to exhaustion of reconnection attempts (Phase 8.8)
-    const unsubscribeReconnectFailed = onReconnectFailed(() => {
-      setSocketExhausted(true);
+      setDriverLocationState((prev) =>
+        mergeDriverLocationState(prev, {
+          rideId: activeRideId,
+          location: data,
+          activeRideId: activeRideIdRef.current,
+          source: 'SOCKET',
+        })
+      );
     });
 
     return () => {
+      isCancelled = true;
       socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
-      unsubscribeReconnectFailed();
       unsubscribeStatus();
       unsubscribeLocation();
-      leaveRideRoom(activeRide.id);
+      leaveRideRoom(activeRideId);
     };
-  }, [activeRide?.id, activeRide?.status]);
+  }, [activeRideId, isTrackableRide]);
 
   // ── REST Fallback Polling ─────────────────────────────────────────
   useEffect(() => {
-    if (!activeRide?.id || !['ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(activeRide.status)) {
+    if (!activeRideId || !['ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(activeRideStatus)) {
       return;
     }
+
+    let isCancelled = false;
 
     const fallbackInterval = setInterval(async () => {
       try {
-        const res = await apiClient.rides.getById(activeRide.id);
-        if (res.data?.ride) {
-          setActiveRide((prev) => ({ ...prev, ...res.data.ride }));
-          if (res.data.ride.lastDriverLocation?.latitude != null) {
-            setDriverLocation(res.data.ride.lastDriverLocation);
+        const res = await apiClient.rides.getById(activeRideId);
+        if (isCancelled || activeRideIdRef.current !== activeRideId) return;
+
+        const fetchedRide = res.data?.ride;
+        if (fetchedRide && String(fetchedRide.id || activeRideId) === String(activeRideId)) {
+          setActiveRide((prev) =>
+            prev && String(prev.id) === String(activeRideId) ? { ...prev, ...fetchedRide } : prev
+          );
+          if (fetchedRide.lastDriverLocation) {
+            setDriverLocationState((prev) =>
+              mergeDriverLocationState(prev, {
+                rideId: activeRideId,
+                location: fetchedRide.lastDriverLocation,
+                activeRideId: activeRideIdRef.current,
+                source: 'REST',
+              })
+            );
           }
         }
       } catch (err) {
-        console.warn('REST fallback poll error:', err.message);
+        if (!isCancelled) {
+          console.warn('REST fallback poll error:', err.message);
+        }
       }
     }, 4000);
 
-    return () => clearInterval(fallbackInterval);
-  }, [activeRide?.id, activeRide?.status]);
+    return () => {
+      isCancelled = true;
+      clearInterval(fallbackInterval);
+    };
+  }, [activeRideId, activeRideStatus]);
 
   // ── Poll for ride status & recovery during REQUESTED/MATCHING ─────
   useEffect(() => {
-    if (!activeRide || !['REQUESTED', 'MATCHING'].includes(activeRide.status)) {
+    if (!activeRideId || !['REQUESTED', 'MATCHING'].includes(activeRideStatus)) {
       return;
     }
 
+    let isCancelled = false;
+
     async function pollStatusAndRecovery() {
       try {
-        const res = await apiClient.rides.getById(activeRide.id);
-        if (res.data?.ride) {
-          setActiveRide(res.data.ride);
-          if (res.data.ride.status === 'MATCHING') {
+        const res = await apiClient.rides.getById(activeRideId);
+        if (isCancelled || activeRideIdRef.current !== activeRideId) return;
+
+        const fetchedRide = res.data?.ride;
+        if (fetchedRide && String(fetchedRide.id || activeRideId) === String(activeRideId)) {
+          setActiveRide((prev) =>
+            prev && String(prev.id) === String(activeRideId) ? fetchedRide : prev
+          );
+          if (fetchedRide.lastDriverLocation) {
+            setDriverLocationState((prev) =>
+              mergeDriverLocationState(prev, {
+                rideId: activeRideId,
+                location: fetchedRide.lastDriverLocation,
+                activeRideId: activeRideIdRef.current,
+                source: 'REST',
+              })
+            );
+          }
+          if (fetchedRide.status === 'MATCHING') {
             try {
-              const recRes = await apiClient.rides.getRecovery(activeRide.id);
-              if (recRes.data) {
+              const recRes = await apiClient.rides.getRecovery(activeRideId);
+              if (!isCancelled && activeRideIdRef.current === activeRideId && recRes.data) {
                 setRecoveryData(recRes.data);
               }
             } catch (recErr) {
-              console.warn('Recovery poll error:', recErr.message);
+              if (!isCancelled) {
+                console.warn('Recovery poll error:', recErr.message);
+              }
             }
           }
         }
       } catch (err) {
-        console.warn('Ride poll error:', err.message);
+        if (!isCancelled) {
+          console.warn('Ride poll error:', err.message);
+        }
       }
     }
 
     pollStatusAndRecovery();
     const interval = setInterval(pollStatusAndRecovery, 2500);
 
-    return () => clearInterval(interval);
-  }, [activeRide?.id, activeRide?.status]);
+    return () => {
+      isCancelled = true;
+      clearInterval(interval);
+    };
+  }, [activeRideId, activeRideStatus]);
 
   // ── Fetch Deterministic Fare Estimates ───────────────────────────
   useEffect(() => {
-    if (!pickupAddress.trim() || !destAddress.trim()) {
-      setEstimates(null);
-      setEstimateError('');
-      return;
-    }
-
     const timer = setTimeout(async () => {
+      if (!pickupAddress.trim() || !destAddress.trim()) {
+        setEstimates((prev) => (prev !== null ? null : prev));
+        setEstimateError((prev) => (prev !== '' ? '' : prev));
+        return;
+      }
+
       setEstimating(true);
       setEstimateError('');
       try {
@@ -501,18 +596,29 @@ function BookRidePage() {
 
       const res = await apiClient.rides.create(payload);
       const createdRide = res.data.ride;
+      activeRideIdRef.current = createdRide.id;
+      setDriverLocationState(null);
       setActiveRide(createdRide);
 
       // Only automatically transition to MATCHING for IMMEDIATE rides
       if (createdRide.bookingType !== 'SCHEDULED') {
         try {
           const matchRes = await apiClient.rides.initiateMatching(createdRide.id);
-          setActiveRide(matchRes.data.ride);
-          // Initial recovery check
-          try {
-            const recRes = await apiClient.rides.getRecovery(createdRide.id);
-            if (recRes.data) setRecoveryData(recRes.data);
-          } catch {}
+          if (String(activeRideIdRef.current || '') === String(createdRide.id)) {
+            setActiveRide((prev) =>
+              prev && String(prev.id) === String(createdRide.id) ? matchRes.data.ride : prev
+            );
+            // Initial recovery check
+            try {
+              const recRes = await apiClient.rides.getRecovery(createdRide.id);
+              if (
+                String(activeRideIdRef.current || '') === String(createdRide.id) &&
+                recRes.data
+              ) {
+                setRecoveryData(recRes.data);
+              }
+            } catch {}
+          }
         } catch (matchErr) {
           console.warn('Auto matching error:', matchErr.message);
         }
@@ -558,8 +664,10 @@ function BookRidePage() {
     } catch (err) {
       console.warn('Ride cancel before switch:', err.message);
     }
+    activeRideIdRef.current = null;
     setCategory(newCat);
     setActiveRide(null);
+    setDriverLocationState(null);
     setRecoveryData(null);
     setRecoveryError('');
     setCurrentStep(2);
@@ -596,7 +704,9 @@ function BookRidePage() {
   }
 
   function resetForm() {
+    activeRideIdRef.current = null;
     setActiveRide(null);
+    setDriverLocationState(null);
     setRecoveryData(null);
     setRecoveryError('');
     setPickupAddress('');
@@ -623,6 +733,7 @@ function BookRidePage() {
   function handleRetrySocket() {
     setSocketExhausted(false);
     reconnectSocket();
+    socketConnectionStore.resync();
   }
 
   return (
@@ -679,7 +790,7 @@ function BookRidePage() {
           socketConnected={socketConnected}
           socketExhausted={socketExhausted}
           onRetrySocket={handleRetrySocket}
-          driverLocation={driverLocation}
+          driverLocation={effectiveDriverLocation}
           recoveryData={recoveryData}
           isRetrying={isRetrying}
           recoveryError={recoveryError}

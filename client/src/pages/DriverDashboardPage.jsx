@@ -12,7 +12,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../hooks/useAuth.js';
 import { apiClient } from '../services/apiClient.js';
 import {
   getSocket,
@@ -121,20 +121,65 @@ function DriverDashboardPage() {
 
   // Initial load
   useEffect(() => {
-    fetchProfile();
-  }, [fetchProfile]);
+    let isCancelled = false;
+
+    async function loadInitialProfile() {
+      try {
+        const res = await apiClient.driver.getProfile();
+        if (isCancelled) return;
+        setProfile(res.data.profile);
+        if (res.data.activeRide) {
+          setActiveTrip(res.data.activeRide);
+        }
+        if (res.data.profile?.currentLocation?.latitude != null) {
+          setCustomLat(String(res.data.profile.currentLocation.latitude));
+          setCustomLon(String(res.data.profile.currentLocation.longitude));
+        }
+      } catch (err) {
+        if (!isCancelled) {
+          setError(err.message || 'Failed to load driver profile.');
+        }
+      } finally {
+        if (!isCancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadInitialProfile();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
 
   // Periodic polling fallback for available matching rides when online
   useEffect(() => {
     if (!profile?.isAvailable) return;
-    fetchAvailableRides();
+    let isCancelled = false;
+
+    async function pollAvailableRides() {
+      try {
+        const res = await apiClient.driver.getAvailableRides();
+        if (!isCancelled) {
+          setAvailableRides(res.data.rides || []);
+        }
+      } catch (err) {
+        console.warn('Could not fetch available rides:', err.message);
+      }
+    }
+
+    pollAvailableRides();
 
     const interval = setInterval(() => {
-      fetchAvailableRides();
+      pollAvailableRides();
     }, 4000);
 
-    return () => clearInterval(interval);
-  }, [profile?.isAvailable, fetchAvailableRides]);
+    return () => {
+      isCancelled = true;
+      clearInterval(interval);
+    };
+  }, [profile?.isAvailable]);
 
   // Phase 7F.13: Real-Time Driver Offer Dispatch & Reconnect Reconciliation
   useEffect(() => {
@@ -199,6 +244,8 @@ function DriverDashboardPage() {
     setGpsAccuracy(null);
   }, []);
 
+  const activeTripId = activeTrip?.id;
+
   const startGpsWatcher = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setGpsStatus('UNSUPPORTED');
@@ -245,9 +292,9 @@ function DriverDashboardPage() {
         const now = Date.now();
 
         try {
-          if (activeTrip?.id) {
+          if (activeTripId) {
             emitDriverLocationUpdate({
-              rideId: activeTrip.id,
+              rideId: activeTripId,
               latitude: lat,
               longitude: lon,
               accuracy: acc,
@@ -259,7 +306,7 @@ function DriverDashboardPage() {
             latitude: lat,
             longitude: lon,
             accuracy: acc,
-            rideId: activeTrip?.id,
+            rideId: activeTripId,
             clientTimestamp: now,
           });
 
@@ -305,7 +352,7 @@ function DriverDashboardPage() {
     );
 
     watcherRef.current = wid;
-  }, [activeTrip?.id]);
+  }, [activeTripId]);
 
   // Clean up watcher when component unmounts
   useEffect(() => {

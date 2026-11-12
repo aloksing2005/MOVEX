@@ -17,7 +17,7 @@
 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../hooks/useAuth.js';
 import ApiStatusBadge from '../components/ApiStatusBadge.jsx';
 
 // Quick landmark presets with realistic coordinates (Bangalore prototype hub)
