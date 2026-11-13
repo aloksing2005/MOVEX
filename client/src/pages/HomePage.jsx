@@ -1,92 +1,112 @@
 /**
- * MOVEX — Passenger Home & Landing Page (Phase 8.2)
+ * MOVEX — Premium Mobility Homepage (Corrected for Demo-Safety & Scope)
  *
- * Consumer-grade mobility landing experience inspired by Uber & Rapido:
- * - Prominent "Where to?" route planning card with instant booking entry
- * - Color-coded origin (pickup) and destination inputs with swap button
- * - Browser Geolocation with explicit consent, error states, and landmark detection
- * - Popular landmark quick-chips for one-tap destination selection
- * - Leave Now (Immediate) vs Schedule for Later (Scheduled) ride timing
- * - Service Mode selector (City, Small Town, Rural Area)
- * - Vehicle category quick selector (Bike, Auto, Cab) with capacity & base rates
- * - Seamless state forwarding to BookRidePage (and login redirect if unauthenticated)
- * - Role-aware banner for passengers and driver partners
- * - Genuine mobility options & rural connectivity showcase (with driver availability disclaimer)
- * - Subordinate developer API status section
+ * Scope & Safety Baseline:
+ * - Initial market: Indore, Madhya Pradesh
+ * - Stage 1 services: Cab and Auto only
+ * - Bike, E-Rickshaw and Mini Truck marked clearly as "Coming Soon" (Future Roadmap)
+ * - DEC-001 Option A: Pure trade-credit accounting ledger; no prepaid deposits
+ * - Controlled demonstration mode strictly enforced (`config.demoMode = true`)
+ * - All fares described as simulated/demo estimates
+ * - Zero claims of guaranteed availability, commercial insurance, or live payment processing
+ * - Driver registration clearly marked as restricted test/demo preview
+ * - Verified contact details: Alok Singh (aloksingh10082005@gmail.com) • Indore, MP
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import ApiStatusBadge from '../components/ApiStatusBadge.jsx';
 
-// Quick landmark presets with realistic coordinates (Bangalore prototype hub)
+// Quick landmark presets (Indore Stage 1 hub)
 const QUICK_LOCATIONS = [
-  { name: 'Indiranagar Metro', fullAddress: 'Indiranagar Metro Station, 100ft Road', lat: 12.9784, lon: 77.6408 },
-  { name: 'Koramangala 5th Block', fullAddress: 'Koramangala 5th Block, 80ft Road', lat: 12.9352, lon: 77.6245 },
-  { name: 'MG Road', fullAddress: 'MG Road Trinity Circle, Ashok Nagar', lat: 12.9733, lon: 77.6205 },
-  { name: 'ITPL Whitefield', fullAddress: 'Whitefield ITPL Main Gate, EPIP Zone', lat: 12.9855, lon: 77.7288 },
-  { name: 'Electronic City', fullAddress: 'Electronic City Phase 1, Hosur Road', lat: 12.8452, lon: 77.6602 },
-  { name: 'Majestic Terminal', fullAddress: 'Kempegowda Majestic Terminal, Subhash Nagar', lat: 12.9778, lon: 77.5724 },
+  { name: 'Indore Railway Station', fullAddress: 'Indore Junction Railway Station, Chhoti Gwaltoli, Indore, MP', lat: 22.7196, lon: 75.8648 },
+  { name: 'Rajwada Palace', fullAddress: 'Rajwada, MG Road, Indore, MP', lat: 22.7186, lon: 75.8577 },
+  { name: 'Vijay Nagar Square', fullAddress: 'Vijay Nagar Square, AB Road, Indore, MP', lat: 22.7533, lon: 75.8937 },
+  { name: 'Bhanwarkuan Square', fullAddress: 'Bhanwarkuan Square, University Road, Indore, MP', lat: 22.6926, lon: 75.8676 },
+  { name: 'Palasia Square', fullAddress: 'Old Palasia, Greater Kailash Road, Indore, MP', lat: 22.7244, lon: 75.8839 },
+  { name: 'Chappan Dukan', fullAddress: '56 Dukan, New Palasia, Indore, MP', lat: 22.7240, lon: 75.8770 },
 ];
 
-const VEHICLES = [
-  {
-    id: 'BIKE',
-    name: 'Bike',
-    icon: '🛵',
-    capacity: '1 Seat',
-    tagline: 'Fastest commute',
-    base: '₹25 base + ₹12/km',
-  },
+// Stage 1 Active Demonstration Fleet
+const STAGE_1_VEHICLES = [
   {
     id: 'AUTO',
-    name: 'Auto',
+    name: 'Auto Rickshaw',
     icon: '🛺',
     capacity: '3 Seats',
-    tagline: 'Reliable everyday',
-    base: '₹40 base + ₹18/km',
+    tagline: 'Reliable everyday commute',
+    base: '₹40 base (first 2 km) + ₹18/km',
+    badge: 'Stage 1 Active',
+    isStage1: true,
+    desc: 'The classic Indian auto-rickshaw commute. Active Stage 1 demonstration service for Indore.',
   },
   {
     id: 'CAB',
-    name: 'Car',
+    name: 'Car / Cab',
     icon: '🚗',
     capacity: '4 Seats',
-    tagline: 'Spacious AC ride',
-    base: '₹75 base + ₹25/km',
+    tagline: 'Comfort AC ride',
+    base: '₹75 base (first 2.5 km) + ₹25/km',
+    badge: 'Stage 1 Active',
+    isStage1: true,
+    desc: 'Air-conditioned sedans and hatchbacks for daily city transit. Active Stage 1 demonstration service.',
+  },
+];
+
+// Future Expansion / Roadmap (Not Approved for Stage 1 Operations)
+const FUTURE_VEHICLES = [
+  {
+    id: 'BIKE',
+    name: 'Bike Taxi',
+    icon: '🛵',
+    capacity: '1 Seat',
+    tagline: 'Future solo commute',
+    base: '₹25 base (first 1.5 km) + ₹12/km (Indicative)',
+    badge: 'Coming Soon',
+    isStage1: false,
+    desc: 'Planned solo transit for congested corridors. Subject to separate regulatory review; not active in Stage 1.',
   },
   {
     id: 'E_RICKSHAW',
     name: 'E-Rickshaw',
     icon: '🛺⚡',
     capacity: '4 Seats',
-    tagline: 'Budget & eco-friendly',
-    base: '₹15 base + ₹5/km',
+    tagline: 'Future eco transit',
+    base: '₹15 base (first 1.5 km) + ₹5/km (Indicative)',
+    badge: 'Coming Soon',
+    isStage1: false,
+    desc: 'Battery-powered zero-emission mobility for last-mile routes. Future expansion tier; not active in Stage 1.',
   },
   {
     id: 'MINI_TRUCK',
     name: 'Mini Truck',
     icon: '🚚',
-    capacity: 'Shifting & Cargo',
-    tagline: 'Room shifting & parcel',
-    base: '₹450 base + ₹35/km',
+    capacity: 'Cargo & Relocation',
+    tagline: 'Future logistics',
+    base: '₹450 base (first 5 km) + ₹35/km (Indicative)',
+    badge: 'Coming Soon',
+    isStage1: false,
+    desc: 'Intra-city parcel carriage and room-shifting logistics. Long-term roadmap service; not active in Stage 1.',
   },
 ];
+
+const ALL_VEHICLES = [...STAGE_1_VEHICLES, ...FUTURE_VEHICLES];
 
 const SERVICE_MODES = [
   {
     id: 'CITY',
     name: 'City',
     icon: '🏙️',
-    label: 'Urban',
-    guidance: 'Street addresses, metro stations, tech parks, and commercial centers.',
+    label: 'Urban Hub',
+    guidance: 'Street addresses, railway stations, commercial areas, and landmarks in Indore.',
   },
   {
     id: 'SMALL_TOWN',
     name: 'Small Town',
     icon: '🏘️',
     label: 'Towns',
-    guidance: 'Taluk centers, local markets, bus depots, and connecting roads.',
+    guidance: 'Tehsil centers, local markets, bus depots, and connecting roads.',
   },
   {
     id: 'RURAL',
@@ -107,7 +127,7 @@ function HomePage() {
   const [destAddress, setDestAddress] = useState('');
   const [destCoords, setDestCoords] = useState(null);
 
-  // Options
+  // Options (Default to Stage 1 AUTO)
   const [category, setCategory] = useState('AUTO');
   const [serviceMode, setServiceMode] = useState('CITY');
   const [bookingType, setBookingType] = useState('IMMEDIATE');
@@ -120,6 +140,18 @@ function HomePage() {
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoMessage, setGeoMessage] = useState({ text: '', type: '' });
   const [validationError, setValidationError] = useState('');
+  const [scopeNotice, setScopeNotice] = useState('');
+
+  // Handle URL hash navigation on mount or hash change
+  useEffect(() => {
+    if (window.location.hash) {
+      const id = window.location.hash.replace('#', '');
+      const el = document.getElementById(id);
+      if (el) {
+        setTimeout(() => el.scrollIntoView({ behavior: 'smooth' }), 100);
+      }
+    }
+  }, []);
 
   // ── Browser Geolocation with explicit user trigger ────────────
   function handleUseCurrentLocation() {
@@ -136,1173 +168,1443 @@ function HomePage() {
     setValidationError('');
 
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        setPickupCoords({ lat: latitude, lon: longitude });
-        setPickupAddress(`Current Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`);
-        setGeoLoading(false);
-        setGeoMessage({ text: 'Pickup set to your current GPS location.', type: 'success' });
-      },
-      (error) => {
-        setGeoLoading(false);
-        let msg = 'Could not access location.';
-        if (error.code === error.PERMISSION_DENIED) {
-          msg = 'Location permission was denied. Please type your pickup location.';
-        } else if (error.code === error.POSITION_UNAVAILABLE) {
-          msg = 'Location information is unavailable. Please type your location.';
-        } else if (error.code === error.TIMEOUT) {
-          msg = 'Location request timed out. Please try again or type your location.';
+      (pos) => {
+        const lat = parseFloat(pos.coords.latitude.toFixed(6));
+        const lon = parseFloat(pos.coords.longitude.toFixed(6));
+        setPickupCoords({ lat, lon });
+
+        // Reverse lookup or clear fallback label
+        let detected = `GPS Location (${lat}, ${lon})`;
+        const nearest = QUICK_LOCATIONS.find((loc) => {
+          const d = Math.hypot(loc.lat - lat, loc.lon - lon);
+          return d < 0.015;
+        });
+        if (nearest) {
+          detected = `Near ${nearest.name} (${lat}, ${lon})`;
         }
+
+        setPickupAddress(detected);
+        setGeoLoading(false);
+        setGeoMessage({ text: 'Pickup point set to your current GPS coordinates.', type: 'success' });
+      },
+      (err) => {
+        setGeoLoading(false);
+        let msg = 'Could not retrieve your location. Please enter your pickup address manually.';
+        if (err.code === 1) msg = 'Location permission was denied. Please enter pickup manually.';
+        else if (err.code === 2) msg = 'Position unavailable. Please type your pickup location.';
+        else if (err.code === 3) msg = 'Location request timed out. Please enter pickup manually.';
         setGeoMessage({ text: msg, type: 'error' });
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      { timeout: 10000, enableHighAccuracy: true }
     );
   }
 
-  // ── Swap pickup and destination ──────────────────────────────
+  // ── Swap Origin and Destination ─────────────────────────────────
   function handleSwapLocations() {
-    setPickupAddress(destAddress);
-    setDestAddress(pickupAddress);
+    const tempAddress = pickupAddress;
     const tempCoords = pickupCoords;
+    setPickupAddress(destAddress);
     setPickupCoords(destCoords);
+    setDestAddress(tempAddress);
     setDestCoords(tempCoords);
-    setValidationError('');
   }
 
-  // ── Select a quick landmark preset ───────────────────────────
-  function handleSelectPreset(loc) {
-    if (!pickupAddress.trim()) {
-      setPickupAddress(loc.fullAddress);
-      setPickupCoords({ lat: loc.lat, lon: loc.lon });
+  // ── Quick Landmark Preset Handler ──────────────────────────────
+  function handleSelectPreset(preset) {
+    if (!pickupAddress) {
+      setPickupAddress(preset.fullAddress);
+      setPickupCoords({ lat: preset.lat, lon: preset.lon });
     } else {
-      setDestAddress(loc.fullAddress);
-      setDestCoords({ lat: loc.lat, lon: loc.lon });
+      setDestAddress(preset.fullAddress);
+      setDestCoords({ lat: preset.lat, lon: preset.lon });
     }
     setValidationError('');
   }
 
-  // ── Scheduling quick helper buttons ──────────────────────────
-  function handleSchedulePreset(type) {
-    const now = new Date();
-    if (type === 'PLUS_1') {
-      now.setHours(now.getHours() + 1);
-    } else if (type === 'PLUS_2') {
-      now.setHours(now.getHours() + 2);
-    } else if (type === 'TOMORROW_9AM') {
-      now.setDate(now.getDate() + 1);
-      now.setHours(9, 0, 0, 0);
-    } else if (type === 'TOMORROW_5PM') {
-      now.setDate(now.getDate() + 1);
-      now.setHours(17, 0, 0, 0);
+  // ── Handle Vehicle Category Selection ──────────────────────────
+  function handleSelectVehicle(vehId) {
+    const veh = ALL_VEHICLES.find((v) => v.id === vehId);
+    if (veh && !veh.isStage1) {
+      setScopeNotice(
+        `${veh.name} is a future roadmap service and is not active for Stage 1 operations. Defaulted to Stage 1 ${category === 'CAB' ? 'Cab' : 'Auto'}.`
+      );
+      return;
     }
-
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    const hh = String(now.getHours()).padStart(2, '0');
-    const mm = String(now.getMinutes()).padStart(2, '0');
-
-    setScheduledDate(`${y}-${m}-${d}`);
-    setScheduledTime(`${hh}:${mm}`);
-    setValidationError('');
+    setCategory(vehId);
+    setScopeNotice('');
   }
 
-  // ── Form submission / Transition to booking flow ─────────────
-  function handleSubmitRoute(e) {
+  // ── Continue to Booking (Demo Forwarding) ───────────────────────
+  function handleSubmitRide(e) {
     e.preventDefault();
-
-    if (!pickupAddress.trim() || !destAddress.trim()) {
-      setValidationError('Please enter both pickup and destination locations to view rides.');
-      return;
-    }
-
-    if (bookingType === 'SCHEDULED' && (!scheduledDate || !scheduledTime)) {
-      setValidationError('Please select both a date and time for your scheduled ride.');
-      return;
-    }
-
     setValidationError('');
+
+    if (!pickupAddress.trim()) {
+      setValidationError('Please specify your pickup location.');
+      return;
+    }
+    if (!destAddress.trim()) {
+      setValidationError('Please specify your destination.');
+      return;
+    }
+    if (pickupAddress.trim().toLowerCase() === destAddress.trim().toLowerCase()) {
+      setValidationError('Pickup and destination points cannot be identical.');
+      return;
+    }
+
+    if (bookingType === 'SCHEDULED') {
+      if (!scheduledDate || !scheduledTime) {
+        setValidationError('Please select both a date and time for your scheduled ride.');
+        return;
+      }
+      const schedDt = new Date(`${scheduledDate}T${scheduledTime}`);
+      if (isNaN(schedDt.getTime()) || schedDt <= new Date()) {
+        setValidationError('Scheduled pickup time must be in the future.');
+        return;
+      }
+    }
 
     const bookingState = {
-      pickupAddress: pickupAddress.trim(),
-      pickupCoords,
-      destAddress: destAddress.trim(),
-      destCoords,
-      category,
+      pickup: {
+        address: pickupAddress.trim(),
+        ...(pickupCoords ? { coordinates: [pickupCoords.lon, pickupCoords.lat] } : {}),
+      },
+      destination: {
+        address: destAddress.trim(),
+        ...(destCoords ? { coordinates: [destCoords.lon, destCoords.lat] } : {}),
+      },
+      vehicleCategory: category,
       serviceMode,
       bookingType,
-      scheduledDate,
-      scheduledTime,
+      ...(bookingType === 'SCHEDULED' && scheduledDate && scheduledTime
+        ? { scheduledPickupTime: new Date(`${scheduledDate}T${scheduledTime}`).toISOString() }
+        : {}),
     };
+
+    if (!isAuthenticated) {
+      navigate('/login', {
+        state: {
+          returnTo: '/book-ride',
+          bookingState,
+          message: 'Please sign in to inspect the prototype ride booking interface.',
+        },
+      });
+      return;
+    }
 
     navigate('/book-ride', { state: bookingState });
   }
 
+  const selectedVehicleObj = STAGE_1_VEHICLES.find((v) => v.id === category) || STAGE_1_VEHICLES[0];
+
   return (
-    <div id="home-page" style={{ paddingBottom: '4rem' }}>
-      {/* ── User Context Bar (Role-Aware) ────────────────────── */}
+    <div style={{ width: '100%', overflowX: 'clip' }}>
+      {/* ── 1. HERO SECTION (Deep Navy & Vibrant Lime/Teal Accent) ── */}
       <section
+        id="hero"
+        className="hero-dark-surface"
         style={{
-          backgroundColor: '#ffffff',
-          borderBottom: '1px solid var(--color-brand-border)',
-          padding: '0.75rem 1.5rem',
+          padding: 'clamp(3rem, 7vw, 5.5rem) 1.5rem clamp(3.5rem, 8vw, 6rem)',
         }}
       >
         <div
           style={{
             maxWidth: '1200px',
             margin: '0 auto',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-          }}
-        >
-          {isAuthenticated ? (
-            user?.role === 'driver' ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '1.1rem' }}>🚗</span>
-                  <span style={{ fontSize: '0.875rem', fontWeight: '600', color: 'var(--color-text-primary)' }}>
-                    Driver Partner Active: <span style={{ color: 'var(--color-brand-primary)' }}>{user.name}</span>
-                  </span>
-                  <span className="status-badge success" style={{ minHeight: '24px', padding: '0.2rem 0.5rem', fontSize: '0.7rem' }}>
-                    Partner
-                  </span>
-                </div>
-                <Link to="/driver/dashboard" className="btn-primary" style={{ minHeight: '36px', padding: '0.4rem 1rem', fontSize: '0.85rem' }}>
-                  Open Driver Console →
-                </Link>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '1.1rem' }}>👋</span>
-                  <span style={{ fontSize: '0.875rem', fontWeight: '600', color: 'var(--color-text-primary)' }}>
-                    Welcome back, <span style={{ color: 'var(--color-brand-primary)' }}>{user.name}</span>
-                  </span>
-                  <span className="status-badge loading" style={{ minHeight: '24px', padding: '0.2rem 0.5rem', fontSize: '0.7rem' }}>
-                    Passenger
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <Link to="/my-rides" className="btn-ghost" style={{ minHeight: '36px', padding: '0.4rem 0.9rem', fontSize: '0.85rem' }}>
-                    My Rides
-                  </Link>
-                  <Link to="/book-ride" className="btn-primary" style={{ minHeight: '36px', padding: '0.4rem 1rem', fontSize: '0.85rem' }}>
-                    Book a Ride
-                  </Link>
-                </div>
-              </div>
-            )
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', width: '100%', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
-                <span style={{ color: 'var(--color-success)', fontWeight: '700' }}>✓</span>
-                <span>Deterministic Matching</span>
-                <span style={{ color: 'var(--color-brand-border-strong)' }}>•</span>
-                <span style={{ color: 'var(--color-success)', fontWeight: '700' }}>✓</span>
-                <span>Verified Fleets</span>
-                <span style={{ color: 'var(--color-brand-border-strong)' }}>•</span>
-                <span style={{ color: 'var(--color-success)', fontWeight: '700' }}>✓</span>
-                <span>Regulated Rates</span>
-              </div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-                <span>Already registered? </span>
-                <Link to="/login" style={{ color: 'var(--color-brand-primary)', fontWeight: '600', textDecoration: 'none' }}>
-                  Sign in
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* ── Main Hero & Interactive Route Planner ─────────────── */}
-      <section
-        style={{
-          maxWidth: '1200px',
-          margin: '0 auto',
-          padding: '2.5rem 1.5rem 3rem',
-        }}
-      >
-        <div
-          style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))',
-            gap: '2.5rem',
-            alignItems: 'start',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gap: 'clamp(2.5rem, 5vw, 4rem)',
+            alignItems: 'center',
           }}
         >
-          {/* ── Left Column: Interactive "Where to?" Booking Card ── */}
-          <div
-            className="card-surface"
-            style={{
-              padding: 'clamp(1.5rem, 4vw, 2.25rem)',
-              borderRadius: 'var(--radius-xl)',
-            }}
-          >
-            <div style={{ marginBottom: '1.25rem' }}>
-              <h1
+          {/* Hero Left Column: Brand Statement & Demo Disclosures */}
+          <div style={{ maxWidth: '580px' }}>
+            {/* Environment Badge */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+              <span
                 style={{
-                  fontFamily: 'var(--font-heading)',
-                  fontSize: 'clamp(1.6rem, 3.5vw, 2.1rem)',
-                  fontWeight: '800',
-                  color: 'var(--color-text-primary)',
-                  letterSpacing: '-0.02em',
-                  marginBottom: '0.35rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.35rem 0.85rem',
+                  borderRadius: 'var(--radius-full)',
+                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  color: '#34d399',
+                  fontSize: '0.8rem',
+                  fontWeight: '700',
+                  letterSpacing: '0.04em',
                 }}
               >
-                Where to?
-              </h1>
-              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
-                Enter your journey route to compare vehicle fares and request instantly.
-              </p>
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#34d399', boxShadow: '0 0 10px #34d399' }} />
+                Stage 1 Market: Indore, MP (Cab & Auto Only)
+              </span>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: 'var(--radius-full)',
+                  backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  color: '#fbbf24',
+                  fontSize: '0.78rem',
+                  fontWeight: '700',
+                  letterSpacing: '0.03em',
+                }}
+              >
+                Controlled Demo Mode
+              </span>
             </div>
 
-            {/* Timing Toggle (Leave Now vs Schedule for Later) */}
-            <div
-              role="tablist"
-              aria-label="Ride Timing Options"
+            {/* Powerful Headline */}
+            <h1
               style={{
-                display: 'flex',
-                backgroundColor: 'var(--color-bg-subtle)',
-                padding: '0.25rem',
-                borderRadius: 'var(--radius-lg)',
-                marginBottom: '1.5rem',
-                border: '1px solid var(--color-brand-border)',
+                fontFamily: 'var(--font-heading)',
+                fontSize: 'clamp(2.5rem, 5.5vw, 3.85rem)',
+                fontWeight: '900',
+                lineHeight: '1.12',
+                letterSpacing: '-0.03em',
+                color: '#ffffff',
+                marginBottom: '1.25rem',
               }}
             >
-              <button
-                type="button"
-                role="tab"
-                id="timing-tab-immediate"
-                aria-selected={bookingType === 'IMMEDIATE'}
-                aria-controls="timing-panel-immediate"
-                onClick={() => {
-                  setBookingType('IMMEDIATE');
-                  setValidationError('');
-                }}
-                style={{
-                  flex: 1,
-                  minHeight: '40px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  borderRadius: 'var(--radius-md)',
-                  border: 'none',
-                  backgroundColor: bookingType === 'IMMEDIATE' ? '#ffffff' : 'transparent',
-                  color: bookingType === 'IMMEDIATE' ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)',
-                  boxShadow: bookingType === 'IMMEDIATE' ? 'var(--shadow-sm)' : 'none',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <span>⚡</span> Leave Now
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="timing-tab-scheduled"
-                aria-selected={bookingType === 'SCHEDULED'}
-                aria-controls="timing-panel-scheduled"
-                onClick={() => {
-                  setBookingType('SCHEDULED');
-                  if (!scheduledDate) handleSchedulePreset('PLUS_1');
-                }}
-                style={{
-                  flex: 1,
-                  minHeight: '40px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  borderRadius: 'var(--radius-md)',
-                  border: 'none',
-                  backgroundColor: bookingType === 'SCHEDULED' ? '#ffffff' : 'transparent',
-                  color: bookingType === 'SCHEDULED' ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)',
-                  boxShadow: bookingType === 'SCHEDULED' ? 'var(--shadow-sm)' : 'none',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <span>📅</span> Schedule for Later
-              </button>
+              Move Smarter.<br />
+              <span className="text-gradient-lime">Move with MOVEX.</span>
+            </h1>
+
+            {/* Supporting Copy */}
+            <p
+              style={{
+                fontSize: 'clamp(1rem, 2vw, 1.15rem)',
+                color: '#cbd5e1',
+                lineHeight: '1.7',
+                marginBottom: '1.75rem',
+              }}
+            >
+              A smart mobility platform prototype designed for everyday Indian urban commutes.
+              Demonstrating transparent simulated fare calculations, automated dispatch routing, and landmark-based navigation for Indore, Madhya Pradesh.
+            </p>
+
+            {/* Controlled Demo Notice Box */}
+            <div
+              style={{
+                padding: '0.85rem 1.15rem',
+                backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '2rem',
+                fontSize: '0.825rem',
+                color: '#fef3c7',
+                lineHeight: '1.55',
+              }}
+            >
+              <strong style={{ color: '#fbbf24' }}>Demonstration Notice:</strong> MOVEX is currently in controlled demonstration mode (<code style={{ color: '#34d399' }}>DEMO_MODE=true</code>). Public passenger booking and commercial operations are disabled. Fares shown are simulated estimates.
             </div>
 
-            {/* Scheduled Ride Inputs (Conditional) */}
-            {bookingType === 'SCHEDULED' && (
-              <div
-                id="timing-panel-scheduled"
-                role="tabpanel"
-                aria-labelledby="timing-tab-scheduled"
+            {/* CTAs */}
+            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '2.5rem' }}>
+              <a
+                href="#booking-planner"
+                className="btn-accent-lime"
+                style={{ padding: '0.85rem 2rem', fontSize: '1rem' }}
+              >
+                Simulate Ride Route →
+              </a>
+              <a
+                href="#services"
                 style={{
-                  padding: '1rem',
-                  backgroundColor: '#eff6ff',
-                  borderRadius: 'var(--radius-lg)',
-                  border: '1px solid #bfdbfe',
-                  marginBottom: '1.5rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  minHeight: '44px',
+                  padding: '0.85rem 1.5rem',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255, 255, 255, 0.18)',
+                  textDecoration: 'none',
+                  fontSize: '0.95rem',
+                  fontWeight: '600',
+                  transition: 'background-color 0.15s ease',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--color-brand-primary)' }}>
-                    Schedule Pickup Window
-                  </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                    Subject to driver confirmation
+                View Stage 1 Services ↓
+              </a>
+            </div>
+
+            {/* Value Highlights Grid */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: '1rem',
+                paddingTop: '1.75rem',
+                borderTop: '1px solid rgba(255, 255, 255, 0.12)',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#34d399', fontFamily: 'var(--font-heading)' }}>
+                  Stage 1 Scope
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                  Cab & Auto Only
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#34d399', fontFamily: 'var(--font-heading)' }}>
+                  Simulated Rates
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                  Transparent Demo Estimates
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#34d399', fontFamily: 'var(--font-heading)' }}>
+                  Indore Hub
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                  Initial Urban Market
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Hero Right Column: Interactive Quick Ride Planner Card */}
+          <div id="booking-planner">
+            <div
+              className="card-navy-glass"
+              style={{
+                padding: 'clamp(1.5rem, 3.5vw, 2.25rem)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+                <div>
+                  <h3
+                    style={{
+                      fontFamily: 'var(--font-heading)',
+                      fontSize: '1.3rem',
+                      fontWeight: '800',
+                      color: '#ffffff',
+                    }}
+                  >
+                    Quick Ride Planner
+                  </h3>
+                  <p style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                    Calculate simulated route distance and demo fare estimates
+                  </p>
+                </div>
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: '700',
+                    color: '#fbbf24',
+                    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                    padding: '0.25rem 0.65rem',
+                    borderRadius: 'var(--radius-full)',
+                    border: '1px solid rgba(245, 158, 11, 0.3)',
+                  }}
+                >
+                  Demo Planner
+                </span>
+              </div>
+
+              {/* User Greeting (if signed in) */}
+              {isAuthenticated && user && (
+                <div
+                  style={{
+                    padding: '0.5rem 0.85rem',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    fontSize: '0.825rem',
+                    color: '#34d399',
+                    marginBottom: '1rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                  }}
+                >
+                  <span>👋</span>
+                  <span>
+                    Signed in: <strong>{user.name}</strong> ({user.role === 'driver' ? 'Driver Partner' : 'Passenger'})
                   </span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
-                  <div>
-                    <label htmlFor="home-schedule-date" style={{ display: 'block', fontSize: '0.75rem', fontWeight: '600', color: 'var(--color-text-secondary)', marginBottom: '0.25rem' }}>
-                      Date
-                    </label>
+              )}
+
+              {/* Service Mode Selector */}
+              <div style={{ marginBottom: '1.15rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.04em', display: 'block', marginBottom: '0.4rem' }}>
+                  Operating Territory
+                </span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                  {SERVICE_MODES.map((sm) => {
+                    const active = serviceMode === sm.id;
+                    return (
+                      <button
+                        key={sm.id}
+                        type="button"
+                        onClick={() => setServiceMode(sm.id)}
+                        style={{
+                          padding: '0.45rem 0.5rem',
+                          borderRadius: 'var(--radius-md)',
+                          border: active ? '1.5px solid #10b981' : '1px solid rgba(255, 255, 255, 0.12)',
+                          backgroundColor: active ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+                          color: active ? '#ffffff' : '#94a3b8',
+                          fontSize: '0.8rem',
+                          fontWeight: active ? '700' : '500',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '0.15rem',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        <span style={{ fontSize: '1rem' }}>{sm.icon}</span>
+                        <span>{sm.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Ride Timing Toggle (Immediate vs Scheduled) */}
+              <div style={{ marginBottom: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => setBookingType('IMMEDIATE')}
+                    style={{
+                      padding: '0.45rem 0.5rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: bookingType === 'IMMEDIATE' ? '1.5px solid #10b981' : '1px solid rgba(255, 255, 255, 0.12)',
+                      backgroundColor: bookingType === 'IMMEDIATE' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                      color: bookingType === 'IMMEDIATE' ? '#ffffff' : '#94a3b8',
+                      fontSize: '0.8rem',
+                      fontWeight: bookingType === 'IMMEDIATE' ? '700' : '500',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    ⚡ Leave Now (Demo)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBookingType('SCHEDULED')}
+                    style={{
+                      padding: '0.45rem 0.5rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: bookingType === 'SCHEDULED' ? '1.5px solid #10b981' : '1px solid rgba(255, 255, 255, 0.12)',
+                      backgroundColor: bookingType === 'SCHEDULED' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                      color: bookingType === 'SCHEDULED' ? '#ffffff' : '#94a3b8',
+                      fontSize: '0.8rem',
+                      fontWeight: bookingType === 'SCHEDULED' ? '700' : '500',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    📅 Schedule Later (Demo)
+                  </button>
+                </div>
+
+                {bookingType === 'SCHEDULED' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginTop: '0.5rem' }}>
                     <input
-                      id="home-schedule-date"
                       type="date"
                       value={scheduledDate}
                       onChange={(e) => setScheduledDate(e.target.value)}
+                      aria-label="Scheduled Pickup Date"
                       style={{
                         width: '100%',
                         padding: '0.5rem 0.75rem',
-                        fontSize: '0.875rem',
                         borderRadius: 'var(--radius-md)',
-                        border: '1px solid var(--color-brand-border-strong)',
-                        backgroundColor: '#ffffff',
+                        backgroundColor: 'rgba(7, 13, 30, 0.75)',
+                        border: '1px solid rgba(255, 255, 255, 0.18)',
+                        color: '#ffffff',
+                        fontSize: '0.8rem',
+                        outline: 'none',
                       }}
                     />
-                  </div>
-                  <div>
-                    <label htmlFor="home-schedule-time" style={{ display: 'block', fontSize: '0.75rem', fontWeight: '600', color: 'var(--color-text-secondary)', marginBottom: '0.25rem' }}>
-                      Time
-                    </label>
                     <input
-                      id="home-schedule-time"
                       type="time"
                       value={scheduledTime}
                       onChange={(e) => setScheduledTime(e.target.value)}
+                      aria-label="Scheduled Pickup Time"
                       style={{
                         width: '100%',
                         padding: '0.5rem 0.75rem',
-                        fontSize: '0.875rem',
                         borderRadius: 'var(--radius-md)',
-                        border: '1px solid var(--color-brand-border-strong)',
-                        backgroundColor: '#ffffff',
+                        backgroundColor: 'rgba(7, 13, 30, 0.75)',
+                        border: '1px solid rgba(255, 255, 255, 0.18)',
+                        color: '#ffffff',
+                        fontSize: '0.8rem',
+                        outline: 'none',
                       }}
                     />
                   </div>
-                </div>
-                {/* Quick schedule preset buttons */}
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleSchedulePreset('PLUS_1')}
-                    style={{
-                      padding: '0.3rem 0.6rem',
-                      fontSize: '0.75rem',
-                      borderRadius: 'var(--radius-full)',
-                      border: '1px solid #bfdbfe',
-                      backgroundColor: '#ffffff',
-                      color: 'var(--color-brand-primary)',
-                      cursor: 'pointer',
-                      fontWeight: '600',
-                    }}
-                  >
-                    +1 Hour
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSchedulePreset('PLUS_2')}
-                    style={{
-                      padding: '0.3rem 0.6rem',
-                      fontSize: '0.75rem',
-                      borderRadius: 'var(--radius-full)',
-                      border: '1px solid #bfdbfe',
-                      backgroundColor: '#ffffff',
-                      color: 'var(--color-brand-primary)',
-                      cursor: 'pointer',
-                      fontWeight: '600',
-                    }}
-                  >
-                    +2 Hours
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSchedulePreset('TOMORROW_9AM')}
-                    style={{
-                      padding: '0.3rem 0.6rem',
-                      fontSize: '0.75rem',
-                      borderRadius: 'var(--radius-full)',
-                      border: '1px solid #bfdbfe',
-                      backgroundColor: '#ffffff',
-                      color: 'var(--color-brand-primary)',
-                      cursor: 'pointer',
-                      fontWeight: '600',
-                    }}
-                  >
-                    Tomorrow 9 AM
-                  </button>
-                </div>
+                )}
               </div>
-            )}
 
-            {/* Route Inputs Form */}
-            <form onSubmit={handleSubmitRoute}>
-              {/* Visual Route Group with Connecting Line */}
-              <div style={{ position: 'relative', marginBottom: '1.25rem' }}>
-                {/* Visual Connector Dot-Line-Dot */}
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: '1.25rem',
-                    top: '1.5rem',
-                    bottom: '1.5rem',
-                    width: '2px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    pointerEvents: 'none',
-                    zIndex: 2,
-                  }}
-                >
-                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: 'var(--color-success)', flexShrink: 0 }} />
-                  <div style={{ width: '2px', flexGrow: 1, backgroundColor: 'var(--color-brand-border-strong)', margin: '4px 0' }} />
-                  <div style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: 'var(--color-brand-dark)', flexShrink: 0 }} />
-                </div>
-
-                {/* Pickup Field */}
-                <div style={{ marginBottom: '0.5rem', position: 'relative' }}>
-                  <label htmlFor="home-pickup-input" style={{ display: 'block', fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.25rem' }}>
-                    Pickup Location
-                  </label>
-                  <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
-                    <input
-                      id="home-pickup-input"
-                      type="text"
-                      value={pickupAddress}
-                      onChange={(e) => {
-                        setPickupAddress(e.target.value);
-                        setPickupCoords(null);
-                        setValidationError('');
-                      }}
-                      placeholder="Enter pickup point or landmark"
+              {/* Origin & Destination Inputs */}
+              <form onSubmit={handleSubmitRide} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                {/* Pickup Input */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                    <label htmlFor="pickup-input" style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.04em' }}>
+                      📍 Pickup Point (Indore)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleUseCurrentLocation}
+                      disabled={geoLoading}
                       style={{
-                        width: '100%',
-                        minHeight: '48px',
-                        padding: '0.75rem 5.5rem 0.75rem 2.5rem',
-                        fontSize: '0.9375rem',
-                        borderRadius: 'var(--radius-lg)',
-                        border: '1px solid var(--color-brand-border-strong)',
-                        backgroundColor: '#ffffff',
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#34d399',
+                        fontSize: '0.75rem',
+                        fontWeight: '700',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        padding: '0.15rem 0.35rem',
                       }}
-                    />
-                    <div style={{ position: 'absolute', right: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                      {pickupAddress && (
-                        <button
-                          type="button"
-                          aria-label="Clear pickup location"
-                          onClick={() => {
-                            setPickupAddress('');
-                            setPickupCoords(null);
-                          }}
-                          style={{
-                            width: '28px',
-                            height: '28px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRadius: '50%',
-                            border: 'none',
-                            backgroundColor: 'var(--color-bg-subtle)',
-                            color: 'var(--color-text-muted)',
-                            cursor: 'pointer',
-                            fontSize: '0.75rem',
-                          }}
-                        >
-                          ✕
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        id="btn-use-current-location"
-                        aria-label="Use current GPS location"
-                        title="Use my current location"
-                        onClick={handleUseCurrentLocation}
-                        disabled={geoLoading}
-                        style={{
-                          minHeight: '36px',
-                          padding: '0.35rem 0.65rem',
-                          fontSize: '0.75rem',
-                          fontWeight: '600',
-                          borderRadius: 'var(--radius-md)',
-                          border: '1px solid var(--color-brand-border)',
-                          backgroundColor: geoLoading ? 'var(--color-bg-subtle)' : '#eff6ff',
-                          color: 'var(--color-brand-primary)',
-                          cursor: geoLoading ? 'wait' : 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.25rem',
-                        }}
-                      >
-                        <span>📍</span>
-                        <span>{geoLoading ? 'GPS…' : 'GPS'}</span>
-                      </button>
-                    </div>
+                    >
+                      {geoLoading ? 'Locating…' : '🎯 Current GPS'}
+                    </button>
                   </div>
+                  <input
+                    id="pickup-input"
+                    name="pickupAddress"
+                    type="text"
+                    value={pickupAddress}
+                    onChange={(e) => {
+                      setPickupAddress(e.target.value);
+                      setPickupCoords(null);
+                      setValidationError('');
+                    }}
+                    placeholder="Enter pickup landmark or address in Indore…"
+                    aria-label="Pickup Point in Indore"
+                    autoComplete="off"
+                    style={{
+                      width: '100%',
+                      padding: '0.75rem 1rem',
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: 'rgba(7, 13, 30, 0.75)',
+                      border: '1px solid rgba(255, 255, 255, 0.18)',
+                      color: '#ffffff',
+                      fontSize: '0.9rem',
+                      outline: 'none',
+                    }}
+                  />
                 </div>
 
-                {/* Swap Control */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', paddingRight: '0.75rem', margin: '-0.25rem 0' }}>
+                {/* Swap Row Button */}
+                <div style={{ display: 'flex', justifyContent: 'center', margin: '-0.35rem 0' }}>
                   <button
                     type="button"
-                    id="btn-swap-locations"
-                    aria-label="Swap pickup and destination"
-                    title="Swap pickup and destination"
                     onClick={handleSwapLocations}
+                    title="Swap pickup and destination"
                     style={{
-                      width: '36px',
-                      height: '36px',
+                      width: '32px',
+                      height: '32px',
                       borderRadius: '50%',
-                      border: '1px solid var(--color-brand-border-strong)',
-                      backgroundColor: '#ffffff',
-                      color: 'var(--color-text-primary)',
+                      backgroundColor: 'rgba(19, 29, 59, 0.9)',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
+                      color: '#34d399',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       cursor: 'pointer',
-                      boxShadow: 'var(--shadow-sm)',
-                      zIndex: 3,
+                      fontSize: '0.85rem',
+                      transition: 'transform 0.15s ease',
                     }}
                   >
                     ⇅
                   </button>
                 </div>
 
-                {/* Destination Field */}
+                {/* Destination Input */}
                 <div>
-                  <label htmlFor="home-dest-input" style={{ display: 'block', fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.25rem' }}>
-                    Destination
+                  <label htmlFor="dest-input" style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.04em', display: 'block', marginBottom: '0.35rem' }}>
+                    🏁 Destination (Indore)
                   </label>
-                  <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
-                    <input
-                      id="home-dest-input"
-                      type="text"
-                      value={destAddress}
-                      onChange={(e) => {
-                        setDestAddress(e.target.value);
-                        setDestCoords(null);
-                        setValidationError('');
-                      }}
-                      placeholder="Where are you going?"
-                      style={{
-                        width: '100%',
-                        minHeight: '48px',
-                        padding: '0.75rem 2.5rem 0.75rem 2.5rem',
-                        fontSize: '0.9375rem',
-                        borderRadius: 'var(--radius-lg)',
-                        border: '1px solid var(--color-brand-border-strong)',
-                        backgroundColor: '#ffffff',
-                      }}
-                    />
-                    {destAddress && (
+                  <input
+                    id="dest-input"
+                    name="destAddress"
+                    type="text"
+                    value={destAddress}
+                    onChange={(e) => {
+                      setDestAddress(e.target.value);
+                      setDestCoords(null);
+                      setValidationError('');
+                    }}
+                    placeholder="Where to in Indore?"
+                    aria-label="Destination Point in Indore"
+                    autoComplete="off"
+                    style={{
+                      width: '100%',
+                      padding: '0.75rem 1rem',
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: 'rgba(7, 13, 30, 0.75)',
+                      border: '1px solid rgba(255, 255, 255, 0.18)',
+                      color: '#ffffff',
+                      fontSize: '0.9rem',
+                      outline: 'none',
+                    }}
+                  />
+                </div>
+
+                {/* Quick Landmark Chips */}
+                <div>
+                  <span style={{ fontSize: '0.72rem', color: '#94a3b8', display: 'block', marginBottom: '0.35rem' }}>
+                    Popular Indore Landmarks:
+                  </span>
+                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    {QUICK_LOCATIONS.slice(0, 4).map((loc) => (
                       <button
+                        key={loc.name}
                         type="button"
-                        aria-label="Clear destination"
-                        onClick={() => {
-                          setDestAddress('');
-                          setDestCoords(null);
-                        }}
+                        onClick={() => handleSelectPreset(loc)}
                         style={{
-                          position: 'absolute',
-                          right: '0.75rem',
-                          width: '28px',
-                          height: '28px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: '50%',
-                          border: 'none',
-                          backgroundColor: 'var(--color-bg-subtle)',
-                          color: 'var(--color-text-muted)',
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: 'var(--radius-full)',
+                          backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                          border: '1px solid rgba(255, 255, 255, 0.12)',
+                          color: '#cbd5e1',
+                          fontSize: '0.72rem',
                           cursor: 'pointer',
-                          fontSize: '0.75rem',
                         }}
                       >
-                        ✕
+                        {loc.name}
                       </button>
-                    )}
+                    ))}
                   </div>
                 </div>
-              </div>
 
-              {/* Geolocation feedback message */}
-              {geoMessage.text && (
-                <div
-                  role="status"
-                  style={{
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: 'var(--radius-md)',
-                    fontSize: '0.8rem',
-                    marginBottom: '1rem',
-                    backgroundColor: geoMessage.type === 'error' ? 'var(--color-danger-bg)' : geoMessage.type === 'success' ? 'var(--color-success-bg)' : '#eff6ff',
-                    color: geoMessage.type === 'error' ? 'var(--color-danger)' : geoMessage.type === 'success' ? 'var(--color-success)' : 'var(--color-brand-primary)',
-                    border: `1px solid ${geoMessage.type === 'error' ? '#fecaca' : geoMessage.type === 'success' ? '#a7f3d0' : '#bfdbfe'}`,
-                  }}
-                >
-                  {geoMessage.text}
-                </div>
-              )}
-
-              {/* Quick Landmark Chips */}
-              <div style={{ marginBottom: '1.25rem' }}>
-                <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: '600', color: 'var(--color-text-muted)', marginBottom: '0.5rem' }}>
-                  Popular Destinations (One-Tap Route):
-                </span>
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  {QUICK_LOCATIONS.map((loc) => (
-                    <button
-                      key={loc.name}
-                      type="button"
-                      onClick={() => handleSelectPreset(loc)}
-                      style={{
-                        padding: '0.35rem 0.65rem',
-                        fontSize: '0.78rem',
-                        borderRadius: 'var(--radius-full)',
-                        border: '1px solid var(--color-brand-border)',
-                        backgroundColor: 'var(--color-bg-subtle)',
-                        color: 'var(--color-text-secondary)',
-                        cursor: 'pointer',
-                        fontWeight: '500',
-                        transition: 'all 0.15s ease',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--color-brand-primary)';
-                        e.currentTarget.style.color = 'var(--color-brand-primary)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--color-brand-border)';
-                        e.currentTarget.style.color = 'var(--color-text-secondary)';
-                      }}
-                    >
-                      📍 {loc.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Service Mode Selector */}
-              <div style={{ marginBottom: '1.25rem' }}>
-                <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.4rem' }}>
-                  Service Area Mode
-                </span>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
-                  {SERVICE_MODES.map((mode) => {
-                    const isSelected = serviceMode === mode.id;
-                    return (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={() => setServiceMode(mode.id)}
-                        style={{
-                          padding: '0.6rem 0.5rem',
-                          borderRadius: 'var(--radius-lg)',
-                          border: isSelected ? '2px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
-                          backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          gap: '0.2rem',
-                          textAlign: 'center',
-                        }}
-                      >
-                        <span style={{ fontSize: '1.2rem' }}>{mode.icon}</span>
-                        <span style={{ fontSize: '0.8rem', fontWeight: '700', color: isSelected ? 'var(--color-brand-primary)' : 'var(--color-text-primary)' }}>
-                          {mode.name}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.4rem', fontStyle: 'italic' }}>
-                  {SERVICE_MODES.find((m) => m.id === serviceMode)?.guidance}
-                </p>
-              </div>
-
-              {/* Vehicle Category Quick Selection */}
-              <div style={{ marginBottom: '1.5rem' }}>
-                <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.4rem' }}>
-                  Choose Vehicle Type
-                </span>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
-                  {VEHICLES.map((v) => {
-                    const isSelected = category === v.id;
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => setCategory(v.id)}
-                        style={{
-                          padding: '0.75rem 0.5rem',
-                          borderRadius: 'var(--radius-lg)',
-                          border: isSelected ? '2px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
-                          backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          gap: '0.25rem',
-                          textAlign: 'center',
-                          transition: 'all 0.15s ease',
-                        }}
-                      >
-                        <span style={{ fontSize: '1.5rem', lineHeight: 1 }}>{v.icon}</span>
-                        <span style={{ fontSize: '0.875rem', fontWeight: '700', color: isSelected ? 'var(--color-brand-primary)' : 'var(--color-text-primary)' }}>
-                          {v.name}
-                        </span>
-                        <span style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>
-                          {v.capacity}
-                        </span>
-                        <span style={{ fontSize: '0.68rem', fontWeight: '600', color: isSelected ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)' }}>
-                          {v.base.split('+')[0]}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Inline Validation Alert */}
-              {validationError && (
-                <div
-                  role="alert"
-                  style={{
-                    padding: '0.75rem 1rem',
-                    backgroundColor: 'var(--color-danger-bg)',
-                    color: 'var(--color-danger)',
-                    border: '1px solid #fecaca',
-                    borderRadius: 'var(--radius-md)',
-                    fontSize: '0.85rem',
-                    fontWeight: '500',
-                    marginBottom: '1rem',
-                  }}
-                >
-                  ⚠️ {validationError}
-                </div>
-              )}
-
-              {/* Primary Action Button */}
-              <button
-                type="submit"
-                id="btn-home-find-rides"
-                className="btn-primary"
-                style={{
-                  width: '100%',
-                  minHeight: '48px',
-                  fontSize: '1rem',
-                  fontWeight: '700',
-                }}
-              >
-                <span>{bookingType === 'SCHEDULED' ? 'Schedule Journey' : 'Find a Ride'}</span>
-                <span>→</span>
-              </button>
-            </form>
-          </div>
-
-          {/* ── Right Column: Brand Value Proposition & Trust Anchors ── */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-            <div>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.35rem 0.85rem',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: '#eff6ff',
-                  border: '1px solid #bfdbfe',
-                  color: 'var(--color-brand-primary)',
-                  fontSize: '0.78rem',
-                  fontWeight: '700',
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  marginBottom: '1rem',
-                }}
-              >
-                <span>🚀</span>
-                <span>Smart Integrated Mobility</span>
-              </div>
-              <h2
-                style={{
-                  fontFamily: 'var(--font-heading)',
-                  fontSize: 'clamp(2rem, 4vw, 2.75rem)',
-                  fontWeight: '800',
-                  color: 'var(--color-text-primary)',
-                  lineHeight: '1.15',
-                  letterSpacing: '-0.03em',
-                  marginBottom: '1rem',
-                }}
-              >
-                Don't Wait for a Ride.{' '}
-                <span className="text-gradient">Count on One.</span>
-              </h2>
-              <p
-                style={{
-                  fontSize: '1.05rem',
-                  color: 'var(--color-text-secondary)',
-                  lineHeight: '1.7',
-                  maxWidth: '520px',
-                }}
-              >
-                MOVEX delivers high-reliability mobility across metropolitan hubs, taluk centers, and rural clusters.
-                Experience transparent base fares, atomic driver matching, and seamless journey progression.
-              </p>
-            </div>
-
-            {/* Core Trust Pillars */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div
-                className="card-surface"
-                style={{
-                  padding: '1.25rem',
-                  display: 'flex',
-                  gap: '1rem',
-                  alignItems: 'flex-start',
-                }}
-              >
-                <div
-                  style={{
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: '#eff6ff',
-                    color: 'var(--color-brand-primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.25rem',
-                    flexShrink: 0,
-                  }}
-                  aria-hidden="true"
-                >
-                  ⚡
-                </div>
+                {/* Vehicle Category Selector: Stage 1 Auto and Cab Active, Others Flagged */}
                 <div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '0.25rem', color: 'var(--color-text-primary)' }}>
-                    Deterministic Driver Matching
-                  </h3>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.5' }}>
-                    Atomic proximity matching pairs you with available verified drivers, eliminating ghost bookings and unexpected cancellations.
-                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.04em' }}>
+                      Stage 1 Vehicles
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: '#34d399', fontWeight: '600' }}>
+                      Cab & Auto Active Only
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.35rem' }}>
+                    {ALL_VEHICLES.map((v) => {
+                      const selected = category === v.id;
+                      const isComingSoon = !v.isStage1;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => handleSelectVehicle(v.id)}
+                          style={{
+                            padding: '0.5rem 0.25rem',
+                            borderRadius: 'var(--radius-md)',
+                            border: selected
+                              ? '1.5px solid #34d399'
+                              : isComingSoon
+                              ? '1px dashed rgba(255, 255, 255, 0.15)'
+                              : '1px solid rgba(255, 255, 255, 0.1)',
+                            backgroundColor: selected
+                              ? 'rgba(16, 185, 129, 0.22)'
+                              : isComingSoon
+                              ? 'rgba(255, 255, 255, 0.02)'
+                              : 'rgba(255, 255, 255, 0.04)',
+                            color: selected ? '#ffffff' : isComingSoon ? '#64748b' : '#94a3b8',
+                            fontSize: '0.72rem',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: '0.15rem',
+                            opacity: isComingSoon ? 0.65 : 1,
+                          }}
+                        >
+                          <span style={{ fontSize: '1.25rem' }}>{v.icon}</span>
+                          <span style={{ fontWeight: selected ? '700' : '500' }}>{v.name.split(' ')[0]}</span>
+                          {isComingSoon && (
+                            <span style={{ fontSize: '0.55rem', color: '#f59e0b', textTransform: 'uppercase', fontWeight: '700' }}>
+                              Soon
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {/* Selected Rate Preview */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.4rem', fontSize: '0.75rem', color: '#94a3b8' }}>
+                    <span>Simulated Rate: <strong style={{ color: '#34d399' }}>{selectedVehicleObj.base}</strong></span>
+                    <span>Cap: {selectedVehicleObj.capacity}</span>
+                  </div>
                 </div>
-              </div>
 
-              <div
-                className="card-surface"
-                style={{
-                  padding: '1.25rem',
-                  display: 'flex',
-                  gap: '1rem',
-                  alignItems: 'flex-start',
-                }}
-              >
-                <div
-                  style={{
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: 'var(--color-success-bg)',
-                    color: 'var(--color-success)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.25rem',
-                    flexShrink: 0,
-                  }}
-                  aria-hidden="true"
-                >
-                  ₹
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '0.25rem', color: 'var(--color-text-primary)' }}>
-                    Transparent Distance Fares
-                  </h3>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.5' }}>
-                    Fixed base rates and predictable per-kilometer tariffs. Zero arbitrary price surging during peak commuting hours.
-                  </p>
-                </div>
-              </div>
+                {/* Scope Notice message */}
+                {scopeNotice && (
+                  <div
+                    style={{
+                      fontSize: '0.75rem',
+                      color: '#fbbf24',
+                      padding: '0.35rem 0.5rem',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                      border: '1px solid rgba(245, 158, 11, 0.25)',
+                    }}
+                  >
+                    ℹ️ {scopeNotice}
+                  </div>
+                )}
 
-              <div
-                className="card-surface"
-                style={{
-                  padding: '1.25rem',
-                  display: 'flex',
-                  gap: '1rem',
-                  alignItems: 'flex-start',
-                }}
-              >
-                <div
-                  style={{
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: '#fffbeb',
-                    color: 'var(--color-warning)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.25rem',
-                    flexShrink: 0,
-                  }}
-                  aria-hidden="true"
+                {/* Geolocation feedback message */}
+                {geoMessage.text && (
+                  <div
+                    style={{
+                      fontSize: '0.78rem',
+                      color: geoMessage.type === 'error' ? '#f87171' : '#34d399',
+                      padding: '0.35rem 0.5rem',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: geoMessage.type === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                    }}
+                  >
+                    {geoMessage.text}
+                  </div>
+                )}
+
+                {/* Validation error */}
+                {validationError && (
+                  <div
+                    style={{
+                      fontSize: '0.8rem',
+                      color: '#f87171',
+                      padding: '0.45rem 0.65rem',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                      fontWeight: '600',
+                    }}
+                  >
+                    ⚠️ {validationError}
+                  </div>
+                )}
+
+                {/* Submit Action */}
+                <button
+                  type="submit"
+                  className="btn-accent-lime"
+                  style={{ width: '100%', marginTop: '0.5rem' }}
                 >
-                  🌾
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '0.25rem', color: 'var(--color-text-primary)' }}>
-                    Rural & Landmark Connectivity
-                  </h3>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.5' }}>
-                    Landmark-based routes connect village clusters, local schools, and panchayat offices without requiring precise house numbers.
-                  </p>
-                </div>
-              </div>
+                  Forward Route to Demo Booking →
+                </button>
+              </form>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── Mobility Options Showcase (Actual Supported Fleets) ── */}
+      {/* ── 2. SERVICES SECTION (#services) ─────────────────────── */}
       <section
-        id="mobility-options"
+        id="services"
         style={{
+          padding: 'clamp(4rem, 8vw, 6rem) 1.5rem',
           backgroundColor: '#ffffff',
-          borderTop: '1px solid var(--color-brand-border)',
           borderBottom: '1px solid var(--color-brand-border)',
-          padding: '4rem 1.5rem',
         }}
       >
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+          <div style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto 3rem' }}>
+            <span className="pill-badge-teal" style={{ marginBottom: '0.75rem' }}>
+              STAGE 1 ACTIVE SCOPE
+            </span>
             <h2
               style={{
                 fontFamily: 'var(--font-heading)',
-                fontSize: 'clamp(1.75rem, 3.5vw, 2.25rem)',
-                fontWeight: '700',
+                fontSize: 'clamp(2rem, 4vw, 2.75rem)',
+                fontWeight: '900',
+                color: 'var(--color-brand-dark)',
                 letterSpacing: '-0.02em',
-                marginBottom: '0.5rem',
+                marginBottom: '1rem',
               }}
             >
-              Supported Mobility Fleets
+              Stage 1 Mobility Services (Indore, MP)
             </h2>
-            <p style={{ color: 'var(--color-text-muted)', maxWidth: '540px', margin: '0 auto' }}>
-              Choose the right vehicle for your schedule, budget, and passenger requirements.
+            <p style={{ fontSize: '1.05rem', color: 'var(--color-text-secondary)', lineHeight: '1.7' }}>
+              Cab and Auto aggregation are the only active Stage 1 demonstration services.
+              All displayed pricing represents simulated demonstration estimates.
             </p>
           </div>
 
+          {/* Stage 1 Active Services Grid (Cab & Auto Only) */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: '1.5rem',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gap: '2rem',
+              marginBottom: '3.5rem',
             }}
           >
-            {VEHICLES.map((v) => (
+            {STAGE_1_VEHICLES.map((v) => (
               <div
                 key={v.id}
-                className="card-surface"
+                className="card-interactive"
                 style={{
-                  padding: '2rem',
+                  padding: '2.25rem',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '1rem',
-                  position: 'relative',
+                  justifyContent: 'space-between',
+                  borderTop: '4px solid #0d9488',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '2.5rem', lineHeight: 1 }} aria-hidden="true">
-                    {v.icon}
-                  </span>
-                  <span
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
+                    <span style={{ fontSize: '3rem' }}>{v.icon}</span>
+                    <span
+                      style={{
+                        fontSize: '0.75rem',
+                        fontWeight: '700',
+                        textTransform: 'uppercase',
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: 'var(--radius-full)',
+                        backgroundColor: '#f0fdf4',
+                        color: '#059669',
+                        border: '1px solid #bbf7d0',
+                      }}
+                    >
+                      {v.badge}
+                    </span>
+                  </div>
+                  <h3
                     style={{
-                      padding: '0.25rem 0.65rem',
-                      borderRadius: 'var(--radius-full)',
-                      backgroundColor: 'var(--color-bg-subtle)',
-                      color: 'var(--color-text-secondary)',
-                      fontSize: '0.75rem',
-                      fontWeight: '600',
+                      fontFamily: 'var(--font-heading)',
+                      fontSize: '1.4rem',
+                      fontWeight: '800',
+                      color: 'var(--color-brand-dark)',
+                      marginBottom: '0.35rem',
                     }}
                   >
-                    {v.capacity}
-                  </span>
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: '700', marginBottom: '0.25rem' }}>
                     MOVEX {v.name}
                   </h3>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.5' }}>
-                    {v.tagline}
+                  <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'var(--color-brand-primary)', marginBottom: '0.75rem' }}>
+                    {v.capacity} • {v.tagline}
+                  </div>
+                  <p style={{ fontSize: '0.95rem', color: 'var(--color-text-secondary)', lineHeight: '1.65', marginBottom: '1.5rem' }}>
+                    {v.desc}
                   </p>
                 </div>
-                <div
-                  style={{
-                    paddingTop: '0.75rem',
-                    borderTop: '1px solid var(--color-brand-border)',
-                    marginTop: 'auto',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
-                  <span style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--color-brand-primary)' }}>
-                    {v.base}
-                  </span>
+
+                <div>
+                  <div
+                    style={{
+                      padding: '0.85rem 1rem',
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: 'var(--color-bg-subtle)',
+                      border: '1px solid var(--color-brand-border)',
+                      marginBottom: '1.25rem',
+                      fontSize: '0.85rem',
+                      color: 'var(--color-brand-dark)',
+                    }}
+                  >
+                    <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--color-text-muted)', display: 'block', fontWeight: '700' }}>
+                      Demonstration Rate Formula
+                    </span>
+                    <strong>{v.base}</strong>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setCategory(v.id);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      const el = document.getElementById('booking-planner');
+                      if (el) el.scrollIntoView({ behavior: 'smooth' });
                     }}
                     style={{
-                      border: 'none',
-                      backgroundColor: 'transparent',
-                      color: 'var(--color-brand-primary)',
-                      fontSize: '0.85rem',
-                      fontWeight: '600',
+                      width: '100%',
+                      padding: '0.75rem 1rem',
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: category === v.id ? 'var(--color-brand-primary)' : '#ffffff',
+                      color: category === v.id ? '#ffffff' : 'var(--color-brand-primary)',
+                      border: '1.5px solid var(--color-brand-primary)',
+                      fontSize: '0.9rem',
+                      fontWeight: '700',
                       cursor: 'pointer',
+                      transition: 'all 0.15s ease',
                     }}
                   >
-                    Select ↑
+                    {category === v.id ? '✓ Selected for Demo' : `Select ${v.name} & Plan Route →`}
                   </button>
                 </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Future Expansion Subsection (Bike, E-Rickshaw, Mini Truck) */}
+          <div
+            style={{
+              padding: '2rem',
+              backgroundColor: 'var(--color-bg-subtle)',
+              border: '1px solid var(--color-brand-border)',
+              borderRadius: 'var(--radius-xl)',
+            }}
+          >
+            <div style={{ marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#b45309', backgroundColor: '#fef3c7', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                  Future Roadmap
+                </span>
+                <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.15rem', fontWeight: '800', color: 'var(--color-brand-dark)' }}>
+                  Planned Vehicle Categories (Coming Soon)
+                </h4>
+              </div>
+              <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', lineHeight: '1.6' }}>
+                The following categories are part of the long-term project architecture and are not approved for active Stage 1 operations. They will undergo separate regulatory assessment prior to any commercial rollout.
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: '1.25rem',
+              }}
+            >
+              {FUTURE_VEHICLES.map((fv) => (
+                <div
+                  key={fv.id}
+                  style={{
+                    padding: '1.25rem',
+                    backgroundColor: '#ffffff',
+                    border: '1px dashed var(--color-brand-border-strong)',
+                    borderRadius: 'var(--radius-lg)',
+                    opacity: 0.85,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                    <span style={{ fontSize: '1.75rem' }}>{fv.icon}</span>
+                    <span style={{ fontSize: '0.68rem', fontWeight: '700', textTransform: 'uppercase', color: '#b45309', backgroundColor: '#fef3c7', padding: '0.15rem 0.45rem', borderRadius: '4px' }}>
+                      Coming Soon
+                    </span>
+                  </div>
+                  <strong style={{ fontSize: '0.95rem', color: 'var(--color-brand-dark)', display: 'block', marginBottom: '0.25rem' }}>
+                    {fv.name}
+                  </strong>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', lineHeight: '1.5', marginBottom: '0.5rem' }}>
+                    {fv.desc}
+                  </p>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--color-text-faint)' }}>
+                    {fv.base}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 3. HOW MOVEX WORKS SECTION (#how-it-works) ─────────── */}
+      <section
+        id="how-it-works"
+        style={{
+          padding: 'clamp(4rem, 8vw, 6rem) 1.5rem',
+          backgroundColor: 'var(--color-bg-canvas)',
+          borderBottom: '1px solid var(--color-brand-border)',
+        }}
+      >
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+          <div style={{ textAlign: 'center', maxWidth: '700px', margin: '0 auto 3.5rem' }}>
+            <span className="pill-badge-teal" style={{ marginBottom: '0.75rem' }}>
+              PROTOTYPE WORKFLOW
+            </span>
+            <h2
+              style={{
+                fontFamily: 'var(--font-heading)',
+                fontSize: 'clamp(2rem, 4vw, 2.75rem)',
+                fontWeight: '900',
+                color: 'var(--color-brand-dark)',
+                letterSpacing: '-0.02em',
+                marginBottom: '1rem',
+              }}
+            >
+              How MOVEX Operates in Demonstration
+            </h2>
+            <p style={{ fontSize: '1.05rem', color: 'var(--color-text-secondary)', lineHeight: '1.7' }}>
+              A 4-step prototype workflow illustrating passenger journey management from input to destination.
+            </p>
+          </div>
+
+          {/* 4 Steps Grid */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+              gap: '2rem',
+              position: 'relative',
+            }}
+          >
+            {[
+              {
+                step: '01',
+                title: 'Choose Stage 1 Ride',
+                desc: 'Enter pickup and destination points in Indore. Select between active Stage 1 Auto Rickshaw or AC Cab.',
+                icon: '🗺️',
+              },
+              {
+                step: '02',
+                title: 'Review Simulated Fare',
+                desc: 'Inspect deterministic upfront fare estimates calculated from road coordinate geometry. No hidden commercial markups.',
+                icon: '🧾',
+              },
+              {
+                step: '03',
+                title: 'Simulated Dispatch Matching',
+                desc: 'Demonstration coordinator matches request with test driver accounts and displays simulated GPS telemetry.',
+                icon: '🛰️',
+              },
+              {
+                step: '04',
+                title: 'Complete Demo Journey',
+                desc: 'Follow the test journey lifecycle. Settle via simulated cash demonstration (no real payment gateway is processed).',
+                icon: '🏁',
+              },
+            ].map((st) => (
+              <div
+                key={st.step}
+                className="card-surface"
+                style={{
+                  padding: '2rem 1.75rem',
+                  position: 'relative',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '1rem',
+                    right: '1.25rem',
+                    fontSize: '2.5rem',
+                    fontWeight: '900',
+                    fontFamily: 'var(--font-heading)',
+                    color: 'rgba(13, 148, 136, 0.12)',
+                    lineHeight: 1,
+                  }}
+                >
+                  {st.step}
+                </div>
+                <div style={{ fontSize: '2.25rem', marginBottom: '1.25rem' }}>{st.icon}</div>
+                <h3
+                  style={{
+                    fontFamily: 'var(--font-heading)',
+                    fontSize: '1.25rem',
+                    fontWeight: '800',
+                    color: 'var(--color-brand-dark)',
+                    marginBottom: '0.65rem',
+                  }}
+                >
+                  {st.title}
+                </h3>
+                <p style={{ fontSize: '0.9rem', color: 'var(--color-text-secondary)', lineHeight: '1.65' }}>
+                  {st.desc}
+                </p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── Rural & Inclusive Mobility Section ────────────────── */}
+      {/* ── 4. WHY MOVEX SECTION (#why-movex) ───────────────────── */}
       <section
-        id="rural-connectivity"
+        id="why-movex"
         style={{
-          maxWidth: '1200px',
-          margin: '4rem auto',
-          padding: '0 1.5rem',
+          padding: 'clamp(4rem, 8vw, 6rem) 1.5rem',
+          backgroundColor: '#ffffff',
+          borderBottom: '1px solid var(--color-brand-border)',
         }}
       >
-        <div
-          className="card-surface"
-          style={{
-            padding: 'clamp(2rem, 5vw, 3.5rem)',
-            borderRadius: 'var(--radius-2xl)',
-            border: '1px solid var(--color-brand-border)',
-            background: 'linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%)',
-          }}
-        >
-          <div style={{ maxWidth: '780px' }}>
-            <span
-              style={{
-                display: 'inline-block',
-                padding: '0.3rem 0.75rem',
-                borderRadius: 'var(--radius-full)',
-                backgroundColor: 'var(--color-success-bg)',
-                color: 'var(--color-success)',
-                fontSize: '0.78rem',
-                fontWeight: '700',
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-                marginBottom: '1rem',
-              }}
-            >
-              Inclusive Transit Mission
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+          <div style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto 3.5rem' }}>
+            <span className="pill-badge-teal" style={{ marginBottom: '0.75rem' }}>
+              PLATFORM DESIGN GOALS
             </span>
             <h2
               style={{
                 fontFamily: 'var(--font-heading)',
-                fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)',
-                fontWeight: '800',
-                color: 'var(--color-text-primary)',
+                fontSize: 'clamp(2rem, 4vw, 2.75rem)',
+                fontWeight: '900',
+                color: 'var(--color-brand-dark)',
                 letterSpacing: '-0.02em',
                 marginBottom: '1rem',
               }}
             >
-              Extending Safe Mobility Beyond Metropolitan Borders
+              Why MOVEX Architecture Was Built
             </h2>
-            <p
-              style={{
-                fontSize: '1rem',
-                color: 'var(--color-text-secondary)',
-                lineHeight: '1.7',
-                marginBottom: '1.5rem',
-              }}
-            >
-              In small towns and rural areas, traditional GPS street addresses often fail. MOVEX's landmark-based
-              dispatch engine allows passengers to request pickup at known community landmarks — such as gram panchayat
-              offices, post offices, and village bus stops — bridging the connectivity divide.
+            <p style={{ fontSize: '1.05rem', color: 'var(--color-text-secondary)', lineHeight: '1.7' }}>
+              Demonstrating transparent, dependable engineering for Indian urban transit challenges.
             </p>
+          </div>
 
-            <div
-              style={{
-                padding: '1rem 1.25rem',
-                backgroundColor: 'rgba(255, 255, 255, 0.85)',
-                border: '1px solid var(--color-brand-border)',
-                borderRadius: 'var(--radius-lg)',
-                marginBottom: '1.75rem',
-              }}
-            >
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.6' }}>
-                <strong style={{ color: 'var(--color-text-primary)' }}>Important Fleet Notice:</strong> Rural and small-town ride fulfillment is subject to local driver partner availability in your region. MOVEX does not promise or guarantee immediate driver availability in areas with limited vehicle presence.
+          {/* 4 Feature Pillars Grid (Evidence-Based Only) */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: '2rem',
+            }}
+          >
+            {[
+              {
+                title: 'Simple Booking Interface',
+                desc: 'One-click landmark lookup, browser GPS assistance, and instant destination presets eliminate complex steps and confusing UI clutter.',
+                icon: '⚡',
+              },
+              {
+                title: 'Transparent Fare Estimation',
+                desc: 'Deterministic rate formulas derived directly from road coordinate geometry. Fares are calculated transparently before ride request.',
+                icon: '📊',
+              },
+              {
+                title: 'Reliable State Coordination',
+                desc: 'Socket.IO state synchronization and automatic recovery matching ensure ride state consistency across network interruptions in testing.',
+                icon: '🛡️',
+              },
+              {
+                title: 'User-Friendly Platform',
+                desc: 'Lightweight web application built to render swiftly across mobile smartphones and desktop browsers with clean WCAG AA contrast.',
+                icon: '📱',
+              },
+            ].map((f) => (
+              <div
+                key={f.title}
+                className="card-interactive"
+                style={{
+                  padding: '2rem 1.75rem',
+                }}
+              >
+                <div
+                  style={{
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: '12px',
+                    backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '1.5rem',
+                    marginBottom: '1.25rem',
+                  }}
+                >
+                  {f.icon}
+                </div>
+                <h3
+                  style={{
+                    fontFamily: 'var(--font-heading)',
+                    fontSize: '1.2rem',
+                    fontWeight: '800',
+                    color: 'var(--color-brand-dark)',
+                    marginBottom: '0.65rem',
+                  }}
+                >
+                  {f.title}
+                </h3>
+                <p style={{ fontSize: '0.9rem', color: 'var(--color-text-secondary)', lineHeight: '1.65' }}>
+                  {f.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* Disclaimer on certifications & insurance */}
+          <div
+            style={{
+              marginTop: '3rem',
+              padding: '1.25rem 1.5rem',
+              backgroundColor: 'var(--color-bg-subtle)',
+              border: '1px solid var(--color-brand-border)',
+              borderRadius: 'var(--radius-lg)',
+              fontSize: '0.85rem',
+              color: 'var(--color-text-muted)',
+              lineHeight: '1.6',
+            }}
+          >
+            <strong style={{ color: 'var(--color-brand-dark)' }}>Platform Scope Note:</strong> MOVEX does not claim third-party safety certifications, commercial passenger insurance policies, or guaranteed driver availability. This project is in development as an academic and technology evaluation prototype.
+          </div>
+        </div>
+      </section>
+
+      {/* ── 5. DRIVER PARTNER SECTION (#driver-partner) ─────────── */}
+      <section
+        id="driver-partner"
+        style={{
+          padding: 'clamp(4rem, 8vw, 6rem) 1.5rem',
+          backgroundColor: '#070d1e',
+          color: '#ffffff',
+          position: 'relative',
+        }}
+      >
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gap: '3rem',
+              alignItems: 'center',
+            }}
+          >
+            {/* Left Column: Driver Partner Opportunity & Restrictions */}
+            <div>
+              <span
+                style={{
+                  display: 'inline-block',
+                  padding: '0.3rem 0.85rem',
+                  borderRadius: 'var(--radius-full)',
+                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  color: '#34d399',
+                  fontSize: '0.8rem',
+                  fontWeight: '700',
+                  letterSpacing: '0.04em',
+                  textTransform: 'uppercase',
+                  marginBottom: '1rem',
+                }}
+              >
+                Driver Partner Prototype Model
+              </span>
+              <h2
+                style={{
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: 'clamp(2.25rem, 4.5vw, 3.25rem)',
+                  fontWeight: '900',
+                  letterSpacing: '-0.02em',
+                  lineHeight: '1.15',
+                  marginBottom: '1.25rem',
+                }}
+              >
+                Drive with MOVEX.<br />
+                <span className="text-gradient-lime">A Fairer Platform Model.</span>
+              </h2>
+              <p
+                style={{
+                  fontSize: '1.05rem',
+                  color: '#cbd5e1',
+                  lineHeight: '1.7',
+                  marginBottom: '1.75rem',
+                }}
+              >
+                Exploring a transparent mobility platform model for commercial Cab and Auto operators in Indore.
+                Evaluates a pure trade-credit accounting ledger (DEC-001 Option A) with zero prepaid wallet lock-ins.
               </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '2rem' }}>
+                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
+                  <span style={{ color: '#34d399', fontSize: '1.25rem', lineHeight: 1 }}>✓</span>
+                  <div>
+                    <strong style={{ color: '#ffffff' }}>Pure Trade-Credit Ledger:</strong> Contractual fee accounting without mandatory prepaid deposit recharge or proprietary wallet lock-in.
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
+                  <span style={{ color: '#34d399', fontSize: '1.25rem', lineHeight: 1 }}>✓</span>
+                  <div>
+                    <strong style={{ color: '#ffffff' }}>Dedicated Driver Console:</strong> Interactive dashboard with simulated ride dispatch notifications and trip telemetry.
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
+                  <span style={{ color: '#34d399', fontSize: '1.25rem', lineHeight: 1 }}>✓</span>
+                  <div>
+                    <strong style={{ color: '#ffffff' }}>Controlled Demonstration Stage:</strong> Designed for development evaluation; no earnings guarantees or unverified commercial claims.
+                  </div>
+                </div>
+              </div>
+
+              {/* Onboarding restriction notice */}
+              <div
+                style={{
+                  padding: '1rem',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  marginBottom: '2rem',
+                  fontSize: '0.825rem',
+                  color: '#fef3c7',
+                  lineHeight: '1.6',
+                }}
+              >
+                <strong style={{ color: '#fbbf24' }}>Onboarding Status:</strong> Unrestricted public driver registration is not open. Driver onboarding is currently restricted to verified demonstration accounts and internal testing. No commercial earnings guarantees are made.
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                <Link
+                  to="/login"
+                  className="btn-accent-lime"
+                  style={{ padding: '0.85rem 2rem', fontSize: '1rem' }}
+                >
+                  Explore Driver Console →
+                </Link>
+                <Link
+                  to="/register"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '44px',
+                    padding: '0.85rem 1.75rem',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    color: '#ffffff',
+                    border: '1px solid rgba(255, 255, 255, 0.18)',
+                    textDecoration: 'none',
+                    fontSize: '0.95rem',
+                    fontWeight: '600',
+                  }}
+                >
+                  View Registration Preview
+                </Link>
+              </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-              <Link to="/book-ride" className="btn-primary">
-                Book a Journey Now
-              </Link>
-              <Link to="/register" className="btn-ghost">
-                Join as a Passenger
-              </Link>
+            {/* Right Column: Driver Console Feature Card */}
+            <div>
+              <div
+                style={{
+                  backgroundColor: '#131d3b',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  borderRadius: 'var(--radius-2xl)',
+                  padding: '2.5rem',
+                  boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: '700', textTransform: 'uppercase', color: '#94a3b8' }}>
+                    Driver Console Prototype
+                  </span>
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#10b981', boxShadow: '0 0 8px #10b981' }} />
+                </div>
+                <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🛺 🚗</div>
+                <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.35rem', fontWeight: '800', color: '#ffffff', marginBottom: '0.75rem' }}>
+                  Simulated Ride Offer Management
+                </h4>
+                <p style={{ color: '#94a3b8', fontSize: '0.9rem', lineHeight: '1.65', marginBottom: '1.5rem' }}>
+                  When passengers submit test ride requests in Indore, driver test accounts can inspect simulated pickup distances, calculated fares, and customer instructions.
+                </p>
+                <div
+                  style={{
+                    padding: '0.85rem 1rem',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'rgba(7, 13, 30, 0.6)',
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    fontSize: '0.8rem',
+                    color: '#cbd5e1',
+                  }}
+                >
+                  <strong style={{ color: '#f59e0b' }}>Safety Boundary:</strong> All ride dispatches operate in demonstration mode. Commercial carriage and live passenger transfers remain strictly unauthorized.
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── Subordinate Developer & System Status Section ──────── */}
+      {/* ── 6. ABOUT / INCLUSIVE TRANSIT MISSION (#about) ──────── */}
+      <section
+        id="about"
+        style={{
+          padding: 'clamp(4rem, 8vw, 6rem) 1.5rem',
+          backgroundColor: '#ffffff',
+          borderBottom: '1px solid var(--color-brand-border)',
+        }}
+      >
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+          <div
+            className="card-surface"
+            style={{
+              padding: 'clamp(2rem, 5vw, 3.5rem)',
+              borderRadius: 'var(--radius-2xl)',
+              background: 'linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%)',
+              border: '1px solid var(--color-brand-border)',
+            }}
+          >
+            <div style={{ maxWidth: '800px' }}>
+              <span className="pill-badge-teal" style={{ marginBottom: '1rem' }}>
+                INCLUSIVE TRANSIT RESEARCH
+              </span>
+              <h2
+                style={{
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: 'clamp(1.85rem, 3.8vw, 2.75rem)',
+                  fontWeight: '900',
+                  color: 'var(--color-brand-dark)',
+                  letterSpacing: '-0.02em',
+                  marginBottom: '1rem',
+                }}
+              >
+                Landmark-Based Mobility Beyond Urban Centers
+              </h2>
+              <p
+                style={{
+                  fontSize: '1.05rem',
+                  color: 'var(--color-text-secondary)',
+                  lineHeight: '1.75',
+                  marginBottom: '1.5rem',
+                }}
+              >
+                In small towns, peri-urban corridors, and rural districts, traditional street-number navigation tools often fail.
+                MOVEX evaluates landmark-aware dispatch routing to empower passengers to request rides from known community points — such as gram panchayats, post offices, and bus terminals.
+              </p>
+
+              <div
+                style={{
+                  padding: '1rem 1.25rem',
+                  backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                  border: '1px solid var(--color-brand-border)',
+                  borderRadius: 'var(--radius-lg)',
+                  marginBottom: '2rem',
+                }}
+              >
+                <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', lineHeight: '1.6' }}>
+                  <strong style={{ color: 'var(--color-brand-dark)' }}>Important Service Disclaimer:</strong> Rural and small-town ride fulfillment is subject to local driver partner availability. MOVEX does not guarantee driver availability in areas with limited vehicle presence.
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                <a href="#booking-planner" className="btn-accent-lime">
+                  Inspect Booking Planner
+                </a>
+                <Link to="/register" className="btn-ghost">
+                  Join Prototype Evaluation
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 7. TECHNICAL INFRASTRUCTURE TRANSPARENCY (#system-status) ── */}
       <section
         id="system-status"
         style={{
           maxWidth: '1200px',
           margin: '0 auto',
-          padding: '1rem 1.5rem 0',
+          padding: '1.5rem 1.5rem 3rem',
         }}
       >
         <div
           style={{
-            padding: '1rem 1.5rem',
+            padding: '1.25rem 1.75rem',
             backgroundColor: '#ffffff',
             border: '1px solid var(--color-brand-border)',
-            borderRadius: 'var(--radius-lg)',
+            borderRadius: 'var(--radius-xl)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '1rem',
+            boxShadow: 'var(--shadow-sm)',
           }}
         >
           <div>
-            <span style={{ fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-faint)' }}>
-              Core Infrastructure Status
+            <span style={{ fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-brand-primary)' }}>
+              Core Infrastructure Gateway Status
             </span>
             <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-              Real-time API gateway health and socket coordinator presence
+              Live staging API gateway connectivity, database connection, and real-time socket presence
             </p>
           </div>
           <ApiStatusBadge />
