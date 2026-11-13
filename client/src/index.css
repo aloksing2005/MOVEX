@@ -9,10 +9,22 @@
 /* ── Design Tokens ─────────────────────────────────────────── */
 :root {
   /* Brand Core */
-  --color-brand-primary:        #2563eb;   /* Electric Indigo (Movex Blue) */
-  --color-brand-primary-hover:  #1d4ed8;   /* Indigo Darker */
-  --color-brand-accent:         #0ea5e9;   /* Sky Blue Accent */
-  --color-brand-dark:           #0f172a;   /* Slate 900 for high-contrast headers */
+  --color-brand-primary:        #0d9488;   /* Indian Mobility Teal (Primary Brand) */
+  --color-brand-primary-hover:  #0f766e;   /* Deep Teal Hover */
+  --color-brand-accent:         #10b981;   /* Fresh Lime / Mint Green */
+  --color-brand-accent-hover:   #059669;   /* Emerald Hover */
+  --color-brand-dark:           #0b132b;   /* Deep Midnight Navy for high contrast */
+
+  /* Indian Mobility Identity & Dark Navy Theme Palette */
+  --color-navy-darkest:         #070d1e;   /* Obsidian Navy (Hero Base) */
+  --color-navy-hero:            #0b132b;   /* Deep Midnight Navy */
+  --color-navy-surface:         #131d3b;   /* Charcoal Slate Card */
+  --color-navy-surface-hover:   #1c274c;   /* Elevated Slate Card */
+  --color-navy-border:          rgba(255, 255, 255, 0.12);
+  --color-accent-teal:          #0d9488;   /* Teal Accent */
+  --color-accent-teal-light:    #14b8a6;   /* Electric Teal */
+  --color-accent-lime:          #10b981;   /* Fresh Lime / Mint */
+  --color-accent-lime-light:    #34d399;   /* Vibrant Lime */
 
   /* Neutral Surfaces (Elevated Light) */
   --color-bg-canvas:            #f8fafc;   /* Slate 50 clean background */
@@ -92,6 +104,109 @@ h1, h2, h3, h4, h5, h6 {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+}
+
+.text-gradient-lime {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 50%, #14b8a6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero-dark-surface {
+  background: linear-gradient(150deg, #070d1e 0%, #0b132b 50%, #131d3b 100%);
+  color: #ffffff;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-dark-surface::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  right: -10%;
+  width: 650px;
+  height: 650px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(13, 148, 136, 0.18) 0%, rgba(16, 185, 129, 0.08) 50%, transparent 75%);
+  pointer-events: none;
+}
+
+.hero-dark-surface::after {
+  content: '';
+  position: absolute;
+  bottom: -25%;
+  left: -10%;
+  width: 550px;
+  height: 550px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(20, 184, 166, 0.12) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.card-navy-glass {
+  background: rgba(19, 29, 59, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-2xl);
+  box-shadow: 0 20px 40px -15px rgba(7, 13, 30, 0.5);
+  color: #ffffff;
+}
+
+.card-interactive {
+  background: #ffffff;
+  border: 1px solid var(--color-brand-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-interactive:hover {
+  transform: translateY(-4px);
+  border-color: var(--color-accent-teal-light);
+  box-shadow: 0 16px 32px -8px rgba(13, 148, 136, 0.15), 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.pill-badge-teal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: var(--radius-full);
+  background-color: rgba(13, 148, 136, 0.12);
+  color: #0f766e;
+  border: 1px solid rgba(13, 148, 136, 0.25);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.btn-accent-lime {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.75rem 1.75rem;
+  background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+  transition: all 0.2s ease;
+}
+
+.btn-accent-lime:hover {
+  background: linear-gradient(135deg, #059669 0%, #0f766e 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
 }
 
 /* Elevated consumer card surface */
