@@ -25,12 +25,27 @@ function Navbar() {
     { label: 'Home', to: '/' },
     ...(isAuthenticated
       ? isDriver
-        ? [{ label: 'Driver Console', to: '/driver/dashboard' }]
+        ? [
+            { label: 'Driver Console', to: '/driver/dashboard' },
+            { label: 'Services', to: '/#services' },
+            { label: 'About', to: '/#about' },
+            { label: 'Contact', to: '/#contact' },
+          ]
         : [
             { label: 'Book a Ride', to: '/book-ride' },
             { label: 'My Rides', to: '/my-rides' },
+            { label: 'Services', to: '/#services' },
+            { label: 'About', to: '/#about' },
+            { label: 'Contact', to: '/#contact' },
           ]
-      : []),
+      : [
+          { label: 'Services', to: '/#services' },
+          { label: 'How It Works', to: '/#how-it-works' },
+          { label: 'Why MOVEX', to: '/#why-movex' },
+          { label: 'Drive with Us', to: '/#driver-partner' },
+          { label: 'About', to: '/#about' },
+          { label: 'Contact', to: '/#contact' },
+        ]),
   ];
 
   const dashboardTarget = isDriver ? '/driver/dashboard' : '/dashboard';
@@ -39,6 +54,17 @@ function Navbar() {
     logout();
     navigate('/');
     setMenuOpen(false);
+  }
+
+  function handleNavClick(to) {
+    setMenuOpen(false);
+    if (to.startsWith('/#')) {
+      const id = to.slice(2);
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
   }
 
   return (
@@ -153,20 +179,25 @@ function Navbar() {
             <NavLink
               key={to}
               to={to}
-              end
-              style={({ isActive }) => ({
-                display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: '44px',
-                padding: '0.5rem 1rem',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '0.9375rem',
-                fontWeight: isActive ? '600' : '500',
-                color: isActive ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)',
-                backgroundColor: isActive ? '#eff6ff' : 'transparent',
-                textDecoration: 'none',
-                transition: 'all 0.15s ease',
-              })}
+              end={to === '/'}
+              onClick={() => handleNavClick(to)}
+              style={({ isActive }) => {
+                const isHash = to.startsWith('/#');
+                const active = !isHash && isActive;
+                return {
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '44px',
+                  padding: '0.5rem 0.9rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '0.925rem',
+                  fontWeight: active ? '600' : '500',
+                  color: active ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)',
+                  backgroundColor: active ? 'rgba(13, 148, 136, 0.08)' : 'transparent',
+                  textDecoration: 'none',
+                  transition: 'all 0.15s ease',
+                };
+              }}
             >
               {label}
             </NavLink>
@@ -295,20 +326,24 @@ function Navbar() {
             <NavLink
               key={to}
               to={to}
-              end
-              onClick={() => setMenuOpen(false)}
-              style={({ isActive }) => ({
-                display: 'flex',
-                alignItems: 'center',
-                minHeight: '44px',
-                padding: '0.75rem 1rem',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '1rem',
-                fontWeight: isActive ? '600' : '500',
-                color: isActive ? 'var(--color-brand-primary)' : 'var(--color-text-primary)',
-                backgroundColor: isActive ? '#eff6ff' : 'transparent',
-                textDecoration: 'none',
-              })}
+              end={to === '/'}
+              onClick={() => handleNavClick(to)}
+              style={({ isActive }) => {
+                const isHash = to.startsWith('/#');
+                const active = !isHash && isActive;
+                return {
+                  display: 'flex',
+                  alignItems: 'center',
+                  minHeight: '44px',
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '1rem',
+                  fontWeight: active ? '600' : '500',
+                  color: active ? 'var(--color-brand-primary)' : 'var(--color-text-primary)',
+                  backgroundColor: active ? 'rgba(13, 148, 136, 0.08)' : 'transparent',
+                  textDecoration: 'none',
+                };
+              }}
             >
               {label}
             </NavLink>
