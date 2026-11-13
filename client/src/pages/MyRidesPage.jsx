@@ -14,7 +14,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiClient } from '../services/apiClient.js';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../hooks/useAuth.js';
 import RecoveryOptions from '../components/RecoveryOptions.jsx';
 import CancellationModal from '../components/booking/CancellationModal.jsx';
 import { joinRideRoom, onRideStatus } from '../services/socketClient.js';
@@ -72,8 +72,29 @@ function MyRidesPage() {
   }, []);
 
   useEffect(() => {
-    fetchRides();
-  }, [fetchRides]);
+    let isCancelled = false;
+    const loadRides = async () => {
+      try {
+        const res = await apiClient.rides.getAll();
+        if (!isCancelled) {
+          setAllRides(res.data?.rides || []);
+        }
+      } catch (err) {
+        if (!isCancelled) {
+          setError(err.message || 'Failed to fetch your ride requests. Please try again.');
+        }
+      } finally {
+        if (!isCancelled) {
+          setLoading(false);
+        }
+      }
+    };
+    loadRides();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
 
   // Real-time status update subscription for active rides
   useEffect(() => {

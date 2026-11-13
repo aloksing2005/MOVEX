@@ -12,7 +12,7 @@
 
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../hooks/useAuth.js';
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);

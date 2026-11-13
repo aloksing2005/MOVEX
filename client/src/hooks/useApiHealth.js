@@ -5,7 +5,7 @@
  * Components consume this hook instead of calling the API directly.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../services/apiClient.js';
 
 /**
@@ -23,23 +23,46 @@ export function useApiHealth() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
 
-  async function fetchHealth() {
-    setStatus('loading');
+  const fetchHealth = useCallback(async (isCancelled = () => false) => {
+    setStatus((prev) => (prev === 'loading' ? prev : 'loading'));
     setError(null);
 
     try {
       const result = await apiClient.getHealth();
-      setData(result);
-      setStatus('success');
+      if (!isCancelled()) {
+        setData(result);
+        setStatus('success');
+      }
     } catch (err) {
-      setError(err.message || 'Could not connect to MOVEX API');
-      setStatus('error');
+      if (!isCancelled()) {
+        setError(err.message || 'Could not connect to MOVEX API');
+        setStatus('error');
+      }
     }
-  }
-
-  useEffect(() => {
-    fetchHealth();
   }, []);
 
-  return { status, data, error, refetch: fetchHealth };
+  useEffect(() => {
+    let cancelled = false;
+    const execute = async () => {
+      try {
+        const result = await apiClient.getHealth();
+        if (!cancelled) {
+          setData(result);
+          setStatus('success');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || 'Could not connect to MOVEX API');
+          setStatus('error');
+        }
+      }
+    };
+    execute();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { status, data, error, refetch: () => fetchHealth() };
 }

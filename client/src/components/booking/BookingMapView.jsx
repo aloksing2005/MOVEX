@@ -26,9 +26,6 @@ import {
   isGeometryStale,
 } from '../../utils/geometryValidation.js';
 
-// Re-export validateRoadGeometry for consumer convenience & testing
-export { validateRoadGeometry };
-
 // Default geographic center (Bengaluru, Karnataka, India)
 const DEFAULT_CENTER = [12.9716, 77.5946];
 const DEFAULT_ZOOM = 12;

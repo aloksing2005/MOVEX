@@ -4,8 +4,10 @@
  * Clean consumer-grade mobility footer with high-contrast text and responsive layout.
  */
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 function Footer() {
-  const year = new Date().getFullYear();
+  const year = CURRENT_YEAR;
 
   return (
     <footer
