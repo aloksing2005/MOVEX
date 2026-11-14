@@ -30,6 +30,7 @@ import {
 } from '../config/fareConstants.js';
 import { VALID_FORWARD_STATUS_TRANSITIONS } from '../config/socketConstants.js';
 import { AppError } from '../utils/AppError.js';
+import { getFareEstimates } from './fareService.js';
 
 const INDIAN_PHONE_REGEX = /^[6-9]\d{9}$/;
 
