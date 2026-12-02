@@ -9,6 +9,7 @@ import { Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
+import ActiveTripBanner from '../components/ActiveTripBanner.jsx';
 
 function PageFallback() {
   return (
@@ -51,6 +52,7 @@ function MainLayout() {
           <Outlet />
         </Suspense>
       </main>
+      <ActiveTripBanner />
       <Footer />
     </div>
   );

@@ -4,12 +4,16 @@ import MainLayout from './layouts/MainLayout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 
 const HomePage = lazy(() => import('./pages/HomePage.jsx'));
+const ServicesCataloguePage = lazy(() => import('./pages/ServicesCataloguePage.jsx'));
+const ServiceDetailPage = lazy(() => import('./pages/ServiceDetailPage.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
 const BookRidePage = lazy(() => import('./pages/BookRidePage.jsx'));
 const MyRidesPage = lazy(() => import('./pages/MyRidesPage.jsx'));
 const DriverDashboardPage = lazy(() => import('./pages/DriverDashboardPage.jsx'));
+const DriverRegisterPage = lazy(() => import('./pages/DriverRegisterPage.jsx'));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage.jsx'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'));
 
 /**
@@ -31,8 +35,12 @@ function App() {
       <Route element={<MainLayout />}>
         {/* Public routes */}
         <Route path="/" element={<HomePage />} />
+        <Route path="/services" element={<ServicesCataloguePage />} />
+        <Route path="/services/:serviceSlug" element={<ServiceDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/driver/register" element={<DriverRegisterPage />} />
+        <Route path="/driver-register" element={<DriverRegisterPage />} />
 
         {/* Protected Passenger routes */}
         <Route
@@ -90,6 +98,24 @@ function App() {
           element={
             <ProtectedRoute requiredRole="driver">
               <DriverDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Protected Admin routes (Phase 5) */}
+        <Route
+          path="/admin/dashboard"
+          element={
+            <ProtectedRoute requiredRole="admin">
+              <AdminDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute requiredRole="admin">
+              <AdminDashboardPage />
             </ProtectedRoute>
           }
         />

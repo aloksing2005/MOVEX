@@ -39,7 +39,7 @@ function DriverStatsBar({ profile }) {
           <span style={{ fontSize: '1.6rem' }}>{categoryIcon}</span>
           <div>
             <div id="driver-vehicle-number" style={{ fontWeight: '800', fontSize: '1.1rem', letterSpacing: '0.04em' }}>
-              {profile?.vehicleNumber || 'KA-01-XX-0000'}
+              {profile?.vehicleNumber || 'MP-09-XX-0000'}
             </div>
             <div id="driver-vehicle-category" style={{ fontSize: '0.75rem', color: 'var(--color-brand-primary)', fontWeight: '700' }}>
               {profile?.vehicleCategory || 'CAB'} Class

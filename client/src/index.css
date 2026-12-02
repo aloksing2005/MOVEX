@@ -94,7 +94,7 @@ body {
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
-  color: var(--color-text-primary);
+  color: inherit;
   line-height: 1.25;
 }
 
@@ -379,7 +379,7 @@ input:disabled, button:disabled {
   display: none !important;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .nav-desktop-group {
     display: flex !important;
     align-items: center;
@@ -392,9 +392,196 @@ input:disabled, button:disabled {
   justify-content: center;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .nav-mobile-toggle {
     display: none !important;
   }
+
+  .nav-mobile-drawer {
+    display: none !important;
+  }
 }
+
+.quick-vehicle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+@media (max-width: 479px) {
+  .quick-vehicle-grid > button:last-child {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 480px) {
+  .quick-vehicle-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 768px) {
+  .quick-vehicle-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+/* ── Responsive Layout & Grid System ───────────────────────── */
+.hero-responsive-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(2rem, 5vw, 3.5rem);
+  align-items: center;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .hero-responsive-grid {
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: clamp(2.5rem, 5vw, 4rem);
+  }
+}
+
+.hero-intro-col {
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .hero-intro-col {
+    max-width: 580px;
+  }
+}
+
+.hero-highlights-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+@media (min-width: 480px) {
+  .hero-highlights-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* 14-Service Catalogue Responsive Grid */
+.catalogue-services-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .catalogue-services-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .catalogue-services-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
+/* Workflow Steps (How it Works) Responsive Grid */
+.workflow-steps-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  position: relative;
+}
+
+@media (min-width: 640px) {
+  .workflow-steps-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .workflow-steps-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2rem;
+  }
+}
+
+/* Feature Pillars (Why MOVEX) Responsive Grid */
+.feature-pillars-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .feature-pillars-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .feature-pillars-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2rem;
+  }
+}
+
+/* Driver Partner Responsive Layout */
+.driver-partner-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2.5rem;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .driver-partner-grid {
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 3.5rem;
+  }
+}
+
+.driver-console-card {
+  background-color: #131d3b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-2xl);
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.nav-mobile-drawer {
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ── Live Ride Tracking Map Responsive Height ─────────── */
+.booking-map-responsive {
+  height: 260px !important;
+}
+
+@media (min-width: 768px) {
+  .booking-map-responsive {
+    height: 360px !important;
+  }
+}
+
+@keyframes marker-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+}
+
 

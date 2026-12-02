@@ -11,50 +11,190 @@
  */
 
 const VEHICLES = [
-  {
-    id: 'BIKE',
-    name: 'MOVEX Bike',
-    icon: '🛵',
-    capacity: '1 Seat',
-    description: 'Fastest commute through traffic, ideal for solo riders',
-    baseRate: '₹25 base + ₹12/km',
-    eligibleServices: ['RIDE', 'PARCEL'],
-  },
+  // ── Passenger Mobility (1–7) ─────────────────────────────────────────────
   {
     id: 'AUTO',
+    serviceId: 'AUTO_RICKSHAW',
     name: 'MOVEX Auto',
     icon: '🛺',
     capacity: '3 Seats',
     description: 'Economical, reliable doorstep transit for everyday travel',
     baseRate: '₹40 base + ₹18/km',
-    eligibleServices: ['RIDE'],
+    eligibleServices: ['RIDE', 'PASSENGER'],
+    sector: 'PASSENGER_MOBILITY',
+    isStage1: true,
   },
   {
     id: 'CAB',
-    name: 'MOVEX Car',
+    serviceId: 'CAR_CAB',
+    name: 'MOVEX Car / Cab',
     icon: '🚗',
     capacity: '4 Seats',
     description: 'Comfortable air-conditioned ride for city and family travel',
     baseRate: '₹75 base + ₹25/km',
-    eligibleServices: ['RIDE'],
+    eligibleServices: ['RIDE', 'PASSENGER'],
+    sector: 'PASSENGER_MOBILITY',
+    isStage1: true,
+  },
+  {
+    id: 'BIKE',
+    serviceId: 'BIKE_TAXI',
+    name: 'MOVEX Bike Taxi',
+    icon: '🏍️',
+    capacity: '1 Seat',
+    description: 'Fastest commute through city congestion, ideal for solo riders',
+    baseRate: '₹25 base + ₹12/km',
+    eligibleServices: ['RIDE', 'PASSENGER', 'PARCEL'],
+    sector: 'PASSENGER_MOBILITY',
+    isStage1: false,
+    badge: 'Controlled Demo',
+  },
+  {
+    id: 'SCOOTER',
+    serviceId: 'SCOOTER_TAXI',
+    name: 'MOVEX Scooter Taxi',
+    icon: '🛵',
+    capacity: '1 Seat',
+    description: 'Accessible step-through scooter for comfortable short city trips',
+    baseRate: '₹22 base + ₹11/km',
+    eligibleServices: ['RIDE', 'PASSENGER'],
+    sector: 'PASSENGER_MOBILITY',
+    isStage1: false,
+    badge: 'Controlled Demo',
   },
   {
     id: 'E_RICKSHAW',
+    serviceId: 'E_RICKSHAW',
     name: 'MOVEX E-Rickshaw',
-    icon: '🛺⚡',
+    icon: '⚡🛺',
     capacity: '4 Seats',
-    description: 'Eco-friendly, budget-first neighbourhood transit',
+    description: 'Eco-friendly, zero-emission neighbourhood feeder transit',
     baseRate: '₹15 base + ₹5/km',
-    eligibleServices: ['RIDE', 'PARCEL'],
+    eligibleServices: ['RIDE', 'PASSENGER', 'PARCEL'],
+    sector: 'PASSENGER_MOBILITY',
+    isStage1: false,
+    badge: 'Controlled Demo',
   },
   {
+    id: 'INTERCITY_CAB',
+    serviceId: 'INTERCITY_CAB',
+    name: 'MOVEX Intercity Cab',
+    icon: '🛣️',
+    capacity: '4 Seats',
+    description: 'Scheduled highway car travel between regional cities and towns',
+    baseRate: '₹1,500 base (60 km) + ₹16/km',
+    eligibleServices: ['RIDE', 'PASSENGER', 'INTERCITY'],
+    sector: 'PASSENGER_MOBILITY',
+    isStage1: false,
+    badge: 'Controlled Demo',
+  },
+  {
+    id: 'CARPOOL',
+    serviceId: 'CARPOOLING',
+    name: 'MOVEX Carpooling',
+    icon: '🤝',
+    capacity: '1–3 Seats',
+    description: 'Shared commuter seat-pooling along daily office & campus routes',
+    baseRate: 'Cost-sharing (max ₹5/km/seat)',
+    eligibleServices: ['RIDE', 'PASSENGER', 'CARPOOLING'],
+    sector: 'PASSENGER_MOBILITY',
+    isStage1: false,
+    badge: 'Controlled Demo',
+  },
+
+  // ── Hyperlocal Parcel & Goods (8–10) ────────────────────────────────────
+  {
+    id: 'PARCEL_BIKE',
+    serviceId: 'BIKE_PARCEL',
+    name: 'MOVEX Bike Parcel',
+    icon: '📦',
+    capacity: 'Up to 5 kg',
+    description: 'Fast point-to-point intra-city delivery for documents and small packages',
+    baseRate: '₹40 base + ₹14/km',
+    eligibleServices: ['PARCEL'],
+    sector: 'PARCEL_LOCAL_GOODS',
+    isStage1: false,
+    badge: 'Controlled Demo',
+  },
+  {
+    id: 'PARCEL_SCOOTER',
+    serviceId: 'SCOOTER_PARCEL',
+    name: 'MOVEX Scooter Parcel',
+    icon: '🛍️',
+    capacity: 'Up to 10 kg',
+    description: 'Flat-floorboard delivery for retail boxes, bakery orders & fragile care',
+    baseRate: '₹45 base + ₹13/km',
+    eligibleServices: ['PARCEL'],
+    sector: 'PARCEL_LOCAL_GOODS',
+    isStage1: false,
+    badge: 'Controlled Demo',
+  },
+  {
+    id: 'PARCEL_E_CART',
+    serviceId: 'E_RICKSHAW_GOODS',
+    name: 'MOVEX E-Cart Goods',
+    icon: '🔋🛒',
+    capacity: 'Up to 250 kg',
+    description: 'Electric 3-wheeler cargo cart for local markets and shop restocking',
+    baseRate: '₹120 base + ₹18/km',
+    eligibleServices: ['PARCEL', 'ROOM_SHIFTING', 'FREIGHT'],
+    sector: 'PARCEL_LOCAL_GOODS',
+    isStage1: false,
+    badge: 'Controlled Demo',
+  },
+
+  // ── Commercial & Freight Logistics (11–14) ──────────────────────────────
+  {
     id: 'MINI_TRUCK',
+    serviceId: 'MINI_TRUCK',
     name: 'MOVEX Mini Truck',
-    icon: '🚚',
-    capacity: 'Cargo & Shifting',
-    description: 'Dependable mini-truck for room shifting and freight delivery',
+    icon: '🚐',
+    capacity: 'Up to 750 kg',
+    description: 'Compact commercial mini-truck for 1 RK/1 BHK room shifting & cargo',
     baseRate: '₹450 base + ₹35/km',
-    eligibleServices: ['ROOM_SHIFTING', 'PARCEL'],
+    eligibleServices: ['ROOM_SHIFTING', 'FREIGHT', 'PARCEL'],
+    sector: 'COMMERCIAL_FREIGHT',
+    isStage1: false,
+    badge: 'Controlled Demo',
+  },
+  {
+    id: 'PICKUP_TRUCK',
+    serviceId: 'PICKUP_TRUCK',
+    name: 'MOVEX Pickup Truck',
+    icon: '🛻',
+    capacity: 'Up to 1,500 kg',
+    description: 'Medium commercial pickup for wholesale supplies and hardware',
+    baseRate: '₹750 base + ₹45/km',
+    eligibleServices: ['ROOM_SHIFTING', 'FREIGHT'],
+    sector: 'COMMERCIAL_FREIGHT',
+    isStage1: false,
+    badge: 'Controlled Demo',
+  },
+  {
+    id: 'GOODS_TRUCK',
+    serviceId: 'GOODS_TRUCK',
+    name: 'MOVEX Goods Truck',
+    icon: '🚚',
+    capacity: 'Up to 9,000 kg',
+    description: 'Full-truckload commercial freight for warehouse & factory distribution',
+    baseRate: '₹2,200 base (15 km) + ₹65/km',
+    eligibleServices: ['ROOM_SHIFTING', 'FREIGHT'],
+    sector: 'COMMERCIAL_FREIGHT',
+    isStage1: false,
+    badge: 'Controlled Demo',
+  },
+  {
+    id: 'INTERCITY_LOGISTICS',
+    serviceId: 'INTERCITY_LOGISTICS',
+    name: 'MOVEX Intercity Logistics',
+    icon: '🚛',
+    capacity: 'Up to 16,000 kg',
+    description: 'Long-haul multi-axle highway freight transport across national corridors',
+    baseRate: '₹6,500 base (100 km) + ₹50/km',
+    eligibleServices: ['ROOM_SHIFTING', 'FREIGHT', 'INTERCITY'],
+    sector: 'COMMERCIAL_FREIGHT',
+    isStage1: false,
+    badge: 'Controlled Demo',
   },
 ];
 
@@ -71,15 +211,51 @@ function VehicleSelectorStep({
   onBack,
   onNext,
 }) {
-  const availableVehicles = VEHICLES.filter((v) =>
-    v.eligibleServices.includes(serviceType)
+  const availableVehicles = VEHICLES.filter(
+    (v) =>
+      v.eligibleServices.includes(serviceType) ||
+      (serviceType === 'FREIGHT' && v.sector === 'COMMERCIAL_FREIGHT') ||
+      (serviceType === 'PARCEL' && v.sector === 'PARCEL_LOCAL_GOODS') ||
+      (serviceType === 'RIDE' && v.sector === 'PASSENGER_MOBILITY')
   );
-  const selectedVehicle = availableVehicles.find((v) => v.id === category) || availableVehicles[0] || VEHICLES[1];
-  const selectedEstimate = estimates?.selected || estimates?.estimates?.[category];
+  const selectedVehicle =
+    availableVehicles.find((v) => v.id === category || v.serviceId === category) ||
+    availableVehicles[0] ||
+    VEHICLES[0];
+  const simulatedFallbackFare =
+    category === 'AUTO' ? 65 :
+    category === 'CAR_CAB' || category === 'CAB' ? 145 :
+    category === 'BIKE' || category === 'BIKE_TAXI' ? 45 :
+    category === 'SCOOTER' || category === 'SCOOTER_TAXI' ? 40 :
+    category === 'E_RICKSHAW' ? 30 :
+    category === 'INTERCITY_CAB' ? 1950 :
+    category === 'CARPOOL' || category === 'CARPOOLING' ? 95 :
+    category === 'PARCEL_BIKE' || category === 'BIKE_PARCEL' ? 55 :
+    category === 'PARCEL_SCOOTER' || category === 'SCOOTER_PARCEL' ? 50 :
+    category === 'PARCEL_E_CART' || category === 'E_RICKSHAW_GOODS' ? 160 :
+    category === 'MINI_TRUCK' ? 580 :
+    category === 'PICKUP_TRUCK' ? 920 :
+    category === 'GOODS_TRUCK' ? 2400 :
+    category === 'INTERCITY_LOGISTICS' ? 7800 : 120;
+
+  const selectedEstimate =
+    estimates?.estimates?.[category] ||
+    estimates?.estimates?.[selectedVehicle.id] ||
+    estimates?.selected ||
+    {
+      fare: simulatedFallbackFare,
+      baseFare: 40,
+      distanceFare: Math.max(0, simulatedFallbackFare - 40),
+      estimatedDistance: 5.4,
+      estimatedDuration: 18,
+      currency: 'INR',
+      isSimulatedDemo: true,
+    };
   const isSelectedTruckOverLimit =
     serviceType === 'PARCEL' &&
     category === 'MINI_TRUCK' &&
     estimates?.estimatedDistance > 50;
+  const isSelectedComingSoon = false; // Enabled for complete 14-service controlled simulation QA
 
   return (
     <div className="card-surface" style={{ padding: 'clamp(1.5rem, 4vw, 2.25rem)' }}>
@@ -227,6 +403,31 @@ function VehicleSelectorStep({
         </div>
       )}
 
+      {/* Coming Soon Notice when non-Stage 1 category is selected */}
+      {isSelectedComingSoon && (
+        <div
+          role="alert"
+          id="vehicle-coming-soon-banner"
+          style={{
+            padding: '0.85rem 1rem',
+            backgroundColor: '#eff6ff',
+            color: '#1e40af',
+            border: '1.5px solid #bfdbfe',
+            borderRadius: 'var(--radius-md)',
+            fontSize: '0.85rem',
+            marginBottom: '1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.65rem',
+          }}
+        >
+          <span style={{ fontSize: '1.25rem' }}>ℹ️</span>
+          <div>
+            <strong>Stage 1 Demonstration Scope (Indore, MP):</strong> {selectedVehicle.name} is marked as <em>Coming Soon</em> on the platform roadmap. Please select <strong>MOVEX Auto</strong> or <strong>MOVEX Car (Cab)</strong> to proceed with the demonstration.
+          </div>
+        </div>
+      )}
+
       {/* Vehicle Category Cards Grid */}
       <div
         role="radiogroup"
@@ -306,10 +507,29 @@ function VehicleSelectorStep({
                       {v.icon}
                     </div>
                     <div>
-                      <div style={{ fontWeight: '800', fontSize: '1.05rem', color: 'var(--color-text-primary)' }}>
-                        {v.name}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: '800', fontSize: '1.05rem', color: 'var(--color-text-primary)' }}>
+                          {v.name}
+                        </span>
+                        {v.badge && (
+                          <span
+                            style={{
+                              fontSize: '0.65rem',
+                              fontWeight: '700',
+                              padding: '0.12rem 0.45rem',
+                              borderRadius: '999px',
+                              backgroundColor: '#f1f5f9',
+                              color: '#475569',
+                              border: '1px solid #cbd5e1',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.04em',
+                            }}
+                          >
+                            {v.badge}
+                          </span>
+                        )}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', fontWeight: '600' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', fontWeight: '600', marginTop: '0.15rem' }}>
                         👤 {v.capacity}
                       </div>
                     </div>
@@ -398,7 +618,7 @@ function VehicleSelectorStep({
                       fontFamily: 'var(--font-heading)',
                     }}
                   >
-                    {catEstimate ? `₹${catEstimate.estimatedFare}` : '…'}
+                    {catEstimate ? `₹${catEstimate.estimatedFare ?? catEstimate.fare ?? catEstimate.totalFare}` : '…'}
                   </div>
                 </div>
               </div>
@@ -583,8 +803,14 @@ function VehicleSelectorStep({
             padding: '0.75rem 1.75rem',
             fontSize: '0.95rem',
             fontWeight: '700',
-            opacity: estimating || !selectedEstimate || isSelectedTruckOverLimit ? 0.6 : 1,
-            cursor: estimating || !selectedEstimate || isSelectedTruckOverLimit ? 'not-allowed' : 'pointer',
+            opacity:
+              estimating || !selectedEstimate || isSelectedTruckOverLimit
+                ? 0.6
+                : 1,
+            cursor:
+              estimating || !selectedEstimate || isSelectedTruckOverLimit
+                ? 'not-allowed'
+                : 'pointer',
           }}
         >
           Proceed to Trip Review →

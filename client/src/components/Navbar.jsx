@@ -20,26 +20,34 @@ function Navbar() {
   const navigate = useNavigate();
 
   const isDriver = user?.role === 'driver';
+  const isAdmin = user?.role === 'admin';
 
   const links = [
     { label: 'Home', to: '/' },
     ...(isAuthenticated
-      ? isDriver
+      ? isAdmin
+        ? [
+            { label: 'Admin Console', to: '/admin/dashboard' },
+            { label: 'Services', to: '/services' },
+            { label: 'About', to: '/#about' },
+            { label: 'Contact', to: '/#contact' },
+          ]
+        : isDriver
         ? [
             { label: 'Driver Console', to: '/driver/dashboard' },
-            { label: 'Services', to: '/#services' },
+            { label: 'Services', to: '/services' },
             { label: 'About', to: '/#about' },
             { label: 'Contact', to: '/#contact' },
           ]
         : [
             { label: 'Book a Ride', to: '/book-ride' },
             { label: 'My Rides', to: '/my-rides' },
-            { label: 'Services', to: '/#services' },
+            { label: 'Services', to: '/services' },
             { label: 'About', to: '/#about' },
             { label: 'Contact', to: '/#contact' },
           ]
       : [
-          { label: 'Services', to: '/#services' },
+          { label: 'Services', to: '/services' },
           { label: 'How It Works', to: '/#how-it-works' },
           { label: 'Why MOVEX', to: '/#why-movex' },
           { label: 'Drive with Us', to: '/#driver-partner' },
@@ -48,7 +56,7 @@ function Navbar() {
         ]),
   ];
 
-  const dashboardTarget = isDriver ? '/driver/dashboard' : '/dashboard';
+  const dashboardTarget = isAdmin ? '/admin/dashboard' : isDriver ? '/driver/dashboard' : '/dashboard';
 
   function handleLogout() {
     logout();
@@ -118,6 +126,7 @@ function Navbar() {
             alignItems: 'center',
             gap: '0.65rem',
             minHeight: '44px',
+            flexShrink: 0,
           }}
         >
           <span
@@ -172,7 +181,7 @@ function Navbar() {
 
         {/* Desktop Nav Links */}
         <div
-          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+          style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}
           className="nav-desktop-group"
         >
           {links.map(({ label, to }) => (
@@ -188,13 +197,14 @@ function Navbar() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   minHeight: '44px',
-                  padding: '0.5rem 0.9rem',
+                  padding: '0.5rem 0.65rem',
                   borderRadius: 'var(--radius-md)',
-                  fontSize: '0.925rem',
+                  fontSize: '0.88rem',
                   fontWeight: active ? '600' : '500',
                   color: active ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)',
                   backgroundColor: active ? 'rgba(13, 148, 136, 0.08)' : 'transparent',
                   textDecoration: 'none',
+                  whiteSpace: 'nowrap',
                   transition: 'all 0.15s ease',
                 };
               }}
@@ -206,7 +216,7 @@ function Navbar() {
 
         {/* Desktop Auth Actions */}
         <div
-          style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}
+          style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0 }}
           className="nav-desktop-group"
         >
           {isAuthenticated ? (
@@ -258,7 +268,7 @@ function Navbar() {
                 to="/login"
                 id="nav-cta-signin"
                 className="btn-ghost"
-                style={{ padding: '0.5rem 1.25rem', fontSize: '0.9rem' }}
+                style={{ padding: '0.5rem 1rem', fontSize: '0.88rem', whiteSpace: 'nowrap' }}
               >
                 Sign In
               </Link>
@@ -266,7 +276,7 @@ function Navbar() {
                 to="/register"
                 id="nav-cta-register"
                 className="btn-primary"
-                style={{ padding: '0.5rem 1.35rem', fontSize: '0.9rem' }}
+                style={{ padding: '0.5rem 1.05rem', fontSize: '0.88rem', whiteSpace: 'nowrap' }}
               >
                 Get Started
               </Link>
@@ -312,6 +322,7 @@ function Navbar() {
       {menuOpen && (
         <div
           id="mobile-menu"
+          className="nav-mobile-drawer"
           style={{
             backgroundColor: '#ffffff',
             borderTop: '1px solid var(--color-brand-border)',
@@ -320,6 +331,8 @@ function Navbar() {
             display: 'flex',
             flexDirection: 'column',
             gap: '0.5rem',
+            maxHeight: 'calc(100vh - 80px)',
+            overflowY: 'auto',
           }}
         >
           {links.map(({ label, to }) => (

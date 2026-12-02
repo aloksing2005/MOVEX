@@ -27,6 +27,17 @@ import {
   rejectRide,
   updateRideStatus,
   cancelAssignedRide,
+  getOnboardingStatus,
+  createDraftOnboarding,
+  uploadOnboardingDocument,
+  submitOnboarding,
+  resubmitOnboarding,
+  getEligibilityStatus,
+  downloadOnboardingDocument,
+  createPrivacyRequest,
+  getPrivacyRequests,
+  getAllServicesRegistry,
+  getDriverSecurityGate,
 } from '../controllers/driverController.js';
 import { protect, requireRole } from '../middleware/authMiddleware.js';
 import { driverLocationRateLimiter } from '../middleware/rateLimitMiddleware.js';
@@ -51,5 +62,20 @@ router.post('/rides/:id/cancel', cancelAssignedRide);
 
 // ── Real-time Ride Lifecycle Progression (Phase 6) ─────────────
 router.patch('/rides/:id/status', updateRideStatus);
+
+// ── Cab & Auto Driver Onboarding & Document Verification ──────
+router.get('/onboarding', getOnboardingStatus);
+router.get('/onboarding/all-services', getAllServicesRegistry);
+router.get('/onboarding/security-gate', getDriverSecurityGate);
+router.post('/onboarding/draft', createDraftOnboarding);
+router.post('/onboarding/documents', uploadOnboardingDocument);
+router.get('/onboarding/documents/:documentKey/download', downloadOnboardingDocument);
+router.post('/onboarding/submit', submitOnboarding);
+router.post('/onboarding/resubmit', resubmitOnboarding);
+router.get('/eligibility', getEligibilityStatus);
+
+// ── Privacy Lifecycle & Grievance Endpoints (DPDP Act 2023) ───
+router.post('/privacy/request', createPrivacyRequest);
+router.get('/privacy/requests', getPrivacyRequests);
 
 export default router;

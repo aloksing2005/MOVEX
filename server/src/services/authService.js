@@ -14,8 +14,12 @@
 
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import DriverProfile from '../models/DriverProfile.js';
+import DriverOnboarding from '../models/DriverOnboarding.js';
 import { config } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
+import { normalizeServiceCategory, getDocumentRegistryForService } from '../config/driverDocumentRegistry.js';
+import { createOrGetDraftApplication } from './driverOnboardingService.js';
 
 /**
  * Generates a signed JWT for a user.
@@ -130,9 +134,224 @@ export async function loginUser({ email, password }) {
     throw new AppError('Your account has been deactivated. Please contact support.', 403);
   }
 
+  // Mandatory Driver Approval & Verification Gate
+  if (user.role === 'driver') {
+    const onboarding = await DriverOnboarding.findOne({ driverId: user._id }).sort({ createdAt: -1 });
+    if (!onboarding || onboarding.status === 'NOT_REGISTERED') {
+      throw new AppError(
+        'Your driver account is not registered. Please complete driver onboarding registration.',
+        403,
+        'ERR_DRIVER_NOT_REGISTERED',
+      );
+    }
+
+    if (['APPLICATION_DRAFT', 'DRAFT'].includes(onboarding.status)) {
+      throw new AppError(
+        'Your driver onboarding application is still a draft. Please complete and submit all required statutory documents.',
+        403,
+        'ERR_DRIVER_APPLICATION_DRAFT',
+      );
+    }
+
+    if (onboarding.status === 'DOCUMENTS_PENDING') {
+      throw new AppError(
+        'Additional statutory documents have been requested by the administrator. Please upload requested documents.',
+        403,
+        'ERR_DRIVER_DOCUMENTS_PENDING',
+      );
+    }
+
+    if (['SUBMITTED', 'UNDER_ADMIN_REVIEW', 'UNDER_REVIEW'].includes(onboarding.status)) {
+      throw new AppError(
+        'Your driver onboarding application is currently under administrative review. Access will be enabled upon explicit approval.',
+        403,
+        'ERR_DRIVER_UNDER_REVIEW',
+      );
+    }
+
+    if (onboarding.status === 'REJECTED') {
+      const reason = onboarding.rejectionReason ? `: ${onboarding.rejectionReason}` : '.';
+      throw new AppError(
+        `Your driver application has been rejected${reason} Please submit a new application with compliant documents.`,
+        403,
+        'ERR_DRIVER_REJECTED',
+      );
+    }
+
+    if (onboarding.status === 'SUSPENDED') {
+      const reason = onboarding.suspensionReason ? `: ${onboarding.suspensionReason}` : '.';
+      throw new AppError(
+        `Your driver account has been suspended${reason} Please contact Movex support.`,
+        403,
+        'ERR_DRIVER_SUSPENDED',
+      );
+    }
+
+    if (onboarding.status === 'EXPIRED') {
+      throw new AppError(
+        'Your statutory onboarding documents have expired. Please renew and upload your valid documents.',
+        403,
+        'ERR_DRIVER_EXPIRED',
+      );
+    }
+
+    if (onboarding.status !== 'APPROVED') {
+      throw new AppError(
+        'Driver account is not approved. Access will be granted once administrative approval is complete.',
+        403,
+        'ERR_DRIVER_NOT_APPROVED',
+      );
+    }
+
+    // Explicit check for expired documents even in APPROVED state
+    if (typeof onboarding.evaluateDocumentCompliance === 'function') {
+      const compliance = onboarding.evaluateDocumentCompliance();
+      if (compliance.expired && compliance.expired.length > 0) {
+        throw new AppError(
+          `Driver access blocked due to expired statutory documents: ${compliance.expired.join(', ')}. Please renew your documents.`,
+          403,
+          'ERR_DRIVER_DOCUMENTS_EXPIRED',
+        );
+      }
+    }
+  }
+
   const token = signToken(user);
 
   return { user: user.toSafeObject(), token };
+}
+
+/**
+ * Registers a new driver partner application for one or more of the 14 MOVEX services.
+ * Creates driver User account and initial DriverOnboarding draft application.
+ * Note: Does not grant active driver session until explicitly approved by an administrator.
+ *
+ * @param {object} payload
+ * @returns {Promise<object>}
+ */
+export async function registerDriver(payload = {}) {
+  const {
+    name,
+    email,
+    phone,
+    password,
+    confirmPassword,
+    serviceCategories,
+    serviceCategory,
+    vehicleCategory,
+    vehicleNumber,
+    vehicleModel,
+    city,
+    experienceYears,
+    consentDpdp,
+    undertakingSafety,
+  } = payload;
+
+  if (!consentDpdp) {
+    throw new AppError('Statutory consent under DPDP Act 2023 is mandatory to process driver documents.', 400);
+  }
+
+  if (!undertakingSafety) {
+    throw new AppError('Statutory safety and regulatory compliance undertaking is mandatory.', 400);
+  }
+
+  validateRegistrationInput({ name, email, phone, password, confirmPassword });
+
+  const existingEmail = await User.findOne({ email: email.toLowerCase().trim() });
+  if (existingEmail) {
+    throw new AppError('An account with this email address already exists.', 409);
+  }
+
+  const existingPhone = await User.findOne({ phone: phone.trim() });
+  if (existingPhone) {
+    throw new AppError('An account with this phone number already exists.', 409);
+  }
+
+  // Create User with role 'driver'
+  const user = await User.create({
+    name: name.trim(),
+    email: email.toLowerCase().trim(),
+    phone: phone.trim(),
+    password,
+    role: 'driver',
+  });
+
+  // Determine categories
+  const rawCategories = Array.isArray(serviceCategories) && serviceCategories.length > 0
+    ? serviceCategories
+    : (serviceCategory ? [serviceCategory] : ['passenger_cab']);
+
+  const normalizedCategories = rawCategories.map((c) => normalizeServiceCategory(c) || c);
+  const primaryService = normalizedCategories[0];
+  const regDef = getDocumentRegistryForService(primaryService);
+  const targetVehicleCategory = vehicleCategory || regDef.vehicleCategory || 'CAB';
+
+  // Initialize DriverProfile
+  await DriverProfile.create({
+    user: user._id,
+    vehicleCategory: targetVehicleCategory,
+    vehicleNumber: vehicleNumber ? vehicleNumber.trim().toUpperCase() : 'PENDING-REG-001',
+    verificationStatus: 'PENDING',
+    isAvailable: false,
+  });
+
+  // Initialize Onboarding Application Draft
+  const application = await createOrGetDraftApplication(user._id, {
+    serviceCategory: primaryService,
+    serviceCategories: normalizedCategories,
+    vehicleCategory: targetVehicleCategory,
+    vehicleNumber: vehicleNumber || 'TEMP-DRAFT-001',
+    vehicleModel: vehicleModel || '',
+    driverDetails: {
+      fullName: name.trim(),
+      phone: phone.trim(),
+      email: email.toLowerCase().trim(),
+      city: city || 'Indore, MP',
+      experienceYears: Number(experienceYears) || 1,
+    },
+  });
+
+  return {
+    user: user.toSafeObject(),
+    application,
+    message: 'Driver registration submitted successfully. Please upload statutory documents to complete onboarding.',
+  };
+}
+
+/**
+ * Checks driver onboarding status by email, phone, or applicationId without requiring prior login.
+ *
+ * @param {object} query
+ * @returns {Promise<object>}
+ */
+export async function getDriverOnboardingStatus(query = {}) {
+  let driverUser = null;
+  if (query.applicationId) {
+    const app = await DriverOnboarding.findById(query.applicationId);
+    if (!app) throw new AppError('Application not found with provided ID.', 404);
+    return app.toSafeObject();
+  }
+
+  if (query.email) {
+    driverUser = await User.findOne({ email: query.email.toLowerCase().trim(), role: 'driver' });
+  } else if (query.phone) {
+    driverUser = await User.findOne({ phone: query.phone.trim(), role: 'driver' });
+  }
+
+  if (!driverUser) {
+    throw new AppError('No driver registration found with the provided details.', 404);
+  }
+
+  const application = await DriverOnboarding.findOne({ driverId: driverUser._id }).sort({ createdAt: -1 });
+  if (!application) {
+    return {
+      status: 'NOT_REGISTERED',
+      driver: driverUser.toSafeObject(),
+      message: 'No onboarding application on file for this driver.',
+    };
+  }
+
+  return application.toSafeObject();
 }
 
 /**

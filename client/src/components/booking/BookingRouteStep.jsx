@@ -4,7 +4,7 @@
  * - Pickup and Destination address entry with clear buttons
  * - Geolocation button for current GPS coordinates
  * - Swap button (⇅)
- * - Bangalore landmark presets for one-tap entry
+ * - Indore landmark presets for one-tap entry
  * - Service area mode selector (City, Small Town, Rural Area) with guidance text
  * - Optional local landmarks and instructions collapsible drawer
  * - Accessible validation feedback
@@ -14,12 +14,12 @@ import { useState } from 'react';
 import BookingMapView from './BookingMapView.jsx';
 
 const QUICK_LOCATIONS = [
-  { name: 'Indiranagar Metro Station', lat: 12.9784, lon: 77.6408 },
-  { name: 'Koramangala 5th Block', lat: 12.9352, lon: 77.6245 },
-  { name: 'MG Road Trinity Circle', lat: 12.9733, lon: 77.6205 },
-  { name: 'Whitefield ITPL Main Gate', lat: 12.9855, lon: 77.7288 },
-  { name: 'Electronic City Phase 1', lat: 12.8452, lon: 77.6602 },
-  { name: 'Kempegowda Majestic Terminal', lat: 12.9778, lon: 77.5724 },
+  { name: 'Indore Railway Station', lat: 22.7196, lon: 75.8648 },
+  { name: 'Rajwada Palace, Indore', lat: 22.7186, lon: 75.8577 },
+  { name: 'Vijay Nagar Square, Indore', lat: 22.7533, lon: 75.8937 },
+  { name: 'Bhanwarkuan Square, Indore', lat: 22.6926, lon: 75.8676 },
+  { name: 'Palasia Square, Indore', lat: 22.7244, lon: 75.8839 },
+  { name: 'Chappan Dukan, Indore', lat: 22.7240, lon: 75.8770 },
 ];
 
 const SERVICE_MODES = [
@@ -52,6 +52,14 @@ const SERVICE_MODES = [
 function BookingRouteStep({
   serviceType = 'RIDE',
   setServiceType,
+  category = 'AUTO',
+  setCategory,
+  passengerCount = 1,
+  setPassengerCount,
+  carpoolingDetails = null,
+  setCarpoolingDetails,
+  intercityDetails = null,
+  setIntercityDetails,
   parcelDetails,
   setParcelDetails,
   shiftingDetails,
@@ -231,6 +239,24 @@ function BookingRouteStep({
       }
     }
 
+    if (category === 'CARPOOL') {
+      if (!carpoolingDetails?.commuterCorridor?.trim()) {
+        setStepError('Please enter your daily commuter corridor or route.');
+        return;
+      }
+    }
+
+    if (category === 'INTERCITY_CAB' || category === 'INTERCITY_LOGISTICS') {
+      if (!intercityDetails?.originCity?.trim()) {
+        setStepError('Please enter origin city for intercity travel.');
+        return;
+      }
+      if (!intercityDetails?.destCity?.trim()) {
+        setStepError('Please enter destination city for intercity travel.');
+        return;
+      }
+    }
+
     setStepError('');
     onNext();
   }
@@ -289,9 +315,9 @@ function BookingRouteStep({
         </label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
           {[
-            { id: 'RIDE', name: 'Passenger Ride', icon: '🚗', desc: 'Bike, Auto, Cab & E-Rickshaw' },
-            { id: 'PARCEL', name: 'Parcel Delivery', icon: '📦', desc: 'Doorstep package delivery' },
-            { id: 'ROOM_SHIFTING', name: 'Room Shifting', icon: '🚚', desc: 'Dedicated Mini Truck shifting' },
+            { id: 'RIDE', name: 'Passenger Mobility', icon: '🚗', desc: 'Cab, Auto, Bike, Scooter, E-Rickshaw, Intercity & Carpool (7 Services)' },
+            { id: 'PARCEL', name: 'Hyperlocal Parcel', icon: '📦', desc: 'Bike, Scooter & E-Cart doorstep courier (3 Services)' },
+            { id: 'ROOM_SHIFTING', name: 'Freight & Logistics', icon: '🚚', desc: 'Mini Truck, Pickup Truck, Goods Truck & Intercity (4 Services)' },
           ].map((s) => {
             const isSelected = serviceType === s.id;
             return (
@@ -328,6 +354,308 @@ function BookingRouteStep({
           })}
         </div>
       </div>
+
+      {/* Passenger Mobility Sub-Service Selectors */}
+      {serviceType === 'RIDE' && (
+        <div style={{ marginBottom: '1.5rem', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-bg-subtle)', border: '1px solid var(--color-brand-border)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-text-secondary)', textTransform: 'uppercase' }}>
+              Passenger Service Classification
+            </span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--color-brand-primary)', fontWeight: '600' }}>
+              7 Available Mobility Models
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <button
+              type="button"
+              id="sub-service-city-rides"
+              onClick={() => setCategory && (category === 'CARPOOL' || category === 'INTERCITY_CAB' ? setCategory('AUTO') : null)}
+              style={{
+                padding: '0.35rem 0.75rem',
+                fontSize: '0.8rem',
+                borderRadius: 'var(--radius-full)',
+                border: category !== 'CARPOOL' && category !== 'INTERCITY_CAB' ? '1.5px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
+                backgroundColor: category !== 'CARPOOL' && category !== 'INTERCITY_CAB' ? 'var(--color-brand-primary-light)' : '#ffffff',
+                color: category !== 'CARPOOL' && category !== 'INTERCITY_CAB' ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)',
+                fontWeight: category !== 'CARPOOL' && category !== 'INTERCITY_CAB' ? '700' : '500',
+                cursor: 'pointer',
+              }}
+            >
+              🚗 City Rides (Cab, Auto, Bike, Scooter, E-Rickshaw)
+            </button>
+
+            <button
+              type="button"
+              id="sub-service-intercity-cab"
+              onClick={() => setCategory && setCategory('INTERCITY_CAB')}
+              style={{
+                padding: '0.35rem 0.75rem',
+                fontSize: '0.8rem',
+                borderRadius: 'var(--radius-full)',
+                border: category === 'INTERCITY_CAB' ? '1.5px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
+                backgroundColor: category === 'INTERCITY_CAB' ? 'var(--color-brand-primary-light)' : '#ffffff',
+                color: category === 'INTERCITY_CAB' ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)',
+                fontWeight: category === 'INTERCITY_CAB' ? '700' : '500',
+                cursor: 'pointer',
+              }}
+            >
+              🛣️ Intercity Cab (Regional Outstation)
+            </button>
+
+            <button
+              type="button"
+              id="sub-service-carpool"
+              onClick={() => setCategory && setCategory('CARPOOL')}
+              style={{
+                padding: '0.35rem 0.75rem',
+                fontSize: '0.8rem',
+                borderRadius: 'var(--radius-full)',
+                border: category === 'CARPOOL' ? '1.5px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
+                backgroundColor: category === 'CARPOOL' ? 'var(--color-brand-primary-light)' : '#ffffff',
+                color: category === 'CARPOOL' ? 'var(--color-brand-primary)' : 'var(--color-text-secondary)',
+                fontWeight: category === 'CARPOOL' ? '700' : '500',
+                cursor: 'pointer',
+              }}
+            >
+              🤝 Carpooling (Commuter Cost-Sharing)
+            </button>
+          </div>
+
+          {/* Passenger count selector for standard rides */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.5rem' }}>
+            <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>Passenger Count:</span>
+            <div style={{ display: 'flex', gap: '0.35rem' }}>
+              {[1, 2, 3, 4].map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  id={`passenger-count-${count}`}
+                  onClick={() => setPassengerCount && setPassengerCount(count)}
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    border: passengerCount === count ? '1.5px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
+                    backgroundColor: passengerCount === count ? 'var(--color-brand-primary)' : '#ffffff',
+                    color: passengerCount === count ? '#ffffff' : 'var(--color-text-primary)',
+                    fontWeight: '700',
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {count}
+                </button>
+              ))}
+            </div>
+            <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
+              ({passengerCount === 1 ? 'Solo Traveler' : `${passengerCount} Travelers`})
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Carpooling Service Specific Section */}
+      {serviceType === 'RIDE' && category === 'CARPOOL' && carpoolingDetails && (
+        <div
+          id="carpooling-booking-details-card"
+          style={{
+            padding: '1.25rem',
+            backgroundColor: '#f0fdf4',
+            border: '1.5px solid #bbf7d0',
+            borderRadius: 'var(--radius-lg)',
+            marginBottom: '1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <span style={{ fontSize: '1.35rem' }}>🤝</span>
+            <div>
+              <h3 style={{ fontSize: '1rem', fontWeight: '700', color: '#166534', margin: 0 }}>
+                Carpooling Route & Commuter Cost-Sharing
+              </h3>
+              <p style={{ fontSize: '0.75rem', color: '#15803d', margin: '0.15rem 0 0 0' }}>
+                Shared daily commuter trips along common corridors in Indore and surrounding industrial belts.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem', marginBottom: '0.85rem' }}>
+            <div>
+              <label htmlFor="carpool-corridor-input" style={{ display: 'block', fontSize: '0.75rem', color: '#166534', fontWeight: '700', marginBottom: '0.25rem' }}>
+                Daily Commuter Corridor / Route *
+              </label>
+              <input
+                id="carpool-corridor-input"
+                type="text"
+                value={carpoolingDetails.commuterCorridor || ''}
+                onChange={(e) =>
+                  setCarpoolingDetails &&
+                  setCarpoolingDetails((prev) => ({ ...prev, commuterCorridor: e.target.value }))
+                }
+                placeholder="e.g. Vijay Nagar to Pithampur Sector 1 / Super Corridor"
+                style={{
+                  width: '100%',
+                  padding: '0.55rem 0.75rem',
+                  fontSize: '0.85rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid #86efac',
+                  backgroundColor: '#ffffff',
+                }}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="carpool-seats-select" style={{ display: 'block', fontSize: '0.75rem', color: '#166534', fontWeight: '700', marginBottom: '0.25rem' }}>
+                Seats Requested (1–3) *
+              </label>
+              <select
+                id="carpool-seats-select"
+                value={carpoolingDetails.seatsRequested || 1}
+                onChange={(e) =>
+                  setCarpoolingDetails &&
+                  setCarpoolingDetails((prev) => ({
+                    ...prev,
+                    seatsRequested: parseInt(e.target.value, 10) || 1,
+                  }))
+                }
+                style={{
+                  width: '100%',
+                  padding: '0.55rem 0.75rem',
+                  fontSize: '0.85rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid #86efac',
+                  backgroundColor: '#ffffff',
+                }}
+              >
+                <option value={1}>1 Seat (Single Commuter)</option>
+                <option value={2}>2 Seats (Two Colleagues / Co-travelers)</option>
+                <option value={3}>3 Seats (Maximum commuter group)</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            style={{
+              padding: '0.65rem 0.85rem',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: '#dcfce7',
+              border: '1px solid #86efac',
+              fontSize: '0.76rem',
+              color: '#166534',
+              lineHeight: 1.5,
+            }}
+          >
+            ⚖️ <strong>Statutory Compliance Disclosure:</strong> Under the Motor Vehicle Aggregator Guidelines 2020, carpooling on MOVEX is strictly limited to non-commercial commuter cost-sharing (fuel and direct expenses capped at max ₹5/km per seat). Commercial hiring or profit generation is prohibited.
+          </div>
+        </div>
+      )}
+
+      {/* Intercity Cab / Intercity Logistics Specific Section */}
+      {(category === 'INTERCITY_CAB' || category === 'INTERCITY_LOGISTICS') && intercityDetails && (
+        <div
+          id="intercity-booking-details-card"
+          style={{
+            padding: '1.25rem',
+            backgroundColor: '#eff6ff',
+            border: '1.5px solid #bfdbfe',
+            borderRadius: 'var(--radius-lg)',
+            marginBottom: '1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <span style={{ fontSize: '1.35rem' }}>🛣️</span>
+            <div>
+              <h3 style={{ fontSize: '1rem', fontWeight: '700', color: '#1e40af', margin: 0 }}>
+                Intercity Travel & Highway Route Planning
+              </h3>
+              <p style={{ fontSize: '0.75rem', color: '#1d4ed8', margin: '0.15rem 0 0 0' }}>
+                Connecting Indore with regional urban centers across Madhya Pradesh.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.85rem', marginBottom: '0.85rem' }}>
+            <div>
+              <label htmlFor="intercity-origin-city" style={{ display: 'block', fontSize: '0.75rem', color: '#1e40af', fontWeight: '700', marginBottom: '0.25rem' }}>
+                Origin City *
+              </label>
+              <input
+                id="intercity-origin-city"
+                type="text"
+                value={intercityDetails.originCity || 'Indore'}
+                onChange={(e) =>
+                  setIntercityDetails &&
+                  setIntercityDetails((prev) => ({ ...prev, originCity: e.target.value }))
+                }
+                style={{
+                  width: '100%',
+                  padding: '0.55rem 0.75rem',
+                  fontSize: '0.85rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid #93c5fd',
+                  backgroundColor: '#ffffff',
+                }}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="intercity-dest-city" style={{ display: 'block', fontSize: '0.75rem', color: '#1e40af', fontWeight: '700', marginBottom: '0.25rem' }}>
+                Destination City *
+              </label>
+              <select
+                id="intercity-dest-city"
+                value={intercityDetails.destCity || 'Bhopal'}
+                onChange={(e) =>
+                  setIntercityDetails &&
+                  setIntercityDetails((prev) => ({ ...prev, destCity: e.target.value }))
+                }
+                style={{
+                  width: '100%',
+                  padding: '0.55rem 0.75rem',
+                  fontSize: '0.85rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid #93c5fd',
+                  backgroundColor: '#ffffff',
+                }}
+              >
+                <option value="Bhopal">Bhopal (Approx. 195 km)</option>
+                <option value="Ujjain">Ujjain (Approx. 55 km)</option>
+                <option value="Dewas">Dewas (Approx. 35 km)</option>
+                <option value="Omkareshwar">Omkareshwar (Approx. 80 km)</option>
+                <option value="Jabalpur">Jabalpur (Approx. 505 km)</option>
+                <option value="Gwalior">Gwalior (Approx. 510 km)</option>
+                <option value="OTHER">Other MP Town / Highway Junction</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="intercity-trip-type" style={{ display: 'block', fontSize: '0.75rem', color: '#1e40af', fontWeight: '700', marginBottom: '0.25rem' }}>
+                Trip Type
+              </label>
+              <select
+                id="intercity-trip-type"
+                value={intercityDetails.tripType || 'ONE_WAY'}
+                onChange={(e) =>
+                  setIntercityDetails &&
+                  setIntercityDetails((prev) => ({ ...prev, tripType: e.target.value }))
+                }
+                style={{
+                  width: '100%',
+                  padding: '0.55rem 0.75rem',
+                  fontSize: '0.85rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid #93c5fd',
+                  backgroundColor: '#ffffff',
+                }}
+              >
+                <option value="ONE_WAY">One-Way Journey</option>
+                <option value="ROUND_TRIP">Round-Trip (Same/Next Day Return)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleContinue}>
         {/* Visual Route Container */}
@@ -384,7 +712,7 @@ function BookingRouteStep({
                     ? 'e.g. Ramgarh Village or Primary Health Center'
                     : serviceMode === 'SMALL_TOWN'
                     ? 'e.g. Town Main Market, Old Bus Stand, or Court Road'
-                    : 'e.g. Indiranagar Metro Station'
+                    : 'e.g. Indore Railway Station or Rajwada'
                 }
                 style={{
                   width: '100%',
@@ -533,7 +861,7 @@ function BookingRouteStep({
                     ? 'e.g. District Hospital or Highway Toll Junction'
                     : serviceMode === 'SMALL_TOWN'
                     ? 'e.g. Railway Colony or Tehsil Office'
-                    : 'e.g. Whitefield ITPL Gate'
+                    : 'e.g. Vijay Nagar Square or Palasia'
                 }
                 style={{
                   width: '100%',
@@ -1157,7 +1485,7 @@ function BookingRouteStep({
                   type="number"
                   min="0.1"
                   max="500"
-                  step="0.5"
+                  step="0.1"
                   value={parcelDetails.weightKg || ''}
                   onChange={(e) =>
                     setParcelDetails((prev) => ({ ...prev, weightKg: parseFloat(e.target.value) || 1 }))
@@ -1195,6 +1523,36 @@ function BookingRouteStep({
                   }}
                 />
               </div>
+            </div>
+
+            {/* Fragile & Dual-PIN Protections */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem' }}>
+              <input
+                id="parcel-fragile-checkbox"
+                type="checkbox"
+                checked={Boolean(parcelDetails.isFragile || parcelDetails.parcelCategory === 'FRAGILE')}
+                onChange={(e) =>
+                  setParcelDetails((prev) => ({ ...prev, isFragile: e.target.checked }))
+                }
+              />
+              <label htmlFor="parcel-fragile-checkbox" style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+                ⚠️ Fragile Item — Requires delicate upright handling
+              </label>
+            </div>
+
+            <div
+              style={{
+                padding: '0.65rem 0.85rem',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                fontSize: '0.76rem',
+                color: '#1e40af',
+                marginBottom: '1rem',
+                lineHeight: 1.5,
+              }}
+            >
+              🔒 <strong>Dual-PIN Delivery Chain of Custody:</strong> For tamper-proof parcel security, a 4-digit pickup PIN is verified with the sender upon handover, and a 4-digit drop OTP is confirmed with the recipient prior to package release.
             </div>
 
             <div>
@@ -1271,8 +1629,62 @@ function BookingRouteStep({
                   <option value="1_BHK">1 BHK Apartment</option>
                   <option value="2_BHK">2 BHK Apartment</option>
                   <option value="3_BHK">3 BHK / Independent House</option>
+                  <option value="COMMERCIAL_CARGO">Commercial Wholesale Cargo</option>
+                  <option value="HEAVY_FREIGHT">Industrial Machinery & Freight</option>
                   <option value="FEW_ITEMS">Few Large Household Items</option>
                 </select>
+              </div>
+
+              {/* Labor Helpers Selector */}
+              <div>
+                <label htmlFor="shifting-helpers-select" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
+                  Labor Helpers Needed
+                </label>
+                <select
+                  id="shifting-helpers-select"
+                  value={shiftingDetails.laborHelpersCount || 0}
+                  onChange={(e) =>
+                    setShiftingDetails((prev) => ({ ...prev, laborHelpersCount: parseInt(e.target.value, 10) || 0 }))
+                  }
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    fontSize: '0.85rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--color-brand-border-strong)',
+                    backgroundColor: '#ffffff',
+                  }}
+                >
+                  <option value={0}>0 Helpers (Driver Only, Self-Loading)</option>
+                  <option value={1}>1 Helper (Loading Assistance)</option>
+                  <option value={2}>2 Helpers (Recommended for 1/2 BHK)</option>
+                  <option value={4}>4 Helpers (Full Shifting Crew)</option>
+                </select>
+              </div>
+
+              {/* E-Way Bill Number Input */}
+              <div>
+                <label htmlFor="shifting-eway-bill" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
+                  E-Way Bill Number (Consignments &gt; ₹50,000)
+                </label>
+                <input
+                  id="shifting-eway-bill"
+                  type="text"
+                  maxLength={16}
+                  value={shiftingDetails.ewayBillNumber || ''}
+                  onChange={(e) =>
+                    setShiftingDetails((prev) => ({ ...prev, ewayBillNumber: e.target.value }))
+                  }
+                  placeholder="e.g. 121000123456"
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    fontSize: '0.85rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--color-brand-border-strong)',
+                    backgroundColor: '#ffffff',
+                  }}
+                />
               </div>
 
               {/* Floor and Lift at Pickup */}

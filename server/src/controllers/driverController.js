@@ -24,6 +24,21 @@ import {
   driverCancelRideRequest,
 } from '../services/rideService.js';
 import RideRequest from '../models/RideRequest.js';
+import DriverOnboarding from '../models/DriverOnboarding.js';
+import { evaluateDriverEligibility } from '../services/driverEligibilityService.js';
+import {
+  getAllServiceRegistryDefinitions,
+  verifyDocumentSecurityGate,
+} from '../config/driverDocumentRegistry.js';
+import {
+  createOrGetDraftApplication,
+  uploadDocument,
+  submitApplication,
+  resubmitApplication,
+  downloadDocument,
+  createDriverPrivacyRequest,
+  getDriverPrivacyRequests,
+} from '../services/driverOnboardingService.js';
 import { AppError } from '../utils/AppError.js';
 
 /**
@@ -81,6 +96,22 @@ export async function updateAvailability(req, res, next) {
     const profile = await DriverProfile.findOne({ user: req.user.id });
     if (!profile) {
       throw new AppError('Driver profile not found.', 404);
+    }
+
+    if (targetAvailability === true) {
+      const eligibility = await evaluateDriverEligibility(req.user.id, {
+        requestedCategory: profile.vehicleCategory,
+      });
+
+      if (!eligibility.eligible) {
+        const statusCode =
+          eligibility.code === 'ERR_DRIVER_NOT_VERIFIED' ||
+          eligibility.code === 'ERR_ONBOARDING_NOT_APPROVED' ||
+          eligibility.code === 'ERR_INVALID_ROLE'
+            ? 403
+            : 400;
+        throw new AppError(eligibility.reason, statusCode, eligibility.code);
+      }
     }
 
     profile.isAvailable = targetAvailability;
@@ -270,12 +301,17 @@ export async function rejectRide(req, res, next) {
  */
 export async function updateRideStatus(req, res, next) {
   try {
-    const { status } = req.body;
+    const { status, otp, actualDistanceKm, actualDurationMinutes, actualFare } = req.body;
     if (!status) {
       throw new AppError("Status field is required (e.g. 'ARRIVING', 'IN_PROGRESS', 'COMPLETED').", 400);
     }
 
-    const updatedRide = await transitionRideStatus(req.params.id, req.user.id, status);
+    const updatedRide = await transitionRideStatus(req.params.id, req.user.id, status, {
+      otp,
+      actualDistanceKm,
+      actualDurationMinutes,
+      actualFare,
+    });
 
     res.status(200).json({
       success: true,
@@ -316,5 +352,247 @@ export async function cancelAssignedRide(req, res, next) {
     next(error);
   }
 }
+
+/**
+ * GET /api/driver/onboarding
+ * Retrieves the current driver's onboarding applications.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getOnboardingStatus(req, res, next) {
+  try {
+    const { serviceCategory } = req.query;
+    const query = { driverId: req.user.id };
+    if (serviceCategory) {
+      query.serviceCategory = serviceCategory;
+    }
+
+    const applications = await DriverOnboarding.find(query).sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        applications: applications.map((app) => app.toSafeObject({ role: 'driver' })),
+        latest: applications.length > 0 ? applications[0].toSafeObject({ role: 'driver' }) : null,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/driver/onboarding/draft
+ * Initializes or updates a draft onboarding application.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function createDraftOnboarding(req, res, next) {
+  try {
+    const application = await createOrGetDraftApplication(req.user.id, req.body);
+
+    res.status(201).json({
+      success: true,
+      message: 'Draft onboarding application initialized successfully',
+      data: application,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/driver/onboarding/documents
+ * Uploads document metadata for verification.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function uploadOnboardingDocument(req, res, next) {
+  try {
+    const application = await uploadDocument(req.user.id, req.body);
+
+    res.status(200).json({
+      success: true,
+      message: 'Document metadata uploaded for review successfully',
+      data: application,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/driver/onboarding/submit
+ * Submits draft onboarding application for administrative review.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function submitOnboarding(req, res, next) {
+  try {
+    const application = await submitApplication(req.user.id, req.body);
+
+    res.status(200).json({
+      success: true,
+      message: 'Onboarding application submitted for administrative review',
+      data: application,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/driver/onboarding/resubmit
+ * Resubmits a previously rejected onboarding application.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function resubmitOnboarding(req, res, next) {
+  try {
+    const application = await resubmitApplication(req.user.id, req.body);
+
+    res.status(200).json({
+      success: true,
+      message: 'Onboarding application resubmitted for administrative review',
+      data: application,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/driver/eligibility
+ * Evaluates current driver online simulation matching eligibility.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getEligibilityStatus(req, res, next) {
+  try {
+    const { requestedServiceKey, requestedCategory } = req.query;
+    const result = await evaluateDriverEligibility(req.user.id, {
+      requestedServiceKey,
+      requestedCategory,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/driver/onboarding/documents/:documentKey/download
+ * Downloads a driver's own onboarding document from the secure vault.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function downloadOnboardingDocument(req, res, next) {
+  try {
+    const { documentKey } = req.params;
+    const { applicationId } = req.query;
+
+    let targetAppId = applicationId;
+    if (!targetAppId) {
+      const app = await DriverOnboarding.findOne({ driverId: req.user.id }).sort({ createdAt: -1 });
+      if (!app) {
+        throw new AppError('No onboarding application found for driver.', 404);
+      }
+      targetAppId = app._id.toString();
+    }
+
+    const docResult = await downloadDocument(req.user, {
+      applicationId: targetAppId,
+      documentKey,
+    });
+
+    res.setHeader('Content-Type', docResult.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${docResult.filename}"`);
+    res.setHeader('X-Document-Checksum', docResult.fileChecksum);
+    res.setHeader('X-Document-Version', String(docResult.version));
+    res.status(200).send(docResult.buffer);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/driver/privacy/request
+ * Creates a driver privacy request (access, correction, deletion, grievance).
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function createPrivacyRequest(req, res, next) {
+  try {
+    const request = await createDriverPrivacyRequest(req.user.id, req.body);
+    res.status(201).json({
+      success: true,
+      message: 'Privacy request recorded successfully.',
+      data: request,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/driver/privacy/requests
+ * Lists privacy requests for the authenticated driver.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getPrivacyRequests(req, res, next) {
+  try {
+    const requests = await getDriverPrivacyRequests(req.user.id);
+    res.status(200).json({
+      success: true,
+      data: requests,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/driver/onboarding/all-services
+ * Returns all 14 service registries with document requirements and statutory standards.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getAllServicesRegistry(_req, res, next) {
+  try {
+    const services = getAllServiceRegistryDefinitions();
+    res.status(200).json({
+      success: true,
+      message: 'Driver services registry retrieved successfully',
+      data: { services },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/driver/onboarding/security-gate
+ * Returns document security perimeter verification status.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getDriverSecurityGate(_req, res, next) {
+  try {
+    const data = verifyDocumentSecurityGate();
+    res.status(200).json({
+      success: true,
+      message: 'Document security perimeter status retrieved',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 
 

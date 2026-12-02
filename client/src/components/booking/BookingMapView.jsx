@@ -1,21 +1,22 @@
 /**
- * MOVEX — Interactive Booking Map Component (Phase 10.4)
+ * MOVEX — Interactive Booking & Live Ride Tracking Map Component (Phase 10.4 & Live Tracking)
  *
  * Reusable Leaflet map with OpenStreetMap tiles, custom DivIcon markers,
  * backend-provided road-route geometry polyline rendering with verified fallback to
- * direct-distance straight-line preview, and interactive click-to-pin selection.
+ * direct-distance straight-line preview, interactive click-to-pin selection, and
+ * real-time driver tracking with approach / in-transit vector visualization.
  *
  * Design & Architecture:
  * - Direct Leaflet lifecycle management with safe cleanup (map.remove())
  * - OpenStreetMap standard tiles with explicit contributor attribution
- * - Green (Pickup) & Red (Destination) custom SVG DivIcons
- * - Solid blue road-route polyline when valid geometry is provided
- * - Dashed straight-line fallback preview when geometry is null, missing, or malformed
- * - Stale route suppression upon coordinate/address changes or during selection mode
- * - Safe viewport management (fitBounds with maxZoom: 15)
- * - Scroll-wheel zoom disabled to avoid scroll-trapping
- * - Three selection modes: VIEW_ONLY, SELECT_PICKUP, SELECT_DEST
- * - Visual crosshair cursor and mode badge in pinning modes
+ * - Green (Pickup 'P'), Red (Destination 'D'), and Cobalt/Amber (Driver '🚖') DivIcons
+ * - Persistent marker and polyline references preventing layer recreation / DOM flicker
+ * - Immediate straight dashed driver approach polyline (Driver -> Pickup / Destination)
+ * - Visual stale GPS indicators (>45s) with dimmed styling and status badge
+ * - Responsive height: 260px on mobile, 360px on desktop
+ * - Safe viewport bounds management (fitBounds with maxZoom: 15)
+ * - Map size invalidation on mount and resize preventing zero-dimension grey tiles
+ * - Scroll-wheel zoom disabled to avoid scroll-trapping on mobile devices
  */
 
 import { useEffect, useRef } from 'react';
@@ -26,29 +27,36 @@ import {
   isGeometryStale,
 } from '../../utils/geometryValidation.js';
 
-// Default geographic center (Bengaluru, Karnataka, India)
-const DEFAULT_CENTER = [12.9716, 77.5946];
+// Default geographic center (Indore, Madhya Pradesh, India — Stage 1 Launch Hub)
+const DEFAULT_CENTER = [22.7196, 75.8577];
 const DEFAULT_ZOOM = 12;
 const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
 
 /**
- * Validates coordinate object ({ lat: number, lon: number })
+ * Validates and normalizes coordinate object ({ lat, lon } or { latitude, longitude })
  */
-function isValidCoord(coord) {
-  return (
-    coord !== null &&
-    typeof coord === 'object' &&
-    typeof coord.lat === 'number' &&
-    typeof coord.lon === 'number' &&
-    Number.isFinite(coord.lat) &&
-    Number.isFinite(coord.lon) &&
-    coord.lat >= -90 &&
-    coord.lat <= 90 &&
-    coord.lon >= -180 &&
-    coord.lon <= 180
-  );
+function extractCoord(coord) {
+  if (!coord || typeof coord !== 'object' || Array.isArray(coord)) {
+    return null;
+  }
+  const rawLat = coord.lat !== undefined ? coord.lat : coord.latitude;
+  const rawLon = coord.lon !== undefined ? coord.lon : coord.longitude;
+  const lat = typeof rawLat === 'number' ? rawLat : Number(rawLat);
+  const lon = typeof rawLon === 'number' ? rawLon : Number(rawLon);
+
+  if (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lon >= -180 &&
+    lon <= 180
+  ) {
+    return { lat, lon };
+  }
+  return null;
 }
 
 /**
@@ -86,20 +94,76 @@ function createPinIcon(color, label) {
   });
 }
 
+/**
+ * Creates custom HTML-based vehicle icon with pulse ring and stale state styling
+ */
+function createDriverIcon(isStale = false) {
+  const bgColor = isStale ? '#d97706' : '#2563eb';
+  return L.divIcon({
+    className: 'movex-driver-pin',
+    html: `
+      <div style="
+        position: relative;
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      ">
+        <div style="
+          position: absolute;
+          width: 34px;
+          height: 34px;
+          border-radius: 50%;
+          background: ${isStale ? 'rgba(217, 119, 6, 0.25)' : 'rgba(37, 99, 235, 0.25)'};
+          animation: ${isStale ? 'none' : 'marker-pulse 2s infinite'};
+        "></div>
+        <div style="
+          position: relative;
+          background-color: ${bgColor};
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+          border: 2px solid #ffffff;
+          cursor: pointer;
+        ">
+          <span style="
+            font-size: 13px;
+            line-height: 1;
+            user-select: none;
+          ">🚖</span>
+        </div>
+      </div>
+    `,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+    popupAnchor: [0, -17],
+  });
+}
+
 const PICKUP_ICON = createPinIcon('#059669', 'P'); // Emerald Green Pickup
 const DEST_ICON = createPinIcon('#dc2626', 'D');   // Crimson Red Destination
 
 /**
  * @param {object} props
- * @param {object|null} [props.pickupCoords]    - Pickup coordinates ({ lat, lon })
- * @param {object|null} [props.destCoords]      - Destination coordinates ({ lat, lon })
- * @param {Array|null} [props.routeGeometry]    - Optional road route coordinate pairs [[lat, lon], ...]
- * @param {object|null} [props.estimates]        - Optional estimate response containing geometry
- * @param {boolean} [props.isRouteStale]        - Explicit stale route flag
- * @param {string} [props.selectionMode]        - 'VIEW_ONLY' | 'SELECT_PICKUP' | 'SELECT_DEST'
- * @param {Function} [props.onSelectCoords]     - Callback ({ lat, lon }, mode) => void
- * @param {string} [props.height]               - Container height (default: '320px')
- * @param {string} [props.className]            - Additional CSS classes
+ * @param {object|null} [props.pickupCoords]      - Pickup coordinates ({ lat, lon } or { latitude, longitude })
+ * @param {object|null} [props.destCoords]        - Destination coordinates ({ lat, lon } or { latitude, longitude })
+ * @param {Array|null} [props.routeGeometry]      - Optional road route coordinate pairs [[lat, lon], ...]
+ * @param {object|null} [props.estimates]          - Optional estimate response containing geometry
+ * @param {boolean} [props.isRouteStale]          - Explicit stale route flag
+ * @param {string} [props.selectionMode]          - 'VIEW_ONLY' | 'SELECT_PICKUP' | 'SELECT_DEST'
+ * @param {Function} [props.onSelectCoords]       - Callback ({ lat, lon }, mode) => void
+ * @param {string} [props.height]                 - Container height (e.g. '320px' or 'responsive')
+ * @param {string} [props.className]              - Additional CSS classes
+ * @param {object|null} [props.driverCoords]      - Driver GPS coordinates ({ lat, lon } or { latitude, longitude })
+ * @param {boolean} [props.isDriverStale]         - Whether driver telemetry is stale (>45s)
+ * @param {string|null} [props.rideStatus]        - Current ride lifecycle status
+ * @param {string|null} [props.driverTooltipHtml] - Sanitized HTML tooltip content
+ * @param {boolean} [props.isDemoMode]            - Whether demo/simulated mode is active
  */
 function BookingMapView({
   pickupCoords = null,
@@ -111,14 +175,27 @@ function BookingMapView({
   onSelectCoords = null,
   height = '320px',
   className = '',
+  driverCoords = null,
+  isDriverStale = false,
+  rideStatus = null,
+  driverTooltipHtml = null,
+  isDemoMode = true,
 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const layersGroupRef = useRef(null);
-  const prevCoordsRef = useRef({ pickup: null, dest: null });
-  const prevGeometryKeyRef = useRef(null);
 
-  // ── Initialize Map & Tile Layer ──────────────────────────────
+  // Persistent references preventing DOM recreation and flicker on rapid telemetry updates
+  const pickupMarkerRef = useRef(null);
+  const destMarkerRef = useRef(null);
+  const driverMarkerRef = useRef(null);
+  const roadPolylineRef = useRef(null);
+  const directPolylineRef = useRef(null);
+  const approachPolylineRef = useRef(null);
+  const prevStaleRef = useRef(isDriverStale);
+  const prevCoordsRef = useRef({ pickup: null, dest: null, driver: null });
+
+  // ── 1. Initialize Map & Tile Layer ───────────────────────────
   useEffect(() => {
     if (!mapContainerRef.current) return;
     if (mapInstanceRef.current) return;
@@ -126,7 +203,7 @@ function BookingMapView({
     const map = L.map(mapContainerRef.current, {
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
-      scrollWheelZoom: false, // Prevent page scroll interference
+      scrollWheelZoom: false, // Prevent page scroll interference on mobile
       zoomControl: true,
     });
 
@@ -139,16 +216,42 @@ function BookingMapView({
     layersGroupRef.current = layerGroup;
     mapInstanceRef.current = map;
 
+    // Safety invalidation to eliminate zero-dimension grey tiles on mount
+    const resizeTimer = setTimeout(() => {
+      map.invalidateSize();
+    }, 150);
+
+    const handleWindowResize = () => {
+      map.invalidateSize();
+    };
+
+    window.addEventListener('resize', handleWindowResize);
+
     return () => {
+      clearTimeout(resizeTimer);
+      window.removeEventListener('resize', handleWindowResize);
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
         layersGroupRef.current = null;
+        pickupMarkerRef.current = null;
+        destMarkerRef.current = null;
+        driverMarkerRef.current = null;
+        roadPolylineRef.current = null;
+        directPolylineRef.current = null;
+        approachPolylineRef.current = null;
       }
     };
   }, []);
 
-  // ── Update Cursor & Click Listener for Selection Mode ────────
+  // ── 2. Invalidate Size On Height & Status Transitions ────────
+  useEffect(() => {
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.invalidateSize();
+    }
+  }, [height, rideStatus]);
+
+  // ── 3. Update Cursor & Click Listener for Selection Mode ─────
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -189,146 +292,268 @@ function BookingMapView({
     };
   }, [selectionMode, onSelectCoords]);
 
-  // ── Sync Markers, Road / Direct Line Preview & Viewport ───────
+  // ── 4. Synchronize Markers, Polylines & Viewport ─────────────
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layerGroup = layersGroupRef.current;
     if (!map || !layerGroup) return;
 
-    // Check if coordinates are valid
-    const hasPickupValid = isValidCoord(pickupCoords);
-    const hasDestValid = isValidCoord(destCoords);
+    const normPickup = extractCoord(pickupCoords);
+    const hasPickupValid = normPickup !== null;
 
-    const prevPickup = prevCoordsRef.current.pickup;
-    const prevDest = prevCoordsRef.current.dest;
+    const normDest = extractCoord(destCoords);
+    const hasDestValid = normDest !== null;
 
-    const pickupChanged =
-      hasPickupValid !== Boolean(prevPickup) ||
-      (hasPickupValid && (pickupCoords.lat !== prevPickup?.lat || pickupCoords.lon !== prevPickup?.lon));
+    const normDriver = extractCoord(driverCoords);
+    const hasDriverValid = normDriver !== null;
 
-    const destChanged =
-      hasDestValid !== Boolean(prevDest) ||
-      (hasDestValid && (destCoords.lat !== prevDest?.lat || destCoords.lon !== prevDest?.lon));
+    // A. Pickup Marker
+    if (hasPickupValid) {
+      if (!pickupMarkerRef.current) {
+        const marker = L.marker([normPickup.lat, normPickup.lon], {
+          icon: PICKUP_ICON,
+          title: 'Pickup Location',
+          alt: 'Pickup Location Pin',
+        });
+        marker.bindPopup('<strong>Pickup Location</strong><br />Green Pin (P)');
+        layerGroup.addLayer(marker);
+        pickupMarkerRef.current = marker;
+      } else {
+        pickupMarkerRef.current.setLatLng([normPickup.lat, normPickup.lon]);
+      }
+    } else if (pickupMarkerRef.current) {
+      layerGroup.removeLayer(pickupMarkerRef.current);
+      pickupMarkerRef.current = null;
+    }
 
-    // Extract & validate road geometry
+    // B. Destination Marker
+    if (hasDestValid) {
+      if (!destMarkerRef.current) {
+        const marker = L.marker([normDest.lat, normDest.lon], {
+          icon: DEST_ICON,
+          title: 'Destination Location',
+          alt: 'Destination Location Pin',
+        });
+        marker.bindPopup('<strong>Destination Location</strong><br />Red Pin (D)');
+        layerGroup.addLayer(marker);
+        destMarkerRef.current = marker;
+      } else {
+        destMarkerRef.current.setLatLng([normDest.lat, normDest.lon]);
+      }
+    } else if (destMarkerRef.current) {
+      layerGroup.removeLayer(destMarkerRef.current);
+      destMarkerRef.current = null;
+    }
+
+    // C. Driver Vehicle Marker
+    if (hasDriverValid) {
+      if (!driverMarkerRef.current) {
+        const marker = L.marker([normDriver.lat, normDriver.lon], {
+          icon: createDriverIcon(isDriverStale),
+          title: 'Driver Location',
+          alt: 'Driver Vehicle Pin',
+          zIndexOffset: 200,
+        });
+        if (driverTooltipHtml) {
+          marker.bindPopup(driverTooltipHtml);
+        }
+        layerGroup.addLayer(marker);
+        driverMarkerRef.current = marker;
+      } else {
+        driverMarkerRef.current.setLatLng([normDriver.lat, normDriver.lon]);
+        if (prevStaleRef.current !== isDriverStale) {
+          driverMarkerRef.current.setIcon(createDriverIcon(isDriverStale));
+        }
+        if (driverTooltipHtml) {
+          driverMarkerRef.current.setPopupContent(driverTooltipHtml);
+        }
+      }
+    } else if (driverMarkerRef.current) {
+      layerGroup.removeLayer(driverMarkerRef.current);
+      driverMarkerRef.current = null;
+    }
+    prevStaleRef.current = isDriverStale;
+
+    // D. Immediate Straight Dashed Driver Approach / In-Transit Polyline
+    // Decision 1: Immediate straight dashed approach vector. Do not call OSRM on rapid streaming.
+    let approachPoints = null;
+    let approachLabel = '';
+    if (hasDriverValid) {
+      if ((rideStatus === 'ACCEPTED' || rideStatus === 'ARRIVING') && hasPickupValid) {
+        approachPoints = [
+          [normDriver.lat, normDriver.lon],
+          [normPickup.lat, normPickup.lon],
+        ];
+        approachLabel = 'Driver Approach to Pickup (Straight-Line Preview)';
+      } else if (rideStatus === 'IN_PROGRESS' && hasDestValid) {
+        approachPoints = [
+          [normDriver.lat, normDriver.lon],
+          [normDest.lat, normDest.lon],
+        ];
+        approachLabel = 'Driver In-Transit to Destination (Straight-Line Preview)';
+      }
+    }
+
+    if (approachPoints) {
+      const approachColor = isDriverStale ? '#d97706' : '#2563eb';
+      if (!approachPolylineRef.current) {
+        const poly = L.polyline(approachPoints, {
+          color: approachColor,
+          weight: 3,
+          dashArray: '6, 8',
+          opacity: 0.85,
+        });
+        poly.bindTooltip(approachLabel, { sticky: true });
+        layerGroup.addLayer(poly);
+        approachPolylineRef.current = poly;
+      } else {
+        approachPolylineRef.current.setLatLngs(approachPoints);
+        approachPolylineRef.current.setStyle({ color: approachColor });
+        approachPolylineRef.current.setTooltipContent(approachLabel);
+      }
+    } else if (approachPolylineRef.current) {
+      layerGroup.removeLayer(approachPolylineRef.current);
+      approachPolylineRef.current = null;
+    }
+
+    // E. Road Route Polyline (Pickup -> Destination)
     const rawGeometry = extractGeometry(routeGeometry, estimates);
     const stale = isGeometryStale({
       estimates,
-      pickupCoords,
-      destCoords,
+      pickupCoords: normPickup,
+      destCoords: normDest,
       selectionMode,
       isRouteStale,
     });
     const validRoadGeometry = stale ? null : validateRoadGeometry(rawGeometry);
     const hasRoadRoute = validRoadGeometry !== null && validRoadGeometry.length >= 2;
 
-    const currentGeometryKey = hasRoadRoute
-      ? `${validRoadGeometry.length}:${validRoadGeometry[0][0]},${validRoadGeometry[0][1]}:${validRoadGeometry[validRoadGeometry.length - 1][0]},${validRoadGeometry[validRoadGeometry.length - 1][1]}`
-      : null;
-    const geometryChanged = currentGeometryKey !== prevGeometryKeyRef.current;
-
-    // Clear previous overlays
-    layerGroup.clearLayers();
-
-    // Render pickup marker
-    if (hasPickupValid) {
-      const pickupMarker = L.marker([pickupCoords.lat, pickupCoords.lon], {
-        icon: PICKUP_ICON,
-        title: 'Pickup Location',
-        alt: 'Pickup Location Pin',
-      });
-      pickupMarker.bindPopup('<strong>Pickup Location</strong><br />Green Pin (P)');
-      layerGroup.addLayer(pickupMarker);
-    }
-
-    // Render destination marker
-    if (hasDestValid) {
-      const destMarker = L.marker([destCoords.lat, destCoords.lon], {
-        icon: DEST_ICON,
-        title: 'Destination Location',
-        alt: 'Destination Location Pin',
-      });
-      destMarker.bindPopup('<strong>Destination Location</strong><br />Red Pin (D)');
-      layerGroup.addLayer(destMarker);
-    }
-
-    // Render route preview: Road Route Polyline if valid geometry available, else Direct Distance Preview
     if (hasRoadRoute) {
-      // Solid blue polyline for verified road geometry (Leaflet [lat, lon] order preserved)
-      const roadLine = L.polyline(validRoadGeometry, {
-        color: '#2563eb', // Movex Brand Primary Blue
-        weight: 4,
-        opacity: 0.9,
-        lineCap: 'round',
-        lineJoin: 'round',
-      });
-      roadLine.bindTooltip('Road Route Preview', { sticky: true });
-      layerGroup.addLayer(roadLine);
-    } else if (hasPickupValid && hasDestValid) {
-      // Dashed straight-line preview for direct distance fallback
-      const directLine = L.polyline(
-        [
-          [pickupCoords.lat, pickupCoords.lon],
-          [destCoords.lat, destCoords.lon],
-        ],
-        {
-          color: '#2563eb', // Movex Brand Primary Blue
-          weight: 3,
-          dashArray: '6, 8', // Dashed to explicitly denote direct distance
-          opacity: 0.85,
-        }
-      );
-      directLine.bindTooltip('Direct Distance Preview (Straight Line)', { sticky: true });
-      layerGroup.addLayer(directLine);
-    }
-
-    // Adjust viewport when coordinates changed or when a new valid road route arrives
-    if (pickupChanged || destChanged || (geometryChanged && hasRoadRoute)) {
-      prevCoordsRef.current = {
-        pickup: hasPickupValid ? { lat: pickupCoords.lat, lon: pickupCoords.lon } : null,
-        dest: hasDestValid ? { lat: destCoords.lat, lon: destCoords.lon } : null,
-      };
-      prevGeometryKeyRef.current = currentGeometryKey;
-
-      if (hasRoadRoute && validRoadGeometry.length >= 2) {
-        const bounds = L.latLngBounds(validRoadGeometry);
-        map.fitBounds(bounds, {
-          padding: [45, 45],
-          maxZoom: 15,
-          animate: true,
+      if (!roadPolylineRef.current) {
+        const roadLine = L.polyline(validRoadGeometry, {
+          color: '#2563eb',
+          weight: 4,
+          opacity: 0.9,
+          lineCap: 'round',
+          lineJoin: 'round',
         });
-      } else if (hasPickupValid && hasDestValid) {
-        const bounds = L.latLngBounds([
-          [pickupCoords.lat, pickupCoords.lon],
-          [destCoords.lat, destCoords.lon],
-        ]);
-        map.fitBounds(bounds, {
-          padding: [45, 45],
-          maxZoom: 15,
-          animate: true,
-        });
-      } else if (hasPickupValid) {
-        map.setView([pickupCoords.lat, pickupCoords.lon], 14, { animate: true });
-      } else if (hasDestValid) {
-        map.setView([destCoords.lat, destCoords.lon], 14, { animate: true });
+        roadLine.bindTooltip('Road Route Preview', { sticky: true });
+        layerGroup.addLayer(roadLine);
+        roadPolylineRef.current = roadLine;
+      } else {
+        roadPolylineRef.current.setLatLngs(validRoadGeometry);
       }
-    } else if (geometryChanged) {
-      prevGeometryKeyRef.current = currentGeometryKey;
+    } else if (roadPolylineRef.current) {
+      layerGroup.removeLayer(roadPolylineRef.current);
+      roadPolylineRef.current = null;
     }
-  }, [pickupCoords, destCoords, routeGeometry, estimates, isRouteStale, selectionMode]);
 
-  // Derived state for badge rendering
+    // F. Direct Line Fallback (Pickup -> Destination)
+    if (!hasRoadRoute && !approachPoints && hasPickupValid && hasDestValid) {
+      const directPoints = [
+        [normPickup.lat, normPickup.lon],
+        [normDest.lat, normDest.lon],
+      ];
+      if (!directPolylineRef.current) {
+        const directLine = L.polyline(directPoints, {
+          color: '#2563eb',
+          weight: 3,
+          dashArray: '6, 8',
+          opacity: 0.85,
+        });
+        directLine.bindTooltip('Direct Distance Preview (Straight Line)', { sticky: true });
+        layerGroup.addLayer(directLine);
+        directPolylineRef.current = directLine;
+      } else {
+        directPolylineRef.current.setLatLngs(directPoints);
+      }
+    } else if (directPolylineRef.current) {
+      layerGroup.removeLayer(directPolylineRef.current);
+      directPolylineRef.current = null;
+    }
+
+    // G. Viewport Bounds Management
+    const prevPickup = prevCoordsRef.current.pickup;
+    const prevDest = prevCoordsRef.current.dest;
+    const prevDriver = prevCoordsRef.current.driver;
+
+    const pickupChanged =
+      hasPickupValid !== Boolean(prevPickup) ||
+      (hasPickupValid && (normPickup.lat !== prevPickup?.lat || normPickup.lon !== prevPickup?.lon));
+    const destChanged =
+      hasDestValid !== Boolean(prevDest) ||
+      (hasDestValid && (normDest.lat !== prevDest?.lat || normDest.lon !== prevDest?.lon));
+    const driverFirstArrival = hasDriverValid && !prevDriver;
+
+    const boundingPoints = [];
+    if (hasRoadRoute && validRoadGeometry.length >= 2) {
+      for (const pt of validRoadGeometry) boundingPoints.push(pt);
+    } else {
+      if (hasPickupValid) boundingPoints.push([normPickup.lat, normPickup.lon]);
+      if (hasDestValid) boundingPoints.push([normDest.lat, normDest.lon]);
+    }
+    if (hasDriverValid) {
+      boundingPoints.push([normDriver.lat, normDriver.lon]);
+    }
+
+    const needsBoundsFit = pickupChanged || destChanged || driverFirstArrival;
+
+    if (needsBoundsFit && boundingPoints.length >= 2) {
+      prevCoordsRef.current = {
+        pickup: hasPickupValid ? { lat: normPickup.lat, lon: normPickup.lon } : null,
+        dest: hasDestValid ? { lat: normDest.lat, lon: normDest.lon } : null,
+        driver: hasDriverValid ? { lat: normDriver.lat, lon: normDriver.lon } : null,
+      };
+      const bounds = L.latLngBounds(boundingPoints);
+      map.fitBounds(bounds, {
+        padding: [40, 40],
+        maxZoom: 15,
+        animate: true,
+      });
+    } else if (needsBoundsFit && boundingPoints.length === 1) {
+      prevCoordsRef.current = {
+        pickup: hasPickupValid ? { lat: normPickup.lat, lon: normPickup.lon } : null,
+        dest: hasDestValid ? { lat: normDest.lat, lon: normDest.lon } : null,
+        driver: hasDriverValid ? { lat: normDriver.lat, lon: normDriver.lon } : null,
+      };
+      map.setView(boundingPoints[0], 14, { animate: true });
+    } else if (hasDriverValid) {
+      if (map.getBounds && !map.getBounds().contains([normDriver.lat, normDriver.lon])) {
+        map.panTo([normDriver.lat, normDriver.lon], { animate: true });
+      }
+      prevCoordsRef.current.driver = { lat: normDriver.lat, lon: normDriver.lon };
+    }
+  }, [
+    pickupCoords,
+    destCoords,
+    driverCoords,
+    isDriverStale,
+    rideStatus,
+    driverTooltipHtml,
+    routeGeometry,
+    estimates,
+    isRouteStale,
+    selectionMode,
+  ]);
+
+  // ── Derived State for Status Badges ──────────────────────────
+  const normDriver = extractCoord(driverCoords);
+  const hasDriverValid = normDriver !== null;
+  const isTrackingMode = Boolean(
+    rideStatus && ['ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(rideStatus)
+  );
+
   const rawGeometry = extractGeometry(routeGeometry, estimates);
   const stale = isGeometryStale({
     estimates,
-    pickupCoords,
-    destCoords,
+    pickupCoords: extractCoord(pickupCoords),
+    destCoords: extractCoord(destCoords),
     selectionMode,
     isRouteStale,
   });
   const validRoadGeometry = stale ? null : validateRoadGeometry(rawGeometry);
   const hasRoadRoute = validRoadGeometry !== null && validRoadGeometry.length >= 2;
-  const hasBoth = isValidCoord(pickupCoords) && isValidCoord(destCoords);
+  const hasBoth = extractCoord(pickupCoords) !== null && extractCoord(destCoords) !== null;
 
   return (
     <div
@@ -352,7 +577,7 @@ function BookingMapView({
             position: 'absolute',
             top: '10px',
             right: '10px',
-            zIndex: 500, // Above Leaflet tiles (z-index 400) but below header
+            zIndex: 500,
             backgroundColor: selectionMode === 'SELECT_PICKUP' ? '#ecfdf5' : '#fef2f2',
             border: `1.5px solid ${selectionMode === 'SELECT_PICKUP' ? '#059669' : '#dc2626'}`,
             borderRadius: 'var(--radius-full, 9999px)',
@@ -379,6 +604,49 @@ function BookingMapView({
             {selectionMode === 'SELECT_PICKUP'
               ? '🎯 Click map to pin Pickup'
               : '🎯 Click map to pin Destination'}
+          </span>
+        </div>
+      ) : isTrackingMode ? (
+        <div
+          id="map-tracking-badge"
+          style={{
+            position: 'absolute',
+            top: '10px',
+            right: '10px',
+            zIndex: 500,
+            backgroundColor: 'rgba(255, 255, 255, 0.94)',
+            backdropFilter: 'blur(4px)',
+            border: `1.5px solid ${isDriverStale ? '#f59e0b' : '#2563eb'}`,
+            borderRadius: 'var(--radius-full, 9999px)',
+            padding: '0.25rem 0.75rem',
+            fontSize: '0.72rem',
+            fontWeight: '700',
+            color: isDriverStale ? '#b45309' : '#1e40af',
+            boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.08))',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            pointerEvents: 'none',
+          }}
+        >
+          <span
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: isDriverStale ? '#f59e0b' : '#2563eb',
+            }}
+          />
+          <span>
+            {hasDriverValid
+              ? rideStatus === 'IN_PROGRESS'
+                ? isDriverStale
+                  ? 'Trip In Progress (Signal Stale)'
+                  : 'Trip In Progress to Destination'
+                : isDriverStale
+                ? 'Driver Approaching (Signal Stale)'
+                : 'Driver Approaching Pickup'
+              : 'Awaiting Driver GPS'}
           </span>
         </div>
       ) : hasRoadRoute ? (
@@ -449,14 +717,39 @@ function BookingMapView({
         </div>
       ) : null}
 
+      {isDemoMode && (
+        <div
+          id="map-demo-watermark"
+          style={{
+            position: 'absolute',
+            bottom: '20px',
+            left: '10px',
+            zIndex: 500,
+            backgroundColor: 'rgba(255, 255, 255, 0.92)',
+            backdropFilter: 'blur(3px)',
+            padding: '0.2rem 0.5rem',
+            borderRadius: 'var(--radius-sm, 4px)',
+            fontSize: '0.65rem',
+            fontWeight: '800',
+            color: '#d97706',
+            border: '1px solid #fde68a',
+            pointerEvents: 'none',
+            letterSpacing: '0.04em',
+          }}
+        >
+          DEMO SIMULATION
+        </div>
+      )}
+
       <div
         id="booking-map-container"
         ref={mapContainerRef}
         role="region"
         aria-label="Interactive route preview map"
+        className={height === 'responsive' ? 'booking-map-responsive' : ''}
         style={{
           width: '100%',
-          height: height,
+          height: height === 'responsive' ? undefined : height,
           minHeight: '220px',
           zIndex: 1, // Keep below sticky header (z-index 100) and modals
         }}

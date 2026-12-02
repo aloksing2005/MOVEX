@@ -23,6 +23,8 @@ import { MATCHING_WEIGHTS, MATCHING_LIMITS } from '../config/matchingConstants.j
 import { AppError } from '../utils/AppError.js';
 import { config } from '../config/env.js';
 import { isDriverFresh, getPresenceReconciliationState } from './driverPresenceService.js';
+import { isServiceDispatchAuthorized, normalizeServiceKey } from './regulatorySafetyService.js';
+import { recordAuditLog } from './auditService.js';
 
 /**
  * Checks whether a location object has valid GPS coordinates.
@@ -172,8 +174,25 @@ export async function rankDriversForRide(rideOrId, options = {}) {
       return [];
     }
     query.user = new mongoose.Types.ObjectId(ride.targetDriver);
-  } else if (rejectedDriverIds.length > 0) {
-    query.user = { $nin: rejectedDriverIds.map((id) => new mongoose.Types.ObjectId(id)) };
+  } else {
+    // Commercial Dispatch Regulatory Safety Gate:
+    // Commercial Cab & Auto rides cannot discover or match drivers while dispatch is not authorized
+    if (ride.isCommercial || options.isCommercial) {
+      const normKey = normalizeServiceKey(ride.serviceId || ride.vehicleCategory);
+      if (normKey && !isServiceDispatchAuthorized(normKey)) {
+        recordAuditLog({
+          action: 'MATCHING_BLOCKED_REGULATORY_GATE',
+          actor: 'SYSTEM',
+          details: `Driver matching for service '${normKey}' blocked by regulatory safety gate. Commercial dispatch unapproved.`,
+          category: 'REGULATORY_SAFETY_GATE',
+        });
+        return [];
+      }
+    }
+
+    if (rejectedDriverIds.length > 0) {
+      query.user = { $nin: rejectedDriverIds.map((id) => new mongoose.Types.ObjectId(id)) };
+    }
   }
 
   const candidateProfiles = await DriverProfile.find(query).populate({
@@ -200,8 +219,50 @@ export async function rankDriversForRide(rideOrId, options = {}) {
       continue;
     }
 
+    // Exclude unverified or suspended drivers, and drivers with expired documents
+    if (profile.verificationStatus && profile.verificationStatus !== 'APPROVED') {
+      continue;
+    }
+    if (typeof profile.hasValidDocuments === 'function' && !profile.hasValidDocuments(now)) {
+      continue;
+    }
+
     // Exclude if driver has invalid coordinates
     if (!hasValidCoordinates(profile.currentLocation)) {
+      continue;
+    }
+
+    // Two-wheeler safety gate: Exclude drivers without verified dual helmets (driver + pillion)
+    if (
+      (profile.vehicleCategory === 'BIKE' || profile.vehicleCategory === 'SCOOTER') &&
+      profile.twoHelmetsVerified === false
+    ) {
+      continue;
+    }
+
+    // E-Rickshaw battery gate: Exclude drivers with battery < 20%
+    if (
+      (profile.vehicleCategory === 'E_RICKSHAW' || ride.vehicleCategory === 'E_RICKSHAW') &&
+      profile.batteryPercentage !== null &&
+      profile.batteryPercentage !== undefined &&
+      profile.batteryPercentage < 20
+    ) {
+      continue;
+    }
+
+    // Intercity Cab permit gate: Exclude drivers without verified AITP or intercity eligibility
+    const isIntercityMatch =
+      ride.serviceId === 'passenger_intercity_cab' ||
+      ride.serviceMode === 'INTERCITY';
+    if (isIntercityMatch && !profile.aitpPermitVerified && !profile.intercityEligible) {
+      continue;
+    }
+
+    // Carpool host declaration gate: Exclude drivers without verified carpool host status & signed declaration
+    const isCarpoolMatch =
+      ride.serviceId === 'passenger_carpooling' ||
+      ride.serviceMode === 'CARPOOL';
+    if (isCarpoolMatch && (!profile.isCarpoolHost || !profile.nonCommercialDeclarationSigned)) {
       continue;
     }
 
@@ -216,12 +277,25 @@ export async function rankDriversForRide(rideOrId, options = {}) {
       continue;
     }
 
+    const isPreferredGenderMatch =
+      Boolean(ride.preferences?.womenDriverPreference) && profile.driverGender === 'FEMALE';
+
     rankedCandidates.push({
       driverId: profile.user._id,
       driverName: profile.user.name,
       driverPhone: profile.user.phone,
       vehicleCategory: profile.vehicleCategory,
       vehicleNumber: profile.vehicleNumber,
+      driverGender: profile.driverGender || 'MALE',
+      twoHelmetsVerified: Boolean(profile.twoHelmetsVerified !== false),
+      firstAidKitVerified: Boolean(profile.firstAidKitVerified !== false),
+      twoWheelerType: profile.twoWheelerType || null,
+      batteryPercentage: profile.batteryPercentage ?? null,
+      aitpPermitVerified: Boolean(profile.aitpPermitVerified),
+      intercityEligible: Boolean(profile.intercityEligible),
+      isCarpoolHost: Boolean(profile.isCarpoolHost),
+      nonCommercialDeclarationSigned: Boolean(profile.nonCommercialDeclarationSigned),
+      isPreferredGenderMatch,
       rating: profile.rating,
       totalTrips: profile.totalTrips,
       acceptanceRate: profile.acceptanceRate,
@@ -234,11 +308,19 @@ export async function rankDriversForRide(rideOrId, options = {}) {
   }
 
   // Deterministic sorting:
+  // 0. Preferred gender match (if womenDriverPreference enabled, female drivers prioritized)
   // 1. matchingScore (descending)
   // 2. distanceKm (ascending)
   // 3. rating (descending)
   // 4. driverId string (deterministic tie-break)
   rankedCandidates.sort((a, b) => {
+    if (ride.preferences?.womenDriverPreference) {
+      const aPref = a.isPreferredGenderMatch ? 1 : 0;
+      const bPref = b.isPreferredGenderMatch ? 1 : 0;
+      if (bPref !== aPref) {
+        return bPref - aPref;
+      }
+    }
     if (b.matchingScore !== a.matchingScore) {
       return b.matchingScore - a.matchingScore;
     }
@@ -283,6 +365,14 @@ export async function getAvailableRidesForDriver(driverUserId) {
 
   // If driver presence is stale or missing, return empty list (Phase 7F.14)
   if (!isDriverFresh(profile)) {
+    return [];
+  }
+
+  // If driver verification is not approved or documents are expired, cannot receive rides
+  if (profile.verificationStatus && profile.verificationStatus !== 'APPROVED') {
+    return [];
+  }
+  if (typeof profile.hasValidDocuments === 'function' && !profile.hasValidDocuments()) {
     return [];
   }
 
@@ -353,6 +443,7 @@ export async function getAvailableRidesForDriver(driverUserId) {
       distanceToPickupKm: distanceKm,
       matchingScore: score,
       scoreBreakdown: breakdown,
+      preferences: ride.preferences || { womenDriverPreference: false },
     };
 
     if (ride.serviceType === 'PARCEL' && ride.parcelDetails) {
@@ -424,6 +515,26 @@ export async function dispatchOffersForRide(rideOrId) {
   const { reconciled } = getPresenceReconciliationState();
   if (!reconciled) {
     return { success: false, candidateCount: 0, reason: 'PRESENCE_NOT_RECONCILED' };
+  }
+
+  // Commercial Dispatch Regulatory Safety Gate:
+  // Non-test rides (commercial bookings) for Cab & Auto must have verified dispatch authorization
+  const normKey = normalizeServiceKey(ride.serviceId || ride.vehicleCategory);
+  if (normKey && !ride.isTestRide) {
+    if (!isServiceDispatchAuthorized(normKey)) {
+      recordAuditLog({
+        action: 'DISPATCH_BLOCKED_REGULATORY_GATE',
+        actor: 'SYSTEM',
+        details: `Commercial driver dispatch for service '${normKey}' blocked by regulatory safety gate. Commercial activation unapproved.`,
+        category: 'REGULATORY_SAFETY_GATE',
+      });
+      return {
+        success: false,
+        candidateCount: 0,
+        reason: 'COMMERCIAL_DISPATCH_DISABLED_REGULATORY_GATE',
+        rideId: ride._id ? ride._id.toString() : undefined,
+      };
+    }
   }
 
   const candidates = await rankDriversForRide(ride);

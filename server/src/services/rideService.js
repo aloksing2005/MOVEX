@@ -30,6 +30,9 @@ import {
 } from '../config/fareConstants.js';
 import { VALID_FORWARD_STATUS_TRANSITIONS } from '../config/socketConstants.js';
 import { AppError } from '../utils/AppError.js';
+import { getFareEstimates } from './fareService.js';
+import { validateRideRegulatoryGates, isServiceDispatchAuthorized, normalizeServiceKey } from './regulatorySafetyService.js';
+import { evaluateDriverEligibility } from './driverEligibilityService.js';
 
 const INDIAN_PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -61,6 +64,11 @@ export async function createRideRequest({
   scheduledPickupTime,
   isTestRide = false,
   targetDriver = null,
+  preferences = null,
+  serviceId = null,
+  eRickshawDetails = null,
+  intercityDetails = null,
+  carpoolDetails = null,
 }) {
   if (!passengerId) {
     throw new AppError('Authentication required to create a ride request.', 401);
@@ -248,6 +256,58 @@ export async function createRideRequest({
     );
   }
 
+  // Wave 2 Enforcements:
+  // 1. E-Rickshaw maximum operating distance geofence (default 8.0 km)
+  const isErickshaw = category === VEHICLE_CATEGORIES.E_RICKSHAW || serviceId === 'passenger_e_rickshaw';
+  if (isErickshaw) {
+    const maxErickDist = eRickshawDetails?.maxOperatingDistanceKm || 8.0;
+    if (estimates.estimatedDistance > maxErickDist) {
+      throw new AppError(
+        `E-Rickshaw passenger transit is restricted to short neighborhood feeder trips up to ${maxErickDist} km. Calculated route distance is ${estimates.estimatedDistance} km.`,
+        400,
+        'ERR_E_RICKSHAW_MAX_DISTANCE_EXCEEDED',
+      );
+    }
+  }
+
+  // 2. Intercity Cab minimum distance constraint (30.0 km)
+  const isIntercity = serviceId === 'passenger_intercity_cab' || mode === 'INTERCITY';
+  if (isIntercity) {
+    if (estimates.estimatedDistance < 30.0) {
+      throw new AppError(
+        `Intercity Cab booking requires a minimum highway distance of 30 km. Calculated route distance is ${estimates.estimatedDistance} km.`,
+        400,
+        'ERR_INTERCITY_MIN_DISTANCE_REQUIRED',
+      );
+    }
+  }
+
+  // 3. Carpooling checks
+  const isCarpool = serviceId === 'passenger_carpooling';
+
+  // 4. Regulatory Safety Gates for Cab and Auto (Territorial Corridors, Inter-District Auto, Fare Mode)
+  // Evaluated in test mode for internal ride creation to validate routes/fares without triggering commercial gate
+  validateRideRegulatoryGates({
+    serviceId:
+      serviceId ||
+      (category === VEHICLE_CATEGORIES.CAB
+        ? 'passenger_cab'
+        : category === VEHICLE_CATEGORIES.AUTO
+          ? 'passenger_auto'
+          : null),
+    vehicleCategory: category,
+    serviceType: normalizedServiceType,
+    pickup,
+    destination,
+    isTestRide: true,
+    isCommercial: false,
+    requestedFareMode:
+      preferences?.fareMode ||
+      (category === VEHICLE_CATEGORIES.AUTO && (preferences?.isPayableFare || preferences?.payable)
+        ? 'PAYABLE_COMMERCIAL_FARE'
+        : null),
+  });
+
   const selectedCategory = estimates.selected;
 
   // Validate booking type (defaults to IMMEDIATE)
@@ -307,13 +367,166 @@ export async function createRideRequest({
     validatedTargetDriver = targetUser._id;
   }
 
+  // Generate secure 4-digit start OTP for passenger
+  const rideOtp = String(Math.floor(1000 + Math.random() * 9000));
+  const baseRate =
+    selectedCategory.breakdown?.baseFare ||
+    (isIntercity
+      ? 1500
+      : category === 'CAB'
+        ? 75
+        : category === 'AUTO'
+          ? 40
+          : category === 'BIKE'
+            ? 25
+            : category === 'SCOOTER'
+              ? 22
+              : isErickshaw
+                ? 15
+                : 40);
+  const perKm =
+    selectedCategory.breakdown?.perKmRate ||
+    (isIntercity
+      ? 16
+      : category === 'CAB'
+        ? 25
+        : category === 'AUTO'
+          ? 18
+          : category === 'BIKE'
+            ? 12
+            : category === 'SCOOTER'
+              ? 11
+              : isErickshaw
+                ? 5
+                : 18);
+  const waitingChargePerMinute =
+    isIntercity
+      ? 3.0
+      : category === 'CAB'
+        ? 1.5
+        : category === 'AUTO'
+          ? 1.0
+          : category === 'BIKE'
+            ? 0.75
+            : category === 'SCOOTER'
+              ? 0.70
+              : isErickshaw
+                ? 0.50
+                : 1.0;
+  const gstAmount = isCarpool ? 0 : Math.round(selectedCategory.estimatedFare * 0.05 * 100) / 100;
+
+  const fareBreakdown = {
+    baseFare: baseRate,
+    perKmRate: perKm,
+    estimatedDistanceKm: selectedCategory.estimatedDistance,
+    estimatedDurationMinutes: selectedCategory.estimatedDuration,
+    distanceCharge: selectedCategory.breakdown?.distanceCharge || 0,
+    waitingChargePerMinute,
+    nightSurchargeMultiplier: 1.25,
+    isNightTime: false,
+    gst: isCarpool
+      ? {
+          ratePercentage: '0%',
+          cgstPercentage: '0%',
+          sgstPercentage: '0%',
+          cgstAmount: 0,
+          sgstAmount: 0,
+          totalGst: 0,
+          statutorySection: 'Exempt Non-Commercial Expense Reimbursement (MoRTH Carpooling Advisory)',
+        }
+      : {
+          ratePercentage: '5%',
+          cgstPercentage: '2.5%',
+          sgstPercentage: '2.5%',
+          cgstAmount: Math.round((gstAmount / 2) * 100) / 100,
+          sgstAmount: Math.round((gstAmount / 2) * 100) / 100,
+          totalGst: gstAmount,
+          statutorySection: 'Section 9(5) CGST Act 2017 (Aggregator Remittance)',
+        },
+    platformFee: 0,
+    platformFeeModel: 'DEC-001 (0% Aggregator Commission)',
+    driverEstimatedEarnings: selectedCategory.estimatedFare,
+    totalCustomerFare: selectedCategory.estimatedFare,
+    currency: 'INR',
+  };
+
+  if (isIntercity) {
+    fareBreakdown.driverDailyAllowance = 300;
+    fareBreakdown.deadheadFee =
+      intercityDetails?.tripType === 'ROUND_TRIP'
+        ? 0
+        : Math.round(selectedCategory.estimatedDistance * 6.4);
+    fareBreakdown.estimatedTollAndTaxes = {
+      tollEstimate: intercityDetails?.tollEstimate || Math.round(selectedCategory.estimatedDistance * 1.5),
+      stateTaxEstimate: intercityDetails?.stateTaxEstimate || 0,
+      notice: 'Tolls and interstate taxes estimated separately; settled via FASTag/actuals at toll plazas.',
+    };
+  }
+
+  if (isCarpool) {
+    fareBreakdown.statutoryCostCeilingPerKm = 5.0;
+    fareBreakdown.nonCommercialModel = 'MoRTH Statutory Commuter Cost-Recovery Ceiling';
+  }
+
   // Persist the ride request
   const ride = await RideRequest.create({
     passenger: passengerId,
+    serviceId:
+      serviceId ||
+      (isErickshaw
+        ? 'passenger_e_rickshaw'
+        : isIntercity
+          ? 'passenger_intercity_cab'
+          : isCarpool
+            ? 'passenger_carpooling'
+            : null),
     serviceType: normalizedServiceType,
     pickup: estimates.pickup,
     destination: estimates.destination,
     vehicleCategory: category,
+    preferences: {
+      womenDriverPreference: Boolean(preferences?.womenDriverPreference),
+    },
+    eRickshawDetails: isErickshaw
+      ? {
+          passengerCount: eRickshawDetails?.passengerCount || 1,
+          municipalZone: eRickshawDetails?.municipalZone || null,
+          batteryThresholdVerified: Boolean(eRickshawDetails?.batteryThresholdVerified !== false),
+          maxOperatingDistanceKm: eRickshawDetails?.maxOperatingDistanceKm || 8.0,
+        }
+      : null,
+    intercityDetails: isIntercity
+      ? {
+          tripType: intercityDetails?.tripType || 'ONE_WAY',
+          originCity: intercityDetails?.originCity || 'Indore',
+          destinationCity: intercityDetails?.destinationCity || null,
+          returnPickupTime: intercityDetails?.returnPickupTime || null,
+          deadheadFee:
+            intercityDetails?.deadheadFee ||
+            (intercityDetails?.tripType === 'ROUND_TRIP'
+              ? 0
+              : Math.round(selectedCategory.estimatedDistance * 6.4)),
+          driverDailyAllowance: 300,
+          tollEstimate:
+            intercityDetails?.tollEstimate ||
+            Math.round(selectedCategory.estimatedDistance * 1.5),
+          stateTaxEstimate: intercityDetails?.stateTaxEstimate || 0,
+        }
+      : null,
+    carpoolDetails: isCarpool
+      ? {
+          corridor: carpoolDetails?.corridor || 'Indore Commuter Corridor',
+          totalSeatsOffered: carpoolDetails?.totalSeatsOffered || 3,
+          availableSeats:
+            carpoolDetails?.availableSeats !== undefined
+              ? carpoolDetails.availableSeats
+              : 3,
+          pricePerSeatKm: Math.min(carpoolDetails?.pricePerSeatKm || 4.5, 5.0),
+          statutoryFareCapPerKm: 5.0,
+          isNonCommercialVerified: true,
+          reservations: [],
+        }
+      : null,
     serviceMode: mode,
     serviceAreaType: mode,
     bookingType: normalizedBookingType,
@@ -327,6 +540,14 @@ export async function createRideRequest({
     targetDriver: validatedTargetDriver,
     shiftingDetails: validatedShiftingDetails,
     parcelDetails: validatedParcelDetails,
+    rideOtp,
+    fareBreakdown,
+    paymentDetails: {
+      method: 'CASH',
+      status: 'PENDING',
+      platformFeeDebited: 0,
+      upiQrPayload: null,
+    },
   });
 
   return ride.toSafeObject({ user: passenger });
@@ -745,10 +966,50 @@ export async function acceptRideRequest(rideId, driverUserId) {
     throw new AppError('You must be online and available to accept ride requests.', 400);
   }
 
+  // Check driver verification status
+  if (profile.verificationStatus && profile.verificationStatus !== 'APPROVED') {
+    throw new AppError(
+      `Driver account is not approved for dispatches (status: ${profile.verificationStatus}).`,
+      403,
+      'ERR_DRIVER_NOT_VERIFIED',
+    );
+  }
+
+  // Check document validity & expiry
+  if (typeof profile.hasValidDocuments === 'function' && !profile.hasValidDocuments()) {
+    throw new AppError(
+      'Driver documents (Driving License, Insurance, or Fitness) have expired. Please update documents before accepting rides.',
+      400,
+      'ERR_DRIVER_DOCUMENTS_EXPIRED',
+    );
+  }
+
   // 3. Verify ride exists first for informative validation errors
   const existingRide = await RideRequest.findById(rideId);
   if (!existingRide) {
     throw new AppError('Ride request not found.', 404);
+  }
+
+  // Commercial Dispatch Regulatory Safety Gate:
+  // Drivers cannot accept commercial rides for Cab & Auto while commercial dispatch is not authorized
+  const normKey = normalizeServiceKey(existingRide.serviceId || existingRide.vehicleCategory);
+  if (normKey && existingRide.isCommercial && !existingRide.isTestRide) {
+    if (!isServiceDispatchAuthorized(normKey)) {
+      throw new AppError(
+        'Commercial ride acceptance is disabled pending regulatory licensing and permit verification.',
+        403,
+        'ERR_COMMERCIAL_DISPATCH_DISABLED_REGULATORY_GATE',
+      );
+    }
+  }
+
+  // Idempotent retry: if ride was ALREADY accepted by THIS exact driver, return safe object without duplicate side effects
+  if (
+    existingRide.status === RIDE_STATUS.ACCEPTED &&
+    existingRide.matchedDriver &&
+    existingRide.matchedDriver.toString() === driverUserId.toString()
+  ) {
+    return existingRide.toSafeObject({ user: driverUser });
   }
 
   // Return HTTP 409 Conflict consistently if ride is already accepted or assigned
@@ -777,6 +1038,23 @@ export async function acceptRideRequest(rideId, driverUserId) {
     );
   }
 
+  // Centralized Driver Online Eligibility evaluation
+  const eligibility = await evaluateDriverEligibility(driverUserId, {
+    user: driverUser,
+    profile,
+    requestedCategory: existingRide.vehicleCategory,
+    requestedServiceKey: existingRide.serviceId,
+  });
+  if (!eligibility.eligible) {
+    const statusCode =
+      eligibility.code === 'ERR_DRIVER_NOT_VERIFIED' ||
+      eligibility.code === 'ERR_ONBOARDING_NOT_APPROVED' ||
+      eligibility.code === 'ERR_INVALID_ROLE'
+        ? 403
+        : 400;
+    throw new AppError(eligibility.reason, statusCode, eligibility.code);
+  }
+
   if (
     existingRide.serviceType === SERVICE_TYPES.ROOM_SHIFTING &&
     profile.vehicleCategory !== VEHICLE_CATEGORIES.MINI_TRUCK
@@ -794,6 +1072,47 @@ export async function acceptRideRequest(rideId, driverUserId) {
     throw new AppError(
       'Your driver profile is not currently configured for parcel deliveries.',
       400,
+    );
+  }
+
+  // Wave 2 Gate: E-Rickshaw Battery Threshold (minimum 20% operational charge required)
+  const isErickshawRide =
+    existingRide.vehicleCategory === VEHICLE_CATEGORIES.E_RICKSHAW ||
+    existingRide.serviceId === 'passenger_e_rickshaw';
+  if (
+    isErickshawRide &&
+    profile.batteryPercentage !== null &&
+    profile.batteryPercentage !== undefined &&
+    profile.batteryPercentage < 20
+  ) {
+    throw new AppError(
+      'E-Rickshaw battery level is below 20%. Please recharge before accepting rides.',
+      400,
+      'ERR_BATTERY_LOW',
+    );
+  }
+
+  // Wave 2 Gate: Intercity Cab Permit Validation (All-India Tourist Permit or Commercial Intercity Authorization)
+  const isIntercityRide =
+    existingRide.serviceId === 'passenger_intercity_cab' ||
+    existingRide.serviceMode === 'INTERCITY';
+  if (isIntercityRide && !profile.aitpPermitVerified && !profile.intercityEligible) {
+    throw new AppError(
+      'Intercity trips require verified All-India Tourist Permit (AITP) or Commercial Intercity Authorization.',
+      403,
+      'ERR_INTERCITY_PERMIT_REQUIRED',
+    );
+  }
+
+  // Wave 2 Gate: Carpooling Non-Commercial Statutory Declaration Gate
+  const isCarpoolRide =
+    existingRide.serviceId === 'passenger_carpooling' ||
+    existingRide.serviceMode === 'CARPOOL';
+  if (isCarpoolRide && (!profile.isCarpoolHost || !profile.nonCommercialDeclarationSigned)) {
+    throw new AppError(
+      'Carpool hosting requires a signed non-commercial statutory cost-sharing declaration.',
+      403,
+      'ERR_CARPOOL_DECLARATION_REQUIRED',
     );
   }
 
@@ -836,6 +1155,7 @@ export async function acceptRideRequest(rideId, driverUserId) {
         status: RIDE_STATUS.ACCEPTED,
         matchedDriver: driverUserId,
         assignedVehicle: profile.vehicleNumber,
+        'paymentDetails.upiQrPayload': `upi://pay?pa=movex.indore@bank&pn=MOVEX%20Indore&am=${existingRide.estimatedFare}&tr=${existingRide._id}&cu=INR`,
       },
     },
     { returnDocument: 'after' },
@@ -1025,7 +1345,7 @@ export async function rejectRideRequest(rideId, driverUserId) {
  * @param {string} newStatus
  * @returns {Promise<object>} Updated ride request safe object
  */
-export async function transitionRideStatus(rideId, driverUserId, newStatus) {
+export async function transitionRideStatus(rideId, driverUserId, newStatus, options = {}) {
   if (!mongoose.Types.ObjectId.isValid(rideId)) {
     throw new AppError('Invalid ride request ID.', 400);
   }
@@ -1052,7 +1372,12 @@ export async function transitionRideStatus(rideId, driverUserId, newStatus) {
     throw new AppError('You are not authorized to update status for this ride.', 403);
   }
 
-  // 3. Forward progression rules
+  // 3. Forward progression & idempotency rules
+  // If the ride is ALREADY in the target status, safely return current object without duplicate side effects
+  if (ride.status === newStatus) {
+    return ride.toSafeObject({ user: { _id: driverUserId, role: 'driver' } });
+  }
+
   const allowedNextStatuses = VALID_FORWARD_STATUS_TRANSITIONS[ride.status] || [];
   if (!allowedNextStatuses.includes(newStatus)) {
     throw new AppError(
@@ -1085,9 +1410,94 @@ export async function transitionRideStatus(rideId, driverUserId, newStatus) {
   if (newStatus === RIDE_STATUS.ARRIVING) {
     ride.driverArrivedAt = now;
   } else if (newStatus === RIDE_STATUS.IN_PROGRESS) {
+    // If ride has an OTP configured, verify OTP before trip start
+    if (ride.rideOtp) {
+      const submittedOtp = options.otp !== undefined ? String(options.otp).trim() : '';
+      if (!submittedOtp) {
+        throw new AppError(
+          'Valid 4-digit start OTP is required to start the trip.',
+          400,
+          'ERR_OTP_REQUIRED',
+        );
+      }
+
+      // Check temporary lockout window
+      if (ride.otpLockedUntil) {
+        const lockoutTime = new Date(ride.otpLockedUntil).getTime();
+        if (Date.now() < lockoutTime) {
+          const remainingSec = Math.ceil((lockoutTime - Date.now()) / 1000);
+          throw new AppError(
+            `OTP verification temporarily locked. Please wait ${remainingSec}s or request OTP recovery.`,
+            400,
+            'ERR_OTP_TEMPORARY_LOCKOUT',
+          );
+        } else {
+          // Lockout window expired: reset attempts
+          ride.otpAttempts = 0;
+          ride.otpLockedUntil = null;
+        }
+      }
+
+      // Check if maximum attempts already reached
+      if (ride.otpAttempts >= 3) {
+        throw new AppError(
+          'Maximum OTP verification attempts exceeded (3). Please contact support or request OTP recovery.',
+          400,
+          'ERR_OTP_ATTEMPTS_EXCEEDED',
+        );
+      }
+
+      if (submittedOtp !== String(ride.rideOtp).trim()) {
+        ride.otpAttempts = (ride.otpAttempts || 0) + 1;
+        if (ride.otpAttempts >= 3) {
+          ride.otpLockedUntil = new Date(Date.now() + 2 * 60 * 1000); // 2 minute cooldown
+          await ride.save();
+          throw new AppError(
+            'Maximum OTP verification attempts exceeded (3). Temporary 2-minute lockout initiated. Passenger can regenerate OTP.',
+            400,
+            'ERR_OTP_ATTEMPTS_EXCEEDED',
+          );
+        }
+        await ride.save();
+        throw new AppError(
+          'Invalid start OTP entered. Please verify with passenger.',
+          400,
+          'ERR_INVALID_OTP',
+        );
+      }
+      ride.otpVerified = true;
+      ride.otpAttempts = 0;
+      ride.otpLockedUntil = null;
+    }
     ride.tripStartedAt = now;
   } else if (newStatus === RIDE_STATUS.COMPLETED) {
     ride.completedAt = now;
+
+    // Record final actual metrics and fare
+    if (options.actualDistanceKm !== undefined && options.actualDistanceKm !== null) {
+      ride.actualDistance = Math.max(0.1, Number(options.actualDistanceKm));
+    } else {
+      ride.actualDistance = ride.estimatedDistance;
+    }
+
+    if (options.actualDurationMinutes !== undefined && options.actualDurationMinutes !== null) {
+      ride.actualDuration = Math.max(1, Number(options.actualDurationMinutes));
+    } else {
+      ride.actualDuration = ride.estimatedDuration;
+    }
+
+    if (options.actualFare !== undefined && options.actualFare !== null) {
+      ride.actualFare = Number(options.actualFare);
+    } else {
+      ride.actualFare = ride.estimatedFare;
+    }
+
+    if (ride.paymentDetails) {
+      if (ride.paymentDetails.method === 'CASH') {
+        ride.paymentDetails.status = 'COLLECTED';
+        ride.paymentDetails.collectedAt = now;
+      }
+    }
 
     // Increment driver's completed trips in DriverProfile
     await DriverProfile.findOneAndUpdate(
@@ -1251,4 +1661,199 @@ export async function updateDriverLiveLocation(driverUserId, { rideId, latitude,
     ride: rideObj ? rideObj.toSafeObject() : null,
   };
 }
+
+/**
+ * Recovers and refreshes a ride start OTP for the booking passenger.
+ * Clears any temporary lockout, generates a new 4-digit code, and resets attempts.
+ *
+ * @param {string} rideId
+ * @param {string} passengerId
+ * @returns {Promise<object>} Updated ride request safe object
+ */
+export async function recoverRideOtp(rideId, passengerId) {
+  if (!mongoose.Types.ObjectId.isValid(rideId)) {
+    throw new AppError('Invalid ride request ID.', 400);
+  }
+
+  const ride = await RideRequest.findById(rideId);
+  if (!ride) {
+    throw new AppError('Ride request not found.', 404);
+  }
+
+  if (ride.passenger.toString() !== String(passengerId)) {
+    throw new AppError('Only the booking passenger can request OTP recovery.', 403, 'ERR_FORBIDDEN_PASSENGER');
+  }
+
+  if (
+    ride.status === RIDE_STATUS.IN_PROGRESS ||
+    ride.status === RIDE_STATUS.COMPLETED ||
+    ride.status === RIDE_STATUS.CANCELLED
+  ) {
+    throw new AppError(
+      `Cannot recover OTP for ride in '${ride.status}' status. OTP recovery is only permitted before trip start.`,
+      400,
+      'ERR_INVALID_RIDE_STATUS',
+    );
+  }
+
+  const newOtp = String(Math.floor(1000 + Math.random() * 9000));
+  ride.rideOtp = newOtp;
+  ride.otpAttempts = 0;
+  ride.otpLockedUntil = null;
+  ride.otpRecoveredAt = new Date();
+
+  await ride.save();
+
+  return ride.toSafeObject({ user: { _id: passengerId, role: 'passenger' } });
+}
+
+/**
+ * Reserves seat(s) in an active carpool ride request.
+ * Enforces atomic seat capacity allocation, statutory cost cap (max ₹5.00/km),
+ * and duplicate passenger reservation prevention.
+ *
+ * @param {string} rideId
+ * @param {string} passengerUserId
+ * @param {object} [options={}]
+ * @param {number} [options.seats=1]
+ * @returns {Promise<object>}
+ */
+export async function reserveCarpoolSeat(rideId, passengerUserId, options = {}) {
+  if (!mongoose.Types.ObjectId.isValid(rideId)) {
+    throw new AppError('Invalid ride request ID.', 400);
+  }
+  if (!mongoose.Types.ObjectId.isValid(passengerUserId)) {
+    throw new AppError('Invalid passenger user ID.', 400);
+  }
+
+  const requestedSeats = Math.max(1, parseInt(options.seats, 10) || 1);
+
+  const ride = await RideRequest.findById(rideId);
+  if (!ride) {
+    throw new AppError('Ride request not found.', 404);
+  }
+
+  const isCarpool = ride.serviceId === 'passenger_carpooling' || Boolean(ride.carpoolDetails);
+  if (!isCarpool) {
+    throw new AppError('Seat reservation is only supported on carpool rides.', 400, 'ERR_NOT_CARPOOL_RIDE');
+  }
+
+  if (ride.passenger.toString() === passengerUserId.toString()) {
+    throw new AppError('The carpool host cannot reserve seats on their own ride.', 400, 'ERR_HOST_CANNOT_RESERVE');
+  }
+
+  // Check duplicate reservation
+  const existingReservation = ride.carpoolDetails?.reservations?.find(
+    (r) => r.passenger.toString() === passengerUserId.toString() && r.status === 'CONFIRMED',
+  );
+  if (existingReservation) {
+    throw new AppError('Passenger already has an active reservation for this carpool.', 409, 'ERR_DUPLICATE_CARPOOL_RESERVATION');
+  }
+
+  const availableSeats = ride.carpoolDetails?.availableSeats ?? 0;
+  if (availableSeats < requestedSeats) {
+    throw new AppError(
+      `Insufficient available seats. Requested ${requestedSeats}, but only ${availableSeats} available.`,
+      400,
+      'ERR_INSUFFICIENT_CARPOOL_SEATS',
+    );
+  }
+
+  // Statutory fare cap under MoRTH guidelines: max ₹5.00/km
+  const ratePerSeatKm = Math.min(ride.carpoolDetails?.pricePerSeatKm || 4.5, 5.0);
+  const estDistance = ride.estimatedDistance || 10;
+  const fareContribution = Math.round(ratePerSeatKm * estDistance * requestedSeats * 100) / 100;
+
+  // Concurrency-safe atomic reservation
+  const updatedRide = await RideRequest.findOneAndUpdate(
+    {
+      _id: rideId,
+      'carpoolDetails.availableSeats': { $gte: requestedSeats },
+      'carpoolDetails.reservations': {
+        $not: {
+          $elemMatch: {
+            passenger: new mongoose.Types.ObjectId(passengerUserId),
+            status: 'CONFIRMED',
+          },
+        },
+      },
+    },
+    {
+      $inc: { 'carpoolDetails.availableSeats': -requestedSeats },
+      $push: {
+        'carpoolDetails.reservations': {
+          passenger: new mongoose.Types.ObjectId(passengerUserId),
+          seats: requestedSeats,
+          status: 'CONFIRMED',
+          fareContribution,
+          reservedAt: new Date(),
+        },
+      },
+    },
+    { returnDocument: 'after' },
+  );
+
+  if (!updatedRide) {
+    const fresh = await RideRequest.findById(rideId);
+    if (fresh?.carpoolDetails?.reservations?.some((r) => r.passenger.toString() === passengerUserId.toString() && r.status === 'CONFIRMED')) {
+      throw new AppError('Passenger already has an active reservation for this carpool.', 409, 'ERR_DUPLICATE_CARPOOL_RESERVATION');
+    }
+    throw new AppError('Unable to reserve carpool seat due to capacity conflict or duplicate reservation.', 409, 'ERR_INSUFFICIENT_CARPOOL_SEATS');
+  }
+
+  return updatedRide.toSafeObject({ user: { _id: passengerUserId, role: 'passenger' } });
+}
+
+/**
+ * Cancels a passenger reservation in a carpool ride, releasing seats back to inventory.
+ *
+ * @param {string} rideId
+ * @param {string} passengerUserId
+ * @returns {Promise<object>}
+ */
+export async function cancelCarpoolReservation(rideId, passengerUserId) {
+  if (!mongoose.Types.ObjectId.isValid(rideId)) {
+    throw new AppError('Invalid ride request ID.', 400);
+  }
+  if (!mongoose.Types.ObjectId.isValid(passengerUserId)) {
+    throw new AppError('Invalid passenger user ID.', 400);
+  }
+
+  const ride = await RideRequest.findById(rideId);
+  if (!ride) {
+    throw new AppError('Ride request not found.', 404);
+  }
+
+  const reservation = ride.carpoolDetails?.reservations?.find(
+    (r) => r.passenger.toString() === passengerUserId.toString() && r.status === 'CONFIRMED',
+  );
+  if (!reservation) {
+    throw new AppError('Active carpool reservation not found for this passenger.', 404, 'ERR_CARPOOL_RESERVATION_NOT_FOUND');
+  }
+
+  const seatsToRelease = reservation.seats || 1;
+
+  const updatedRide = await RideRequest.findOneAndUpdate(
+    {
+      _id: rideId,
+      'carpoolDetails.reservations': {
+        $elemMatch: {
+          passenger: new mongoose.Types.ObjectId(passengerUserId),
+          status: 'CONFIRMED',
+        },
+      },
+    },
+    {
+      $inc: { 'carpoolDetails.availableSeats': seatsToRelease },
+      $set: {
+        'carpoolDetails.reservations.$.status': 'CANCELLED',
+      },
+    },
+    { returnDocument: 'after' },
+  );
+
+  return updatedRide.toSafeObject({ user: { _id: passengerUserId, role: 'passenger' } });
+}
+
+
 

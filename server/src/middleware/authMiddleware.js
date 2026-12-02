@@ -25,14 +25,14 @@ export async function protect(req, _res, next) {
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      throw new AppError('Authentication required. Please log in.', 401);
+      throw new AppError('Authentication required. Please log in.', 401, 'ERR_AUTH_REQUIRED');
     }
 
     // 2. Extract the token
     const token = authHeader.split(' ')[1];
 
     if (!token) {
-      throw new AppError('Authentication token is missing.', 401);
+      throw new AppError('Authentication token is missing.', 401, 'ERR_TOKEN_MISSING');
     }
 
     // 3. Verify the token signature and expiry
@@ -41,10 +41,10 @@ export async function protect(req, _res, next) {
       decoded = jwt.verify(token, config.jwtSecret);
     } catch (jwtError) {
       if (jwtError.name === 'TokenExpiredError') {
-        throw new AppError('Your session has expired. Please log in again.', 401);
+        throw new AppError('Your session has expired. Please log in again.', 401, 'ERR_TOKEN_EXPIRED');
       }
       // Covers JsonWebTokenError (malformed, invalid signature, etc.)
-      throw new AppError('Invalid authentication token.', 401);
+      throw new AppError('Invalid authentication token.', 401, 'ERR_INVALID_TOKEN');
     }
 
     // 4. Attach the decoded user identity to the request
@@ -74,7 +74,7 @@ export function requireRole(...roles) {
   return (req, _res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
       return next(
-        new AppError('You do not have permission to perform this action.', 403),
+        new AppError('You do not have permission to perform this action.', 403, 'ERR_FORBIDDEN_ROLE'),
       );
     }
     next();

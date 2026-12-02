@@ -42,7 +42,12 @@ function ProtectedRoute({ children, requiredRole = null }) {
 
   // If a specific role is required and user does not match
   if (requiredRole && user?.role !== requiredRole) {
-    const fallback = user?.role === 'driver' ? '/driver/dashboard' : '/rides/book';
+    const fallback =
+      user?.role === 'admin'
+        ? '/admin/dashboard'
+        : user?.role === 'driver'
+        ? '/driver/dashboard'
+        : '/rides/book';
     return <Navigate to={fallback} replace />;
   }
 

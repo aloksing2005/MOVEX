@@ -52,6 +52,8 @@ export const SERVICE_MODE = Object.freeze({
   CITY: 'CITY',
   SMALL_TOWN: 'SMALL_TOWN',
   RURAL: 'RURAL',
+  INTERCITY: 'INTERCITY',
+  CARPOOL: 'CARPOOL',
 });
 
 export const SERVICE_MODE_LIST = Object.values(SERVICE_MODE);
@@ -253,6 +255,67 @@ const shiftingDetailsSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const eRickshawDetailsSchema = new mongoose.Schema(
+  {
+    passengerCount: { type: Number, min: 1, max: 4, default: 1 },
+    municipalZone: { type: String, trim: true, default: null },
+    batteryThresholdVerified: { type: Boolean, default: true },
+    maxOperatingDistanceKm: { type: Number, default: 8.0 },
+  },
+  { _id: false },
+);
+
+const intercityDetailsSchema = new mongoose.Schema(
+  {
+    tripType: {
+      type: String,
+      enum: ['ONE_WAY', 'ROUND_TRIP'],
+      default: 'ONE_WAY',
+    },
+    originCity: { type: String, trim: true, default: 'Indore' },
+    destinationCity: { type: String, trim: true, default: null },
+    returnPickupTime: { type: Date, default: null },
+    deadheadFee: { type: Number, default: 0 },
+    driverDailyAllowance: { type: Number, default: 300 },
+    tollEstimate: { type: Number, default: 0 },
+    stateTaxEstimate: { type: Number, default: 0 },
+  },
+  { _id: false },
+);
+
+const carpoolReservationSchema = new mongoose.Schema(
+  {
+    reservationId: { type: String, required: true },
+    passenger: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    passengerName: { type: String, trim: true, default: 'Passenger' },
+    seatsBooked: { type: Number, min: 1, max: 3, default: 1 },
+    seatFare: { type: Number, default: 0 },
+    bookedAt: { type: Date, default: Date.now },
+    status: {
+      type: String,
+      enum: ['CONFIRMED', 'CANCELLED'],
+      default: 'CONFIRMED',
+    },
+  },
+  { _id: false },
+);
+
+const carpoolDetailsSchema = new mongoose.Schema(
+  {
+    corridor: { type: String, trim: true, default: null },
+    totalSeatsOffered: { type: Number, min: 1, max: 4, default: 3 },
+    availableSeats: { type: Number, min: 0, max: 4, default: 3 },
+    pricePerSeatKm: { type: Number, min: 1, max: 5.0, default: 4.5 },
+    statutoryFareCapPerKm: { type: Number, default: 5.0 },
+    isNonCommercialVerified: { type: Boolean, default: true },
+    reservations: {
+      type: [carpoolReservationSchema],
+      default: [],
+    },
+  },
+  { _id: false },
+);
+
 const rideRequestSchema = new mongoose.Schema(
   {
     passenger: {
@@ -300,6 +363,35 @@ const rideRequestSchema = new mongoose.Schema(
     parcelDetails: {
       type: parcelDetailsSchema,
       default: null,
+    },
+
+    serviceId: {
+      type: String,
+      trim: true,
+      default: null,
+      index: true,
+    },
+
+    eRickshawDetails: {
+      type: eRickshawDetailsSchema,
+      default: null,
+    },
+
+    intercityDetails: {
+      type: intercityDetailsSchema,
+      default: null,
+    },
+
+    carpoolDetails: {
+      type: carpoolDetailsSchema,
+      default: null,
+    },
+
+    preferences: {
+      womenDriverPreference: {
+        type: Boolean,
+        default: false,
+      },
     },
 
     serviceMode: {
@@ -495,6 +587,62 @@ const rideRequestSchema = new mongoose.Schema(
       default: 0,
     },
 
+    // ── Pre-Ride Verification & Trip Security ─────────────────────────
+    rideOtp: {
+      type: String,
+      default: null,
+    },
+
+    otpAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    otpVerified: {
+      type: Boolean,
+      default: false,
+    },
+
+    otpLockedUntil: {
+      type: Date,
+      default: null,
+    },
+
+    otpRecoveredAt: {
+      type: Date,
+      default: null,
+    },
+
+    fareBreakdown: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+
+    paymentDetails: {
+      method: {
+        type: String,
+        enum: ['CASH', 'UPI', 'CARD', 'WALLET_MOCK'],
+        default: 'CASH',
+      },
+      status: {
+        type: String,
+        enum: ['PENDING', 'COLLECTED', 'SETTLED', 'FAILED'],
+        default: 'PENDING',
+      },
+      collectedAt: {
+        type: Date,
+        default: null,
+      },
+      platformFeeDebited: {
+        type: Number,
+        default: 0,
+      },
+      upiQrPayload: {
+        type: String,
+        default: null,
+      },
+    },
+
     // ── Phase 7B.3 Hardened Matching Operation & Lease Tracking ─────────
     matchingOperation: {
       state: {
@@ -674,9 +822,20 @@ rideRequestSchema.methods.toSafeObject = function (viewerContext = {}) {
     lastDriverLocation: this.lastDriverLocation,
     isTestRide: Boolean(this.isTestRide),
     targetDriver: this.targetDriver || null,
+    otpVerified: Boolean(this.otpVerified),
+    otpLockedUntil: this.otpLockedUntil || null,
+    preferences: this.preferences || { womenDriverPreference: false },
+    fareBreakdown: this.fareBreakdown || null,
+    paymentDetails: this.paymentDetails || { method: 'CASH', status: 'PENDING' },
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };
+
+  // Pre-Ride OTP is visible to Passenger and Admin, but NEVER exposed to Driver
+  const isDriverViewer = viewerUser?.role === 'driver' || isAcceptedDriver;
+  if (!isDriverViewer && this.rideOtp) {
+    obj.rideOtp = this.rideOtp;
+  }
 
   // Safe parcel details serialization
   if (this.parcelDetails) {
@@ -723,6 +882,52 @@ rideRequestSchema.methods.toSafeObject = function (viewerContext = {}) {
           : null,
       },
       customerInstructions: this.shiftingDetails.customerInstructions || '',
+    };
+  }
+
+  // Safe serialization for Wave 2 services
+  if (this.serviceId) {
+    obj.serviceId = this.serviceId;
+  }
+  if (this.eRickshawDetails) {
+    obj.eRickshawDetails = {
+      passengerCount: this.eRickshawDetails.passengerCount || 1,
+      municipalZone: this.eRickshawDetails.municipalZone || null,
+      batteryThresholdVerified: Boolean(this.eRickshawDetails.batteryThresholdVerified !== false),
+      maxOperatingDistanceKm: this.eRickshawDetails.maxOperatingDistanceKm || 8.0,
+    };
+  }
+  if (this.intercityDetails) {
+    obj.intercityDetails = {
+      tripType: this.intercityDetails.tripType || 'ONE_WAY',
+      originCity: this.intercityDetails.originCity || 'Indore',
+      destinationCity: this.intercityDetails.destinationCity || null,
+      returnPickupTime: this.intercityDetails.returnPickupTime || null,
+      deadheadFee: this.intercityDetails.deadheadFee || 0,
+      driverDailyAllowance: this.intercityDetails.driverDailyAllowance || 300,
+      tollEstimate: this.intercityDetails.tollEstimate || 0,
+      stateTaxEstimate: this.intercityDetails.stateTaxEstimate || 0,
+    };
+  }
+  if (this.carpoolDetails) {
+    obj.carpoolDetails = {
+      corridor: this.carpoolDetails.corridor || null,
+      totalSeatsOffered: this.carpoolDetails.totalSeatsOffered || 3,
+      availableSeats: this.carpoolDetails.availableSeats !== undefined ? this.carpoolDetails.availableSeats : 3,
+      pricePerSeatKm: this.carpoolDetails.pricePerSeatKm || 4.5,
+      statutoryFareCapPerKm: this.carpoolDetails.statutoryFareCapPerKm || 5.0,
+      isNonCommercialVerified: Boolean(this.carpoolDetails.isNonCommercialVerified !== false),
+      reservations: Array.isArray(this.carpoolDetails.reservations)
+        ? this.carpoolDetails.reservations.map((r) => ({
+            reservationId: r.reservationId,
+            passenger: r.passenger,
+            passengerName: isAuthorizedForContacts ? r.passengerName : 'Commuter',
+            seatsBooked: r.seatsBooked,
+            seatFare: r.seatFare,
+            status: r.status,
+            bookedAt: r.bookedAt,
+          }))
+        : [],
     };
   }
 

@@ -23,14 +23,24 @@ import {
   startMatching,
   getRecovery,
   triggerRecovery,
+  getServiceCatalogList,
+  getServiceCatalogDetail,
+  recoverOtp,
+  reserveCarpool,
+  cancelCarpool,
 } from '../controllers/rideController.js';
 import { protect } from '../middleware/authMiddleware.js';
-import { rideCreationRateLimiter } from '../middleware/rateLimitMiddleware.js';
+import {
+  rideCreationRateLimiter,
+  fareEstimateRateLimiter,
+} from '../middleware/rateLimitMiddleware.js';
 
 const router = Router();
 
-// ── Public Fare Estimation ─────────────────────────────────────
-router.post('/estimate', estimateRide);
+// ── Public Fare Estimation & Service Catalog ─────────────────
+router.post('/estimate', fareEstimateRateLimiter, estimateRide);
+router.get('/services', getServiceCatalogList);
+router.get('/services/:serviceId', getServiceCatalogDetail);
 
 // ── Protected Passenger Endpoints ──────────────────────────────
 router.post('/', protect, rideCreationRateLimiter, createRide);
@@ -43,5 +53,10 @@ router.patch('/:id/matching', protect, startMatching);
 // ── Phase 5 Recovery Endpoints ─────────────────────────────────
 router.get('/:id/recovery', protect, getRecovery);
 router.post('/:id/recover', protect, triggerRecovery);
+router.post('/:id/recover-otp', protect, recoverOtp);
+
+// ── Wave 2 Carpooling Endpoints ────────────────────────────────
+router.post('/:id/carpool/reserve', protect, reserveCarpool);
+router.post('/:id/carpool/cancel', protect, cancelCarpool);
 
 export default router;

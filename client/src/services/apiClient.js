@@ -251,6 +251,13 @@ async function request(path, options = {}, token = null) {
 
   if (!response.ok) {
     const message = data?.message || `HTTP error ${response.status}`;
+    if (response.status === 401 && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('movex:session-expired', {
+          detail: { code: data?.code || 'ERR_UNAUTHORIZED', message },
+        })
+      );
+    }
     throw new ApiError(message, {
       status: response.status,
       code: data?.code || `HTTP_${response.status}`,
@@ -292,6 +299,40 @@ export const apiClient = {
      * @param {string} [token] - Explicit token (used during session restore)
      */
     getMe: (token) => request('/auth/me', {}, token),
+
+    /**
+     * POST /api/auth/driver-register
+     * Public — registers driver account and initial onboarding application
+     * @param {object} body
+     */
+    driverRegister: (body) =>
+      request('/auth/driver-register', { method: 'POST', body: JSON.stringify(body) }),
+
+    /**
+     * GET /api/auth/driver-onboarding-status
+     * Public — check onboarding status by email, phone, or applicationId
+     * @param {{ email?: string, phone?: string, applicationId?: string }} [params]
+     */
+    getDriverOnboardingStatus: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.email) q.set('email', params.email);
+      if (params.phone) q.set('phone', params.phone);
+      if (params.applicationId) q.set('applicationId', params.applicationId);
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/auth/driver-onboarding-status${qs}`);
+    },
+
+    /**
+     * GET /api/auth/driver-services
+     * Public — returns all 14 service registries with document requirements
+     */
+    getDriverServices: () => request('/auth/driver-services'),
+
+    /**
+     * GET /api/auth/driver-security-gate
+     * Public — returns document security perimeter status
+     */
+    getDriverSecurityGate: () => request('/auth/driver-security-gate'),
   },
 
   // ── Rides (Phase 3) ──────────────────────────────────────────
@@ -365,6 +406,135 @@ export const apiClient = {
       request(`/rides/${id}/recover`, {
         method: 'POST',
       }),
+
+    /**
+     * POST /api/rides/:id/carpool/reserve
+     * @param {string} id
+     * @param {{ seats?: number }} body
+     */
+    reserveCarpool: (id, body) =>
+      request(`/rides/${id}/carpool/reserve`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    /**
+     * POST /api/rides/:id/carpool/cancel
+     * @param {string} id
+     */
+    cancelCarpool: (id) =>
+      request(`/rides/${id}/carpool/cancel`, {
+        method: 'POST',
+      }),
+  },
+
+  // ── Parcels & Logistics (Wave 3) ─────────────────────────────
+  parcels: {
+    /**
+     * POST /api/parcels/estimate
+     */
+    estimate: (body) =>
+      request('/parcels/estimate', { method: 'POST', body: JSON.stringify(body) }),
+
+    /**
+     * POST /api/parcels
+     */
+    create: (body) =>
+      request('/parcels', { method: 'POST', body: JSON.stringify(body) }),
+
+    /**
+     * GET /api/parcels/:id
+     */
+    getById: (id) => request(`/parcels/${id}`),
+
+    /**
+     * PATCH /api/parcels/:id/cancel
+     */
+    cancel: (id, reason) =>
+      request(`/parcels/${id}/cancel`, {
+        method: 'PATCH',
+        body: JSON.stringify({ reason }),
+      }),
+
+    /**
+     * Driver actions
+     */
+    accept: (id) =>
+      request(`/parcels/${id}/accept`, { method: 'POST' }),
+
+    updateStatus: (id, body) =>
+      request(`/parcels/${id}/status`, { method: 'POST', body: JSON.stringify(body) }),
+
+    verifyPickup: (id, pickupPin) =>
+      request(`/parcels/${id}/verify-pickup`, { method: 'POST', body: JSON.stringify({ pickupPin }) }),
+
+    verifyDelivery: (id, body) =>
+      request(`/parcels/${id}/verify-delivery`, { method: 'POST', body: JSON.stringify(body) }),
+
+    reportFailure: (id, reason) =>
+      request(`/parcels/${id}/fail`, { method: 'POST', body: JSON.stringify({ reason }) }),
+
+    completeReturn: (id, senderPin) =>
+      request(`/parcels/${id}/complete-return`, { method: 'POST', body: JSON.stringify({ senderPin }) }),
+  },
+
+  // ── Freight & Heavy Logistics (Wave 4) ───────────────────────
+  freight: {
+    /**
+     * POST /api/freight/estimate
+     */
+    estimate: (body) =>
+      request('/freight/estimate', { method: 'POST', body: JSON.stringify(body) }),
+
+    /**
+     * POST /api/freight
+     */
+    create: (body) =>
+      request('/freight', { method: 'POST', body: JSON.stringify(body) }),
+
+    /**
+     * GET /api/freight/:id
+     */
+    getById: (id) => request(`/freight/${id}`),
+
+    /**
+     * PATCH /api/freight/:id/cancel
+     */
+    cancel: (id, reason) =>
+      request(`/freight/${id}/cancel`, {
+        method: 'PATCH',
+        body: JSON.stringify({ reason }),
+      }),
+
+    /**
+     * POST /api/freight/:id/dispute
+     */
+    dispute: (id, body) =>
+      request(`/freight/${id}/dispute`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    /**
+     * Driver actions
+     */
+    accept: (id) =>
+      request(`/freight/${id}/accept`, { method: 'POST' }),
+
+    updateStatus: (id, body) =>
+      request(`/freight/${id}/status`, { method: 'POST', body: JSON.stringify(body) }),
+
+    verifyPickup: (id, body) =>
+      request(`/freight/${id}/verify-pickup`, { method: 'POST', body: JSON.stringify(body) }),
+
+    verifyDelivery: (id, body) =>
+      request(`/freight/${id}/verify-delivery`, { method: 'POST', body: JSON.stringify(body) }),
+
+    reportFailure: (id, reason) =>
+      request(`/freight/${id}/fail`, { method: 'POST', body: JSON.stringify({ reason }) }),
+
+    completeReturn: (id, senderPin) =>
+      request(`/freight/${id}/complete-return`, { method: 'POST', body: JSON.stringify({ senderPin }) }),
   },
 
 
@@ -450,6 +620,204 @@ export const apiClient = {
         method: 'POST',
         body: JSON.stringify({ reason }),
       }),
+
+    /**
+     * Driver Onboarding & Document Verification
+     */
+    getOnboarding: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.serviceCategory) q.set('serviceCategory', params.serviceCategory);
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/driver/onboarding${qs}`);
+    },
+
+    createDraftOnboarding: (body) =>
+      request('/driver/onboarding/draft', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    uploadOnboardingDocument: (body) =>
+      request('/driver/onboarding/documents', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    submitOnboarding: (body = {}) =>
+      request('/driver/onboarding/submit', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    resubmitOnboarding: (body = {}) =>
+      request('/driver/onboarding/resubmit', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    getEligibility: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.requestedServiceKey) q.set('requestedServiceKey', params.requestedServiceKey);
+      if (params.requestedCategory) q.set('requestedCategory', params.requestedCategory);
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/driver/eligibility${qs}`);
+    },
+
+    getAllServicesRegistry: () => request('/driver/onboarding/all-services'),
+
+    getSecurityGate: () => request('/driver/onboarding/security-gate'),
+  },
+
+  // ── Admin Control Plane (Phase 5) ───────────────────────────
+  admin: {
+    /**
+     * GET /api/admin/overview
+     */
+    getOverview: () => request('/admin/overview'),
+
+    /**
+     * GET /api/admin/metrics
+     */
+    getMetrics: () => request('/admin/metrics'),
+
+    /**
+     * GET /api/admin/drivers/pending
+     * @param {{ status?: string, page?: number, limit?: number }} [params]
+     */
+    getPendingDrivers: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.status) q.set('status', params.status);
+      if (params.page) q.set('page', String(params.page));
+      if (params.limit) q.set('limit', String(params.limit));
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/admin/drivers/pending${qs}`);
+    },
+
+    /**
+     * POST /api/admin/drivers/:id/verify
+     * @param {string} id
+     * @param {{ action: 'APPROVE' | 'REJECT', reason?: string }} payload
+     */
+    verifyDriver: (id, payload) =>
+      request(`/admin/drivers/${id}/verify`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+
+    /**
+     * GET /api/admin/rides
+     * @param {{ status?: string, page?: number, limit?: number }} [params]
+     */
+    getRides: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.status) q.set('status', params.status);
+      if (params.page) q.set('page', String(params.page));
+      if (params.limit) q.set('limit', String(params.limit));
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/admin/rides${qs}`);
+    },
+
+    /**
+     * GET /api/admin/audit-logs
+     * @param {{ action?: string, page?: number, limit?: number }} [params]
+     */
+    getAuditLogs: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.action) q.set('action', params.action);
+      if (params.page) q.set('page', String(params.page));
+      if (params.limit) q.set('limit', String(params.limit));
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/admin/audit-logs${qs}`);
+    },
+
+    /**
+     * GET /api/admin/regulatory-readiness
+     */
+    getRegulatoryReadiness: () => request('/admin/regulatory-readiness'),
+
+    /**
+     * Cab & Auto Driver Onboarding Verification Console
+     */
+    getOnboardingApplications: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.serviceCategory) q.set('serviceCategory', params.serviceCategory);
+      if (params.status) q.set('status', params.status);
+      if (params.vehicleNumber) q.set('vehicleNumber', params.vehicleNumber);
+      if (params.search) q.set('search', params.search);
+      if (params.page) q.set('page', String(params.page));
+      if (params.limit) q.set('limit', String(params.limit));
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/admin/onboarding${qs}`);
+    },
+
+    getOnboardingApplicationById: (id) => request(`/admin/onboarding/${id}`),
+
+    assignOnboardingReviewer: (id) =>
+      request(`/admin/onboarding/${id}/assign`, {
+        method: 'POST',
+      }),
+
+    reviewOnboardingDocument: (id, body) =>
+      request(`/admin/onboarding/${id}/document-review`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    reviewOnboardingApplication: (id, body) =>
+      request(`/admin/onboarding/${id}/review`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    getExpiringDocuments: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.daysThreshold) q.set('daysThreshold', String(params.daysThreshold));
+      if (params.serviceCategory) q.set('serviceCategory', params.serviceCategory);
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/admin/onboarding/expiring-documents${qs}`);
+    },
+
+    sweepExpiringDocuments: (body = {}) =>
+      request('/admin/onboarding/sweep-expiries', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    reviewOnboardingService: (id, body) =>
+      request(`/admin/onboarding/${id}/service-review`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    requestOnboardingDocuments: (id, body) =>
+      request(`/admin/onboarding/${id}/request-documents`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    suspendOnboarding: (id, body) =>
+      request(`/admin/onboarding/${id}/suspend`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    getSecurityGate: () => request('/admin/onboarding/security-gate'),
+  },
+
+  // ── Unified 14-Service Public Catalogue (Read-Only) ──────────
+  services: {
+    /**
+     * GET /api/services
+     * Public — returns all 14 services grouped by category with controlled availability.
+     */
+    list: () => request('/services'),
+
+    /**
+     * GET /api/services/:serviceId
+     * Public — returns non-transactional service details by canonical ID or slug.
+     * @param {string} serviceId
+     */
+    getById: (serviceId) => request(`/services/${encodeURIComponent(serviceId)}`),
   },
 
   // ── Future modules (add per phase) ───────────────────────────

@@ -15,6 +15,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiClient } from '../services/apiClient.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { useActiveRide } from '../hooks/useActiveRide.js';
 import RecoveryOptions from '../components/RecoveryOptions.jsx';
 import CancellationModal from '../components/booking/CancellationModal.jsx';
 import { joinRideRoom, onRideStatus } from '../services/socketClient.js';
@@ -39,6 +40,7 @@ const CATEGORY_ICONS = {
 
 function MyRidesPage() {
   const { user } = useAuth();
+  const { activeRide, clearActiveRide } = useActiveRide();
   const navigate = useNavigate();
 
   const [nowTime] = useState(() => Date.now());
@@ -191,6 +193,9 @@ function MyRidesPage() {
     setCancelModalError('');
     try {
       await apiClient.rides.cancel(cancelModalRide.id, reason || 'Cancelled from My Rides history');
+      if (activeRide && String(activeRide.id) === String(cancelModalRide.id)) {
+        clearActiveRide();
+      }
       setActionNotice({
         type: 'success',
         message: `Ride request #${String(cancelModalRide.id).slice(-6).toUpperCase()} cancelled successfully.`,

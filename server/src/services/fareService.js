@@ -227,7 +227,7 @@ export function calculateFareForCategory(category, distanceKm) {
   const durationHours = distance / config.avgSpeedKmh;
   const durationMinutes = Math.max(5, Math.round(durationHours * 60));
 
-  return {
+  const result = {
     category: normCategory,
     name: config.name,
     capacity: config.capacity,
@@ -242,6 +242,20 @@ export function calculateFareForCategory(category, distanceKm) {
       distanceCharge: Math.round(distanceCharge * 100) / 100,
     },
   };
+
+  if (normCategory === VEHICLE_CATEGORIES.AUTO) {
+    result.fareMode = 'INDICATIVE_ESTIMATE_ONLY';
+    result.isPayableFare = false;
+    result.legalNotice =
+      'NON-METER ESTIMATE: MOVEX GPS fare calculation is indicative for passenger planning only and cannot be charged as a payable fare without an RTA-calibrated meter under MPMVR 1994 Rules 106–112.';
+  } else if (normCategory === VEHICLE_CATEGORIES.CAB) {
+    result.fareMode = 'DEMO_COMMERCIAL_ESTIMATE';
+    result.isPayableFare = false;
+    result.legalNotice =
+      'DEMO ESTIMATE: MOVEX Cab commercial operation is gated pending Madhya Pradesh STA aggregator licensing and vehicle permit verification under Sections 66 & 74 of the Motor Vehicles Act, 1988.';
+  }
+
+  return result;
 }
 
 export function validateLocationReferences(loc, fieldName = 'Location') {
@@ -348,10 +362,10 @@ export function getFareEstimates({
   let resolvedServiceMode = 'CITY';
   if (rawMode !== undefined && rawMode !== null) {
     const modeUpper = String(rawMode).trim().toUpperCase();
-    if (!['CITY', 'SMALL_TOWN', 'RURAL'].includes(modeUpper)) {
+    if (!['CITY', 'SMALL_TOWN', 'RURAL', 'INTERCITY', 'CARPOOL'].includes(modeUpper)) {
       const fieldName = serviceAreaType !== undefined ? 'service area type' : 'service mode';
       throw new AppError(
-        `Invalid ${fieldName} '${rawMode}'. Allowed modes: CITY, SMALL_TOWN, RURAL`,
+        `Invalid ${fieldName} '${rawMode}'. Allowed modes: CITY, SMALL_TOWN, RURAL, INTERCITY, CARPOOL`,
         400,
       );
     }

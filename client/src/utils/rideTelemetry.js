@@ -145,11 +145,24 @@ export function normalizeDriverLocation(rawLocation) {
     return null;
   }
 
-  const { latitude, longitude } = rawLocation;
+  const rawLat = rawLocation.latitude !== undefined ? rawLocation.latitude : rawLocation.lat;
+  const rawLon = rawLocation.longitude !== undefined ? rawLocation.longitude : rawLocation.lon;
 
   if (
-    typeof latitude !== 'number' ||
-    typeof longitude !== 'number' ||
+    rawLat === null ||
+    rawLon === null ||
+    rawLat === '' ||
+    rawLon === '' ||
+    typeof rawLat === 'boolean' ||
+    typeof rawLon === 'boolean'
+  ) {
+    return null;
+  }
+
+  const latitude = typeof rawLat === 'number' ? rawLat : Number(rawLat);
+  const longitude = typeof rawLon === 'number' ? rawLon : Number(rawLon);
+
+  if (
     !Number.isFinite(latitude) ||
     !Number.isFinite(longitude) ||
     latitude < -90 ||
@@ -164,6 +177,8 @@ export function normalizeDriverLocation(rawLocation) {
     ...rawLocation,
     latitude,
     longitude,
+    lat: latitude,
+    lon: longitude,
   };
 }
 
@@ -335,4 +350,123 @@ export function resolveEffectiveDriverLocation({ driverLocationState, activeRide
   }
 
   return storedLocation;
+}
+
+/**
+ * Generates sanitized HTML / plain-text content for driver map marker tooltips and popups.
+ * Invariants:
+ *  - Strips all passenger OTP (rideOtp)
+ *  - Strips driver personal phone number and personal home address
+ *  - Displays operational vehicle info (category, make/model, masked plate)
+ *  - Explicitly tags DEMO/Simulated telemetry when isDemoMode or simulation flag is active
+ *
+ * @param {object} params
+ * @param {object|null} [params.driver] - Driver object or profile
+ * @param {object|null} [params.assignedVehicle] - Vehicle details
+ * @param {object|null} [params.driverLocation] - Driver coordinates & telemetry
+ * @param {boolean} [params.isStale=false] - Whether GPS signal is stale
+ * @param {boolean} [params.isDemoMode=true] - Whether platform is in DEMO_MODE or simulated
+ * @returns {string} Sanitized HTML tooltip content
+ */
+export function formatDriverMapTooltip({
+  driver = null,
+  assignedVehicle = null,
+  driverLocation = null,
+  isStale = false,
+  isDemoMode = true,
+} = {}) {
+  const driverName = driver?.name || driver?.firstName || 'Assigned Driver';
+  const vehicleName = assignedVehicle?.model || assignedVehicle?.make || 'Fleet Vehicle';
+  const rawReg = assignedVehicle?.plateNumber || assignedVehicle?.registrationNumber || '';
+  let maskedReg = '';
+  if (rawReg && typeof rawReg === 'string') {
+    const clean = rawReg.trim();
+    const match = clean.match(/^([A-Za-z]{2}[-\s]?\d{2})[-\s]?[A-Za-z0-9\s-]+?([A-Za-z0-9]{4})$/);
+    if (match) {
+      maskedReg = `${match[1]}-••-${match[2]}`;
+    } else if (clean.length >= 8) {
+      maskedReg = `${clean.slice(0, 5)}-••-${clean.slice(-4)}`;
+    } else {
+      maskedReg = clean;
+    }
+  }
+
+  const statusLabel = isStale ? '⚠️ Signal Stale (>45s)' : '🟢 Active Signal';
+  const demoBadge = isDemoMode
+    ? '<div style="font-size:10px;color:#d97706;font-weight:700;margin-top:2px;">[DEMO / SIMULATED TELEMETRY]</div>'
+    : '';
+
+  const timeLabel = driverLocation?.updatedAt
+    ? new Date(driverLocation.updatedAt).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : 'Live';
+
+  return `
+    <div style="font-family:sans-serif;font-size:12px;line-height:1.4;min-width:140px;">
+      <div style="font-weight:700;color:#1e293b;font-size:13px;">${driverName}</div>
+      <div style="color:#475569;">${vehicleName}${maskedReg ? ` • ${maskedReg}` : ''}</div>
+      <div style="margin-top:4px;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:${isStale ? '#b45309' : '#047857'};">
+        <span>${statusLabel}</span>
+        <span style="color:#64748b;font-weight:400;">(${timeLabel})</span>
+      </div>
+      ${demoBadge}
+    </div>
+  `.trim();
+}
+
+/**
+ * Resolves the active approach polyline endpoints based on ride status and telemetry freshness.
+ * - ACCEPTED or ARRIVING: Driver -> Pickup
+ * - IN_PROGRESS: Driver -> Destination
+ * - Other states: null
+ *
+ * @param {object} params
+ * @param {string} params.status - Ride lifecycle status
+ * @param {object|null} params.driverCoords - Normalized driver coordinates
+ * @param {object|null} params.pickupCoords - Normalized pickup coordinates
+ * @param {object|null} params.destCoords - Normalized destination coordinates
+ * @returns {Array<[number, number]>|null} Array of [lat, lon] tuples or null
+ */
+export function resolveTrackingPolyline({ status, driverCoords, pickupCoords, destCoords }) {
+  if (!driverCoords) {
+    return null;
+  }
+
+  const dLat = driverCoords.lat !== undefined ? driverCoords.lat : driverCoords.latitude;
+  const dLon = driverCoords.lon !== undefined ? driverCoords.lon : driverCoords.longitude;
+
+  if (dLat == null || dLon == null || !Number.isFinite(dLat) || !Number.isFinite(dLon)) {
+    return null;
+  }
+
+  if (status === 'ACCEPTED' || status === 'ARRIVING') {
+    if (!pickupCoords) return null;
+    const pLat = pickupCoords.lat !== undefined ? pickupCoords.lat : pickupCoords.latitude;
+    const pLon = pickupCoords.lon !== undefined ? pickupCoords.lon : pickupCoords.longitude;
+    if (pLat == null || pLon == null || !Number.isFinite(pLat) || !Number.isFinite(pLon)) {
+      return null;
+    }
+    return [
+      [dLat, dLon],
+      [pLat, pLon],
+    ];
+  }
+
+  if (status === 'IN_PROGRESS') {
+    if (!destCoords) return null;
+    const destLat = destCoords.lat !== undefined ? destCoords.lat : destCoords.latitude;
+    const destLon = destCoords.lon !== undefined ? destCoords.lon : destCoords.longitude;
+    if (destLat == null || destLon == null || !Number.isFinite(destLat) || !Number.isFinite(destLon)) {
+      return null;
+    }
+    return [
+      [dLat, dLon],
+      [destLat, destLon],
+    ];
+  }
+
+  return null;
 }
