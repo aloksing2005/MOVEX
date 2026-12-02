@@ -46,6 +46,20 @@ export function errorHandler(err, req, res, _next) {
     message = `An account with this ${field} already exists.`;
   }
 
+  // ── Body-parser: Malformed JSON syntax error ─────────────────
+  if (err instanceof SyntaxError && (err.status === 400 || statusCode === 400) && 'body' in err) {
+    statusCode = 400;
+    message = 'Invalid JSON payload format.';
+    err.code = 'ERR_MALFORMED_JSON';
+  }
+
+  // ── Body-parser: Payload too large (entity.too.large) ────────
+  if (err.type === 'entity.too.large' || statusCode === 413) {
+    statusCode = 413;
+    message = 'Request payload exceeds the maximum permitted size limit (100kb).';
+    err.code = 'ERR_PAYLOAD_TOO_LARGE';
+  }
+
   // Avoid leaking stack traces in production
   const payload = {
     success: false,

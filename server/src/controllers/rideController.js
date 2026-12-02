@@ -12,9 +12,23 @@ import {
   getRideById,
   cancelRideRequest,
   transitionRideToMatching,
+  recoverRideOtp,
+  reserveCarpoolSeat,
+  cancelCarpoolReservation,
 } from '../services/rideService.js';
+import { getServiceDefinition } from '../config/serviceCatalog.js';
+import {
+  assertServiceBookingAllowed,
+  getServiceAvailability,
+  resolveCanonicalServiceId,
+} from '../config/serviceAvailability.js';
+import {
+  calculateServiceFare,
+  getServicePortfolioOverview,
+} from '../services/serviceCatalogService.js';
 import { AppError } from '../utils/AppError.js';
 import { config } from '../config/env.js';
+import { validateRideRegulatoryGates } from '../services/regulatorySafetyService.js';
 
 /**
  * Validates and resolves top-level vs nested location references,
@@ -106,6 +120,28 @@ function resolveLocationReferences({
  */
 export async function estimateRide(req, res, next) {
   try {
+    const headers = req.headers || {};
+    const query = req.query || {};
+    const body = req.body || {};
+
+    // Perimeter Security: Block client-supplied test isolation fields or commercial flags
+    if (
+      body.isTestRide !== undefined ||
+      body.isCommercial !== undefined ||
+      query.isTestRide !== undefined ||
+      query['is-test-ride'] !== undefined ||
+      query['x-test-ride'] !== undefined ||
+      query.isCommercial !== undefined ||
+      headers['x-test-ride'] !== undefined ||
+      headers['is-test-ride'] !== undefined
+    ) {
+      throw new AppError(
+        'Setting test dispatch isolation fields or commercial override flags directly is not permitted.',
+        403,
+        'ERR_FORBIDDEN_PARAMETER',
+      );
+    }
+
     const {
       pickup,
       destination,
@@ -119,6 +155,14 @@ export async function estimateRide(req, res, next) {
       pickupLandmark,
       pickupInstructions,
       destLandmark,
+      serviceId,
+      weightKg,
+      seatsRequested,
+      helpersCount,
+      floorsWithoutLift,
+      isOneWay,
+      isNightTime,
+      fragile,
     } = req.body;
 
     const { resolvedPickup, resolvedDestination } = resolveLocationReferences({
@@ -141,6 +185,21 @@ export async function estimateRide(req, res, next) {
       scheduledPickupTime,
     });
 
+    if (serviceId) {
+      const specializedFare = calculateServiceFare(serviceId, {
+        distanceKm: estimates.estimatedDistance,
+        durationMinutes: estimates.estimatedDuration,
+        weightKg,
+        seatsRequested,
+        helpersCount,
+        floorsWithoutLift,
+        isOneWay: isOneWay !== undefined ? Boolean(isOneWay) : true,
+        isNightTime: isNightTime !== undefined ? Boolean(isNightTime) : false,
+        fragile: Boolean(fragile),
+      });
+      estimates.serviceCatalogEstimate = specializedFare;
+    }
+
     res.status(200).json({
       success: true,
       message: 'Fare estimate calculated',
@@ -159,9 +218,30 @@ export async function estimateRide(req, res, next) {
  */
 export async function createRide(req, res, next) {
   try {
-    // Phase 8.41 Security Boundary: Untrusted passenger requests cannot set test dispatch fields
-    if (req.body?.isTestRide !== undefined || req.body?.targetDriver !== undefined) {
-      throw new AppError('Setting test dispatch isolation fields directly is not permitted.', 403);
+    const headers = req.headers || {};
+    const query = req.query || {};
+    const body = req.body || {};
+
+    // Phase 8.41 & Security Milestone: Untrusted client requests cannot set test dispatch fields or commercial override flags
+    const hasForbiddenField =
+      body.isTestRide !== undefined ||
+      body.targetDriver !== undefined ||
+      body.isCommercial !== undefined ||
+      query.isTestRide !== undefined ||
+      query['is-test-ride'] !== undefined ||
+      query['x-test-ride'] !== undefined ||
+      query.targetDriver !== undefined ||
+      query.isCommercial !== undefined ||
+      headers['x-test-ride'] !== undefined ||
+      headers['is-test-ride'] !== undefined ||
+      headers['x-target-driver'] !== undefined;
+
+    if (hasForbiddenField) {
+      throw new AppError(
+        'Setting test dispatch isolation fields directly is not permitted.',
+        403,
+        'ERR_FORBIDDEN_PARAMETER',
+      );
     }
 
     // Phase 8.57 Demo Gate: Block public ride booking in demo mode
@@ -172,6 +252,25 @@ export async function createRide(req, res, next) {
         'ERR_DEMO_MODE_PUBLIC_RIDES_DISABLED'
       );
     }
+
+    // Controlled Service Availability Gate: Block disabled/Coming Soon services independent of UI labels
+    assertServiceBookingAllowed({
+      serviceId: req.body?.serviceId,
+      vehicleCategory: req.body?.vehicleCategory,
+      channel: 'POST /api/rides',
+    });
+
+    // Regulatory Safety Gate: Block commercial public booking if service is not commercially active
+    validateRideRegulatoryGates({
+      serviceId: req.body?.serviceId,
+      vehicleCategory: req.body?.vehicleCategory,
+      pickup: req.body?.pickup,
+      destination: req.body?.destination,
+      isTestRide: false,
+      isCommercial: true,
+      requestedFareMode: req.body?.preferences?.fareMode,
+      actor: req.user?.email || req.user?.id || 'PASSENGER',
+    });
 
     const {
       pickup,
@@ -188,6 +287,11 @@ export async function createRide(req, res, next) {
       pickupLandmark,
       pickupInstructions,
       destLandmark,
+      preferences,
+      serviceId,
+      eRickshawDetails,
+      intercityDetails,
+      carpoolDetails,
     } = req.body;
 
     const { resolvedPickup, resolvedDestination } = resolveLocationReferences({
@@ -211,6 +315,11 @@ export async function createRide(req, res, next) {
       serviceAreaType,
       bookingType,
       scheduledPickupTime,
+      preferences,
+      serviceId,
+      eRickshawDetails,
+      intercityDetails,
+      carpoolDetails,
     });
 
     res.status(201).json({
@@ -343,3 +452,133 @@ export async function triggerRecovery(req, res, next) {
     next(error);
   }
 }
+
+/**
+ * GET /api/rides/services
+ * Public — returns the full 14-service mobility and logistics portfolio.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export function getServiceCatalogList(req, res, next) {
+  try {
+    const portfolio = getServicePortfolioOverview();
+    res.status(200).json({
+      success: true,
+      message: 'Service catalog retrieved successfully',
+      count: portfolio.length,
+      data: portfolio,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/rides/services/:serviceId
+ * Public — returns comprehensive operational and tariff specifications for a specific service.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export function getServiceCatalogDetail(req, res, next) {
+  try {
+    const { serviceId } = req.params;
+    const canonicalId = resolveCanonicalServiceId(serviceId) || serviceId;
+    const service = getServiceDefinition(canonicalId);
+    if (!service) {
+      throw new AppError(`Unknown service identifier '${serviceId}'.`, 404, 'ERR_SERVICE_NOT_FOUND');
+    }
+    const availability = getServiceAvailability(canonicalId);
+    res.status(200).json({
+      success: true,
+      message: 'Service details retrieved successfully',
+      data: {
+        ...service,
+        slug: availability?.slug || null,
+        category: availability?.category || null,
+        rolloutPhase: availability?.rolloutPhase || null,
+        availabilityLabel: availability?.availabilityLabel || null,
+        bookingEnabled: Boolean(availability?.bookingEnabled),
+        dispatchEnabled: Boolean(availability?.dispatchEnabled),
+        paymentEnabled: Boolean(availability?.paymentEnabled),
+        restrictedSyntheticDemoEnabled: Boolean(availability?.restrictedSyntheticDemoEnabled),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/rides/:id/recover-otp
+ * Protected — recovers and refreshes ride OTP, clearing temporary lockouts.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function recoverOtp(req, res, next) {
+  try {
+    const { id } = req.params;
+    const ride = await recoverRideOtp(id, req.user.id);
+    res.status(200).json({
+      success: true,
+      message: 'Ride OTP refreshed successfully and temporary lockout cleared.',
+      data: { ride },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/rides/:id/carpool/reserve
+ * Protected — reserves seats in an active carpool ride.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function reserveCarpool(req, res, next) {
+  try {
+    if (config.demoMode) {
+      throw new AppError(
+        'Public carpooling reservation is disabled in demonstration mode.',
+        403,
+        'ERR_DEMO_MODE_PUBLIC_RIDES_DISABLED',
+      );
+    }
+
+    assertServiceBookingAllowed({
+      serviceId: 'CARPOOLING',
+      channel: 'POST /api/rides/:id/carpool/reserve',
+    });
+
+    const { id } = req.params;
+    const { seats } = req.body || {};
+    const ride = await reserveCarpoolSeat(id, req.user.id, { seats });
+    res.status(200).json({
+      success: true,
+      message: 'Carpool seat reserved successfully.',
+      data: { ride },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/rides/:id/carpool/cancel
+ * Protected — cancels a passenger's seat reservation in a carpool ride.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function cancelCarpool(req, res, next) {
+  try {
+    const { id } = req.params;
+    const ride = await cancelCarpoolReservation(id, req.user.id);
+    res.status(200).json({
+      success: true,
+      message: 'Carpool reservation cancelled successfully and seats released.',
+      data: { ride },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+

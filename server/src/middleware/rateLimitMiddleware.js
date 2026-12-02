@@ -109,3 +109,35 @@ export const driverLocationRateLimiter = rateLimit({
   ),
 });
 
+/**
+ * Rate limiter for POST /api/rides/estimate
+ * Protects public fare calculation engine from automated scraping and DoS.
+ * Default: 30 requests per 1-minute window in production (120 in dev/test).
+ */
+export const fareEstimateRateLimiter = rateLimit({
+  windowMs: config.rateLimit.fareEstimateWindowMs,
+  limit: config.rateLimit.fareEstimateMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many fare estimate requests from this IP address. Please try again after 1 minute.',
+  handler: createRateLimitHandler(
+    'Too many fare estimate requests from this IP address. Please try again after 1 minute.',
+  ),
+});
+
+/**
+ * Rate limiter for /api/admin/* control plane endpoints
+ * Protects administrative APIs against brute-force or high-frequency polling.
+ * Default: 60 requests per 15-minute window in production (200 in dev/test).
+ */
+export const adminRateLimiter = rateLimit({
+  windowMs: config.rateLimit.adminWindowMs,
+  limit: config.rateLimit.adminMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many admin requests from this IP address. Please try again after 15 minutes.',
+  handler: createRateLimitHandler(
+    'Too many admin requests from this IP address. Please try again after 15 minutes.',
+  ),
+});
+

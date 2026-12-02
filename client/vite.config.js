@@ -10,6 +10,7 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
+    allowedHosts: true,
     proxy: {
       // Proxy /api requests to the Express backend during development.
       // This avoids CORS issues and keeps requests to the same origin.
@@ -20,7 +21,8 @@ export default defineConfig({
     },
   },
   preview: {
-    port: 4173,
+    port: 5173,
+    allowedHosts: true,
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

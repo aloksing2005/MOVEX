@@ -11,12 +11,13 @@
 
 import { useState, useEffect } from 'react';
 
-const BANGALORE_PRESETS = [
-  { name: 'Indiranagar', lat: 12.9784, lon: 77.6408 },
-  { name: 'MG Road / Trinity', lat: 12.9733, lon: 77.6205 },
-  { name: 'Domlur / Inner Ring', lat: 12.9750, lon: 77.6350 },
-  { name: 'Koramangala 5th Block', lat: 12.9352, lon: 77.6245 },
-  { name: 'Whitefield ITPL', lat: 12.9698, lon: 77.7499 },
+const INDORE_PRESETS = [
+  { name: 'Indore Railway Station', lat: 22.7196, lon: 75.8648 },
+  { name: 'Rajwada Palace', lat: 22.7186, lon: 75.8577 },
+  { name: 'Vijay Nagar Square', lat: 22.7533, lon: 75.8937 },
+  { name: 'Bhanwarkuan Square', lat: 22.6926, lon: 75.8676 },
+  { name: 'Palasia Square', lat: 22.7244, lon: 75.8839 },
+  { name: 'Chappan Dukan', lat: 22.7240, lon: 75.8770 },
 ];
 
 const isDev = Boolean(
@@ -319,7 +320,7 @@ function DriverGpsCard({
                 Preset Hotspots:
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                {BANGALORE_PRESETS.map((p) => (
+                {INDORE_PRESETS.map((p) => (
                   <button
                     key={p.name}
                     type="button"
@@ -353,7 +354,7 @@ function DriverGpsCard({
                     type="text"
                     value={customLat}
                     onChange={(e) => onChangeLat(e.target.value)}
-                    placeholder="12.9733"
+                    placeholder="22.7196"
                     style={{
                       width: '100%',
                       padding: '0.5rem 0.65rem',
@@ -375,7 +376,7 @@ function DriverGpsCard({
                     type="text"
                     value={customLon}
                     onChange={(e) => onChangeLon(e.target.value)}
-                    placeholder="77.6205"
+                    placeholder="75.8577"
                     style={{
                       width: '100%',
                       padding: '0.5rem 0.65rem',

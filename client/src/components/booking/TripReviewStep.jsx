@@ -25,6 +25,9 @@ function getTodayDateString() {
 
 function TripReviewStep({
   serviceType = 'RIDE',
+  passengerCount = 1,
+  carpoolingDetails = null,
+  intercityDetails = null,
   parcelDetails = null,
   shiftingDetails = null,
   pickupAddress,
@@ -50,37 +53,33 @@ function TripReviewStep({
 }) {
   const [minDate] = useState(getTodayDateString);
 
-  const selectedVehicle = estimates?.selected || estimates?.estimates?.[category];
-  const vehicleName =
-    category === 'BIKE'
-      ? 'MOVEX Bike'
-      : category === 'AUTO'
-      ? 'MOVEX Auto'
-      : category === 'E_RICKSHAW'
-      ? 'MOVEX E-Rickshaw'
-      : category === 'MINI_TRUCK'
-      ? 'MOVEX Mini Truck'
-      : 'MOVEX Car';
-  const vehicleIcon =
-    category === 'BIKE'
-      ? '🛵'
-      : category === 'AUTO'
-      ? '🛺'
-      : category === 'E_RICKSHAW'
-      ? '🛺⚡'
-      : category === 'MINI_TRUCK'
-      ? '🚚'
-      : '🚗';
-  const vehicleCapacity =
-    category === 'BIKE'
-      ? '1 Passenger / Parcel'
-      : category === 'AUTO'
-      ? 'Up to 3 Passengers'
-      : category === 'E_RICKSHAW'
-      ? 'Up to 4 Passengers / Parcel'
-      : category === 'MINI_TRUCK'
-      ? 'Room Shifting & Cargo'
-      : 'Up to 4 Passengers';
+  const selectedVehicle = estimates?.estimates?.[category] || estimates?.selected;
+  const VEHICLE_CONFIGS = {
+    CAB: { name: 'MOVEX Car / Cab', icon: '🚗', capacity: 'Up to 4 Passengers', sector: 'Passenger Mobility' },
+    BIKE: { name: 'MOVEX Bike Taxi', icon: '🏍️', capacity: '1 Passenger', sector: 'Passenger Mobility' },
+    SCOOTER: { name: 'MOVEX Scooter Taxi', icon: '🛵', capacity: '1 Passenger', sector: 'Passenger Mobility' },
+    AUTO: { name: 'MOVEX Auto', icon: '🛺', capacity: 'Up to 3 Passengers', sector: 'Passenger Mobility' },
+    E_RICKSHAW: { name: 'MOVEX E-Rickshaw', icon: '⚡🛺', capacity: 'Up to 4 Passengers', sector: 'Passenger Mobility' },
+    INTERCITY_CAB: { name: 'MOVEX Intercity Cab', icon: '🛣️', capacity: 'Up to 4 Passengers', sector: 'Passenger Mobility' },
+    CARPOOL: { name: 'MOVEX Carpooling', icon: '🤝', capacity: '1–3 Seats', sector: 'Passenger Mobility' },
+    PARCEL_BIKE: { name: 'MOVEX Bike Parcel', icon: '📦', capacity: 'Up to 5 kg', sector: 'Hyperlocal Parcel' },
+    PARCEL_SCOOTER: { name: 'MOVEX Scooter Parcel', icon: '🛍️', capacity: 'Up to 10 kg', sector: 'Hyperlocal Parcel' },
+    PARCEL_E_CART: { name: 'MOVEX E-Cart Goods', icon: '🔋🛒', capacity: 'Up to 250 kg', sector: 'Hyperlocal Goods' },
+    MINI_TRUCK: { name: 'MOVEX Mini Truck', icon: '🚐', capacity: 'Up to 750 kg', sector: 'Freight & Shifting' },
+    PICKUP_TRUCK: { name: 'MOVEX Pickup Truck', icon: '🛻', capacity: 'Up to 1,500 kg', sector: 'Freight Logistics' },
+    GOODS_TRUCK: { name: 'MOVEX Goods Truck', icon: '🚚', capacity: 'Up to 9,000 kg', sector: 'Commercial Freight' },
+    INTERCITY_LOGISTICS: { name: 'MOVEX Intercity Logistics', icon: '🚛', capacity: 'Up to 16,000 kg', sector: 'Long-Haul Freight' },
+  };
+
+  const vehicleCfg = VEHICLE_CONFIGS[category] || {
+    name: `MOVEX ${category}`,
+    icon: '🚗',
+    capacity: 'Standard Transit',
+    sector: 'Multi-Modal Mobility',
+  };
+  const vehicleName = vehicleCfg.name;
+  const vehicleIcon = vehicleCfg.icon;
+  const vehicleCapacity = vehicleCfg.capacity;
 
   const isTruckOverLimit =
     serviceType === 'PARCEL' &&
@@ -132,6 +131,29 @@ function TripReviewStep({
         <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
           Confirm your journey details and choose immediate pickup or schedule for later.
         </p>
+      </div>
+
+      {/* Controlled Demo Notice Banner */}
+      <div
+        id="demo-mode-notice-banner"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.65rem',
+          padding: '0.85rem 1.15rem',
+          backgroundColor: '#eff6ff',
+          border: '1.5px solid #bfdbfe',
+          borderRadius: 'var(--radius-md)',
+          marginBottom: '1.5rem',
+          fontSize: '0.84rem',
+          color: '#1e40af',
+          lineHeight: 1.5,
+        }}
+      >
+        <span style={{ fontSize: '1.3rem' }}>ℹ️</span>
+        <div>
+          <strong>Controlled Simulation Mode (`DEMO_MODE=true`):</strong> Live commercial booking, live driver dispatch, and payment processing are disabled across all 14 services. This request is processed in an isolated demonstration sandbox to evaluate full end-to-end trip software workflows.
+        </div>
       </div>
 
       {submitError && (
@@ -577,10 +599,101 @@ function TripReviewStep({
             <div style={{ marginTop: '0.5rem', fontSize: '0.74rem', color: 'var(--color-brand-primary)' }}>
               🔒 Privacy Protected: Contact mobile numbers are disclosed exclusively to your assigned delivery partner.
             </div>
+            <div style={{ marginTop: '0.4rem', fontSize: '0.74rem', color: '#166534' }}>
+              ✓ Dual-PIN Protection Active: 4-digit pickup PIN and 4-digit delivery OTP enforced.
+            </div>
           </div>
         )}
 
-        {/* Room Shifting Review Details Block */}
+        {/* Passenger Rides Review Details Block */}
+        {serviceType === 'RIDE' && category !== 'CARPOOL' && category !== 'INTERCITY_CAB' && (
+          <div
+            style={{
+              padding: '0.75rem 1.25rem',
+              backgroundColor: '#f8fafc',
+              borderTop: '1px solid var(--color-brand-border)',
+              fontSize: '0.82rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            <span>👥</span>
+            <span>
+              Passenger Count: <strong>{passengerCount} Traveler{passengerCount > 1 ? 's' : ''}</strong> ({vehicleCapacity})
+            </span>
+          </div>
+        )}
+
+        {/* Carpooling Review Details Block */}
+        {category === 'CARPOOL' && carpoolingDetails && (
+          <div
+            style={{
+              padding: '1rem 1.25rem',
+              backgroundColor: '#f0fdf4',
+              borderTop: '1px solid #bbf7d0',
+              fontSize: '0.82rem',
+            }}
+          >
+            <div style={{ fontWeight: '700', color: '#166534', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span>🤝</span>
+              <span>Carpooling Commuter Schedule & Cost-Sharing</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.65rem', marginBottom: '0.5rem' }}>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Corridor: </span>
+                <strong style={{ color: '#166534' }}>{carpoolingDetails.commuterCorridor}</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Seats Requested: </span>
+                <strong>{carpoolingDetails.seatsRequested} Seat(s)</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Cost Cap: </span>
+                <strong style={{ color: '#15803d' }}>Max ₹5/km/seat</strong>
+              </div>
+            </div>
+            <div style={{ fontSize: '0.74rem', color: '#15803d' }}>
+              ✓ Non-commercial commuter cost-sharing declared under Motor Vehicle Aggregator Guidelines 2020.
+            </div>
+          </div>
+        )}
+
+        {/* Intercity Highway Travel Review Block */}
+        {(category === 'INTERCITY_CAB' || category === 'INTERCITY_LOGISTICS') && intercityDetails && (
+          <div
+            style={{
+              padding: '1rem 1.25rem',
+              backgroundColor: '#eff6ff',
+              borderTop: '1px solid #bfdbfe',
+              fontSize: '0.82rem',
+            }}
+          >
+            <div style={{ fontWeight: '700', color: '#1e40af', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span>🛣️</span>
+              <span>Intercity Highway Transit Details</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.65rem', marginBottom: '0.4rem' }}>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Origin: </span>
+                <strong style={{ color: '#1e40af' }}>{intercityDetails.originCity || 'Indore'}</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Destination: </span>
+                <strong style={{ color: '#1e40af' }}>{intercityDetails.destCity || 'Bhopal'}</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Trip Type: </span>
+                <strong>{intercityDetails.tripType === 'ROUND_TRIP' ? 'Round-Trip' : 'One-Way'}</strong>
+              </div>
+            </div>
+            <div style={{ fontSize: '0.74rem', color: '#1d4ed8' }}>
+              ✓ Includes standard regional highway transit simulation with estimated toll checkpoints.
+            </div>
+          </div>
+        )}
+
+        {/* Room Shifting & Freight Review Details Block */}
         {serviceType === 'ROOM_SHIFTING' && shiftingDetails && (
           <div
             style={{
@@ -592,12 +705,12 @@ function TripReviewStep({
           >
             <div style={{ fontWeight: '700', color: 'var(--color-text-primary)', marginBottom: '0.65rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <span>🚚</span>
-              <span>Room Shifting Scope & Access</span>
+              <span>Freight & Shifting Scope</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', marginBottom: '0.65rem' }}>
               <div>
-                <span style={{ color: 'var(--color-text-muted)' }}>House Size: </span>
-                <strong style={{ color: 'var(--color-text-primary)' }}>{shiftingDetails.shiftingType} (Mini Truck)</strong>
+                <span style={{ color: 'var(--color-text-muted)' }}>Cargo Scope: </span>
+                <strong style={{ color: 'var(--color-text-primary)' }}>{shiftingDetails.shiftingType} ({vehicleName})</strong>
               </div>
               <div>
                 <span style={{ color: 'var(--color-text-muted)' }}>Pickup: </span>
@@ -607,6 +720,16 @@ function TripReviewStep({
                 <span style={{ color: 'var(--color-text-muted)' }}>Delivery: </span>
                 <strong>Floor {shiftingDetails.deliveryFloor}</strong> ({shiftingDetails.deliveryHasLift ? 'Lift available' : 'No lift'})
               </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>Labor Crew: </span>
+                <strong>{shiftingDetails.laborHelpersCount || 0} Helper(s)</strong>
+              </div>
+              {shiftingDetails.ewayBillNumber && (
+                <div>
+                  <span style={{ color: 'var(--color-text-muted)' }}>E-Way Bill: </span>
+                  <strong>{shiftingDetails.ewayBillNumber}</strong>
+                </div>
+              )}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginBottom: '0.65rem' }}>
               <div>
@@ -757,18 +880,14 @@ function TripReviewStep({
           {submitting ? (
             <>
               <span className="spinner-sm" aria-hidden="true" />
-              <span>Processing Booking…</span>
+              <span>Processing Simulation…</span>
             </>
           ) : isTruckOverLimit ? (
             'Distance Exceeds 50 km Limit'
-          ) : serviceType === 'PARCEL' ? (
-            bookingType === 'SCHEDULED' ? 'Confirm & Schedule Parcel Delivery' : 'Confirm & Request Parcel Delivery'
-          ) : serviceType === 'ROOM_SHIFTING' ? (
-            bookingType === 'SCHEDULED' ? 'Confirm & Schedule Room Shifting' : 'Confirm & Request Room Shifting'
           ) : bookingType === 'SCHEDULED' ? (
-            `Confirm & Schedule ${category}`
+            `Confirm Scheduled ${vehicleName} in Simulation Mode →`
           ) : (
-            `Confirm & Request ${category} Now`
+            `Confirm ${vehicleName} in Controlled Simulation Mode →`
           )}
         </button>
       </div>

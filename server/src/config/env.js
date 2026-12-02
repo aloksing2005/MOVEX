@@ -215,7 +215,9 @@ export const config = {
   mongoUri: process.env.MONGODB_URI || '',
 
   // ── JWT ───────────────────────────────────────────────────────
-  jwtSecret: process.env.JWT_SECRET || '',
+  jwtSecret:
+    process.env.JWT_SECRET ||
+    (nodeEnv === 'test' ? 'movex_test_jwt_secret_for_harness_32ch' : ''),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
 
   // ── CORS & Client URLs ────────────────────────────────────────
@@ -262,6 +264,26 @@ export const config = {
       driverLocationMaxResolved.val,
       isProduction ? 60 : 120,
       driverLocationMaxResolved.name,
+    ),
+    fareEstimateWindowMs: parsePositiveInt(
+      process.env.FARE_ESTIMATE_RATE_LIMIT_WINDOW_MS,
+      60 * 1000,
+      'FARE_ESTIMATE_RATE_LIMIT_WINDOW_MS',
+    ),
+    fareEstimateMax: parsePositiveInt(
+      process.env.FARE_ESTIMATE_RATE_LIMIT_MAX,
+      isProduction ? 30 : 120,
+      'FARE_ESTIMATE_RATE_LIMIT_MAX',
+    ),
+    adminWindowMs: parsePositiveInt(
+      process.env.ADMIN_RATE_LIMIT_WINDOW_MS,
+      15 * 60 * 1000,
+      'ADMIN_RATE_LIMIT_WINDOW_MS',
+    ),
+    adminMax: parsePositiveInt(
+      process.env.ADMIN_RATE_LIMIT_MAX,
+      isProduction ? 60 : 200,
+      'ADMIN_RATE_LIMIT_MAX',
     ),
   },
 

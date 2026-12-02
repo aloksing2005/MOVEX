@@ -14,7 +14,8 @@ function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const from = location.state?.from?.pathname || '/dashboard';
+  const from = location.state?.from?.pathname || location.state?.returnTo || '/dashboard';
+  const notice = location.state?.notice;
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -57,12 +58,18 @@ function LoginPage() {
         navigate('/driver/dashboard', { replace: true });
       } else {
         const fromLoc = location.state?.from;
+        const returnTo = location.state?.returnTo;
+        const bookingState = location.state?.bookingState;
+
         if (fromLoc && typeof fromLoc === 'object' && fromLoc.pathname) {
-          const dest = fromLoc.pathname === '/dashboard' || fromLoc.pathname === '/login' ? '/rides/book' : fromLoc.pathname;
-          navigate(dest, { replace: true, state: fromLoc.state });
+          const dest = fromLoc.pathname === '/dashboard' || fromLoc.pathname === '/login' ? '/book-ride' : fromLoc.pathname;
+          navigate(dest, { replace: true, state: fromLoc.state || (bookingState ? bookingState : undefined) });
+        } else if (returnTo) {
+          const dest = returnTo === '/dashboard' || returnTo === '/login' ? '/book-ride' : returnTo;
+          navigate(dest, { replace: true, state: bookingState || undefined });
         } else {
-          const dest = from === '/dashboard' || from === '/login' ? '/rides/book' : from;
-          navigate(dest, { replace: true });
+          const dest = from === '/dashboard' || from === '/login' ? '/book-ride' : from;
+          navigate(dest, { replace: true, state: bookingState || undefined });
         }
       }
     } catch (err) {
@@ -155,9 +162,43 @@ function LoginPage() {
               color: '#ff8080',
               fontSize: '0.875rem',
               marginBottom: '1.25rem',
+              lineHeight: 1.5,
             }}
           >
-            {apiError}
+            <div>{apiError}</div>
+            {/driver|onboarding|statutory|approval/i.test(apiError) && (
+              <div style={{ marginTop: '0.5rem' }}>
+                <Link
+                  to="/driver/register"
+                  style={{ color: '#38bdf8', textDecoration: 'underline', fontSize: '0.8125rem', fontWeight: 600 }}
+                >
+                  View Driver Partner Registration &amp; Status Portal →
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Simulation Redirection Notice */}
+        {notice && !apiError && (
+          <div
+            id="login-simulation-notice"
+            style={{
+              padding: '0.75rem 1rem',
+              background: 'rgba(13, 148, 136, 0.12)',
+              border: '1px solid rgba(13, 148, 136, 0.35)',
+              borderRadius: 'var(--radius-md)',
+              color: '#2dd4bf',
+              fontSize: '0.85rem',
+              marginBottom: '1.25rem',
+              lineHeight: 1.4,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            <span>💡</span>
+            <span>{notice}</span>
           </div>
         )}
 

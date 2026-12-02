@@ -12,6 +12,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { apiClient } from '../services/apiClient.js';
 import {
@@ -38,6 +39,23 @@ const isDev = Boolean(
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV) ||
     (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true')
 );
+
+const ALL_14_SERVICES_LIST = [
+  { id: 'CAR_CAB', name: 'Car / Cab', icon: '🚗', sector: 'Passenger Mobility', cat: 'CAB' },
+  { id: 'BIKE_TAXI', name: 'Bike Taxi', icon: '🏍️', sector: 'Passenger Mobility', cat: 'BIKE' },
+  { id: 'SCOOTER_TAXI', name: 'Scooter Taxi', icon: '🛵', sector: 'Passenger Mobility', cat: 'SCOOTER' },
+  { id: 'AUTO_RICKSHAW', name: 'Auto-Rickshaw', icon: '🛺', sector: 'Passenger Mobility', cat: 'AUTO' },
+  { id: 'E_RICKSHAW', name: 'E-Rickshaw', icon: '⚡🛺', sector: 'Passenger Mobility', cat: 'E_RICKSHAW' },
+  { id: 'INTERCITY_CAB', name: 'Intercity Cab', icon: '🛣️', sector: 'Passenger Mobility', cat: 'INTERCITY_CAB' },
+  { id: 'CARPOOLING', name: 'Carpooling', icon: '🤝', sector: 'Passenger Mobility', cat: 'CARPOOL' },
+  { id: 'BIKE_PARCEL', name: 'Bike Parcel', icon: '📦', sector: 'Hyperlocal Parcel', cat: 'PARCEL_BIKE' },
+  { id: 'SCOOTER_PARCEL', name: 'Scooter Parcel', icon: '🛍️', sector: 'Hyperlocal Parcel', cat: 'PARCEL_SCOOTER' },
+  { id: 'E_CART_GOODS', name: 'E-Cart Goods', icon: '🔋🛒', sector: 'Hyperlocal Parcel', cat: 'PARCEL_E_CART' },
+  { id: 'MINI_TRUCK', name: 'Mini Truck', icon: '🚐', sector: 'Commercial Freight', cat: 'MINI_TRUCK' },
+  { id: 'PICKUP_TRUCK', name: 'Pickup Truck', icon: '🛻', sector: 'Commercial Freight', cat: 'PICKUP_TRUCK' },
+  { id: 'GOODS_TRUCK', name: 'Goods Truck', icon: '🚚', sector: 'Commercial Freight', cat: 'GOODS_TRUCK' },
+  { id: 'INTERCITY_LOGISTICS', name: 'Intercity Logistics', icon: '🚛', sector: 'Commercial Freight', cat: 'INTERCITY_LOGISTICS' },
+];
 
 function DriverDashboardPage() {
   const { user } = useAuth();
@@ -632,8 +650,8 @@ function DriverDashboardPage() {
   // Phase 6 & Phase 7F.12: Deterministic GPS Simulation with Monotonic Timestamp (development / testing only)
   async function handleSimulateStep(target, targetLabel) {
     if (!isDev || !activeTrip?.id || !target?.coordinates) return;
-    const currentLat = Number(customLat) || profile?.currentLocation?.latitude || 12.9716;
-    const currentLon = Number(customLon) || profile?.currentLocation?.longitude || 77.5946;
+    const currentLat = Number(customLat) || profile?.currentLocation?.latitude || 22.7196;
+    const currentLon = Number(customLon) || profile?.currentLocation?.longitude || 75.8577;
     const targetLon = target.coordinates[0];
     const targetLat = target.coordinates[1];
 
@@ -753,6 +771,215 @@ function DriverDashboardPage() {
 
       {/* Driver Metric & Stats Bar */}
       <DriverStatsBar profile={profile} />
+
+      {/* ── Unapproved Driver Onboarding Barrier ── */}
+      {profile?.onboardingStatus !== 'APPROVED' && (
+        <div
+          id="driver-onboarding-pending-banner"
+          role="alert"
+          style={{
+            padding: '1.25rem 1.5rem',
+            backgroundColor: '#fffbeb',
+            border: '1.5px solid #fde68a',
+            borderRadius: 'var(--radius-lg)',
+            marginTop: '1.5rem',
+            marginBottom: '1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
+            <span style={{ fontSize: '1.75rem' }}>⏳</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: '800', color: '#92400e', fontSize: '1.05rem', marginBottom: '0.25rem' }}>
+                Onboarding &amp; Regulatory Verification In Progress ({profile?.onboardingStatus || 'PENDING_REVIEW'})
+              </div>
+              <p style={{ fontSize: '0.875rem', color: '#78350f', margin: '0 0 0.85rem 0', lineHeight: '1.5' }}>
+                Unapproved drivers cannot access live dispatch operations, toggle availability online, or receive customer trips. Your vehicle documents and statutory credentials are undergoing compliance review for Indore, MP.
+              </p>
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <Link
+                  to="/driver/register?tab=status"
+                  style={{
+                    padding: '0.45rem 0.95rem',
+                    fontSize: '0.82rem',
+                    fontWeight: '700',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: '#d97706',
+                    color: '#ffffff',
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <span>📋</span>
+                  <span>Track Application &amp; Document Status →</span>
+                </Link>
+                <Link
+                  to="/driver/register"
+                  style={{
+                    padding: '0.45rem 0.95rem',
+                    fontSize: '0.82rem',
+                    fontWeight: '700',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #d97706',
+                    color: '#92400e',
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <span>📤</span>
+                  <span>Upload Additional / Corrected Documents</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── 14-Service Onboarding & Multi-Service Approval Card ── */}
+      <div
+        id="driver-14-service-matrix-card"
+        className="card-surface"
+        style={{
+          padding: '1.25rem 1.5rem',
+          borderRadius: 'var(--radius-lg)',
+          border: '1.5px solid var(--color-brand-border)',
+          marginTop: '1.5rem',
+          marginBottom: '1.5rem',
+          boxShadow: 'var(--shadow-sm)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+          <div>
+            <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--color-brand-dark)', margin: 0 }}>
+              Multi-Service Fleet Authorization Matrix (All 14 Services)
+            </h3>
+            <p style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', margin: '0.2rem 0 0 0' }}>
+              Service-specific onboarding review and operational clearance status for your driver partner account.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Link
+              to="/driver/register"
+              className="btn-secondary"
+              style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', minHeight: '34px' }}
+            >
+              + Register Another Service
+            </Link>
+            <Link
+              to="/driver/register?tab=status"
+              className="btn-secondary"
+              style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', minHeight: '34px' }}
+            >
+              Audit Documents
+            </Link>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.75rem' }}>
+          {ALL_14_SERVICES_LIST.map((srv) => {
+            const isDriverRegisteredForThis =
+              profile?.vehicleCategory === srv.cat ||
+              (profile?.registeredServices && profile.registeredServices.includes(srv.id));
+
+            const status = isDriverRegisteredForThis
+              ? profile?.onboardingStatus === 'APPROVED'
+                ? 'APPROVED'
+                : profile?.onboardingStatus === 'CORRECTIONS_NEEDED'
+                ? 'CORRECTIONS_NEEDED'
+                : profile?.onboardingStatus === 'SUSPENDED'
+                ? 'SUSPENDED'
+                : 'UNDER_REVIEW'
+              : 'NOT_REGISTERED';
+
+            const badgeBg =
+              status === 'APPROVED'
+                ? '#ecfdf5'
+                : status === 'UNDER_REVIEW'
+                ? '#fffbeb'
+                : status === 'NOT_REGISTERED'
+                ? 'var(--color-bg-subtle)'
+                : '#fef2f2';
+
+            const badgeColor =
+              status === 'APPROVED'
+                ? '#059669'
+                : status === 'UNDER_REVIEW'
+                ? '#b45309'
+                : status === 'NOT_REGISTERED'
+                ? 'var(--color-text-muted)'
+                : '#dc2626';
+
+            const badgeBorder =
+              status === 'APPROVED'
+                ? '#a7f3d0'
+                : status === 'UNDER_REVIEW'
+                ? '#fde68a'
+                : status === 'NOT_REGISTERED'
+                ? 'var(--color-brand-border)'
+                : '#fecaca';
+
+            return (
+              <div
+                key={srv.id}
+                style={{
+                  padding: '0.75rem 0.85rem',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: '#ffffff',
+                  border: isDriverRegisteredForThis ? '1.5px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.5rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                  <span style={{ fontSize: '1.25rem', flexShrink: 0 }}>{srv.icon}</span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: '700', fontSize: '0.85rem', color: 'var(--color-text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {srv.name}
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>
+                      {srv.sector}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: '800',
+                      padding: '0.2rem 0.5rem',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: badgeBg,
+                      color: badgeColor,
+                      border: `1px solid ${badgeBorder}`,
+                      display: 'inline-block',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {status.replace('_', ' ')}
+                  </span>
+                  {status === 'NOT_REGISTERED' && (
+                    <div style={{ marginTop: '0.2rem' }}>
+                      <Link
+                        to={`/driver/register?service=${srv.id.toLowerCase()}`}
+                        style={{ fontSize: '0.72rem', color: 'var(--color-brand-primary)', fontWeight: '600', textDecoration: 'none' }}
+                      >
+                        + Add
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Dominant Active Trip Console (Elevated above background feeds when active) */}
       {activeTrip && (

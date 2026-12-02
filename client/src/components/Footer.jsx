@@ -5,17 +5,20 @@
  * operating market disclosures, and controlled demonstration notices.
  */
 
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
 function Footer() {
   const year = CURRENT_YEAR;
+  const location = useLocation();
 
-  function scrollToSection(id) {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+  function handleHomeAnchorClick(id) {
+    if (location.pathname === '/') {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
     }
   }
 
@@ -80,7 +83,7 @@ function Footer() {
               </strong>
             </div>
             <p style={{ color: '#94a3b8', lineHeight: '1.65', fontSize: '0.875rem', marginBottom: '1.25rem' }}>
-              Smart, dependable, and inclusive urban mobility platform built for Indian daily commutes. Fair fares, instant dispatch, and landmark-based routing.
+              All-in-one Indian mobility, hyperlocal parcel, and commercial freight platform across cities, towns, and rural routes. Operating in controlled demonstration mode.
             </p>
             <div
               style={{
@@ -114,33 +117,33 @@ function Footer() {
                 marginBottom: '1rem',
               }}
             >
-              Services (Scope)
+              All 14 Services
             </h4>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
               <li>
-                <a href="#services" onClick={(e) => { e.preventDefault(); scrollToSection('services'); }} style={{ color: '#2dd4bf', textDecoration: 'none', transition: 'color 0.15s', fontWeight: '600' }}>
-                  🚗 AC Cab (Stage 1 Active)
-                </a>
+                <Link to="/services" style={{ color: '#2dd4bf', textDecoration: 'none', transition: 'color 0.15s', fontWeight: '700' }}>
+                  🚗 Passenger Mobility (7 Services)
+                </Link>
               </li>
               <li>
-                <a href="#services" onClick={(e) => { e.preventDefault(); scrollToSection('services'); }} style={{ color: '#2dd4bf', textDecoration: 'none', transition: 'color 0.15s', fontWeight: '600' }}>
-                  🛺 Auto Rickshaw (Stage 1 Active)
-                </a>
+                <Link to="/services" style={{ color: '#2dd4bf', textDecoration: 'none', transition: 'color 0.15s', fontWeight: '700' }}>
+                  📦 Hyperlocal Parcel (3 Services)
+                </Link>
               </li>
               <li>
-                <a href="#services" onClick={(e) => { e.preventDefault(); scrollToSection('services'); }} style={{ color: '#64748b', textDecoration: 'none', transition: 'color 0.15s' }}>
-                  🛵 Bike Taxi (Coming Soon)
-                </a>
+                <Link to="/services" style={{ color: '#2dd4bf', textDecoration: 'none', transition: 'color 0.15s', fontWeight: '700' }}>
+                  🚚 Freight &amp; Logistics (4 Services)
+                </Link>
               </li>
               <li>
-                <a href="#services" onClick={(e) => { e.preventDefault(); scrollToSection('services'); }} style={{ color: '#64748b', textDecoration: 'none', transition: 'color 0.15s' }}>
-                  🛺⚡ E-Rickshaw (Coming Soon)
-                </a>
+                <Link to="/services" style={{ color: '#38bdf8', textDecoration: 'none', transition: 'color 0.15s', fontWeight: '600' }}>
+                  Explore 14-Service Catalogue →
+                </Link>
               </li>
               <li>
-                <a href="#services" onClick={(e) => { e.preventDefault(); scrollToSection('services'); }} style={{ color: '#64748b', textDecoration: 'none', transition: 'color 0.15s' }}>
-                  🚚 Cargo & Logistics (Coming Soon)
-                </a>
+                <Link to="/book-ride" style={{ color: '#34d399', textDecoration: 'none', transition: 'color 0.15s', fontWeight: '600' }}>
+                  Launch Simulation Booking →
+                </Link>
               </li>
             </ul>
           </div>
@@ -158,32 +161,32 @@ function Footer() {
                 marginBottom: '1rem',
               }}
             >
-              Platform (Demo)
+              Explore MOVEX
             </h4>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
               <li>
-                <a href="#how-it-works" onClick={(e) => { e.preventDefault(); scrollToSection('how-it-works'); }} style={{ color: '#94a3b8', textDecoration: 'none' }}>
-                  How MOVEX Works
-                </a>
+                <Link to="/#how-it-works" onClick={() => handleHomeAnchorClick('how-it-works')} style={{ color: '#94a3b8', textDecoration: 'none' }}>
+                  How It Works
+                </Link>
               </li>
               <li>
-                <a href="#why-movex" onClick={(e) => { e.preventDefault(); scrollToSection('why-movex'); }} style={{ color: '#94a3b8', textDecoration: 'none' }}>
-                  Why MOVEX Architecture
-                </a>
+                <Link to="/#why-movex" onClick={() => handleHomeAnchorClick('why-movex')} style={{ color: '#94a3b8', textDecoration: 'none' }}>
+                  Why MOVEX
+                </Link>
               </li>
               <li>
-                <a href="#driver-partner" onClick={(e) => { e.preventDefault(); scrollToSection('driver-partner'); }} style={{ color: '#94a3b8', textDecoration: 'none' }}>
-                  Driver Partner Model (DEC-001)
-                </a>
+                <Link to="/#driver-partner" onClick={() => handleHomeAnchorClick('driver-partner')} style={{ color: '#94a3b8', textDecoration: 'none' }}>
+                  Drive with MOVEX
+                </Link>
               </li>
               <li>
-                <a href="#about" onClick={(e) => { e.preventDefault(); scrollToSection('about'); }} style={{ color: '#94a3b8', textDecoration: 'none' }}>
-                  Inclusive Transit Research
-                </a>
+                <Link to="/#about" onClick={() => handleHomeAnchorClick('about')} style={{ color: '#94a3b8', textDecoration: 'none' }}>
+                  Regional Coverage
+                </Link>
               </li>
               <li>
                 <Link to="/book-ride" style={{ color: '#2dd4bf', textDecoration: 'none', fontWeight: '600' }}>
-                  Inspect Booking Planner →
+                  Open Trip Simulator →
                 </Link>
               </li>
             </ul>
@@ -223,30 +226,26 @@ function Footer() {
         {/* Controlled Demo Notice Banner in Footer */}
         <div
           style={{
-            padding: '1.25rem 1.5rem',
+            padding: '1rem 1.25rem',
             backgroundColor: 'rgba(15, 23, 42, 0.7)',
             border: '1px solid rgba(255, 255, 255, 0.08)',
             borderRadius: 'var(--radius-lg)',
-            marginBottom: '2rem',
+            marginBottom: '1.75rem',
             display: 'flex',
-            flexDirection: 'column',
-            gap: '0.35rem',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '0.75rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.15)', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
-              Controlled Demonstration
-            </span>
-            <span style={{ color: '#ffffff', fontWeight: '600', fontSize: '0.85rem' }}>
-              Academic Prototype Notice
-            </span>
-          </div>
-          <p style={{ color: '#94a3b8', fontSize: '0.8125rem', lineHeight: '1.6' }}>
-            MOVEX is currently operating in controlled demonstration mode. Fares displayed are calculated estimates; live commercial booking, real payments, and passenger dispatch are restricted.
+          <span style={{ fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.15)', padding: '0.2rem 0.55rem', borderRadius: '4px' }}>
+            Demo Mode
+          </span>
+          <p style={{ color: '#94a3b8', fontSize: '0.8125rem', lineHeight: '1.5', margin: 0 }}>
+            MOVEX is currently in controlled demonstration mode. Fares shown are estimates; live commercial bookings and real payments are disabled.
           </p>
         </div>
 
-        {/* Bottom Bar: Copyright & Attribution */}
+        {/* Bottom Bar: Copyright */}
         <div
           style={{
             borderTop: '1px solid rgba(255, 255, 255, 0.08)',
@@ -261,10 +260,10 @@ function Footer() {
           }}
         >
           <div>
-            © {year} MOVEX. Built as an academic major project. All rights reserved.
+            © {year} MOVEX. All rights reserved.
           </div>
           <div>
-            Designed with Indian Mobility Startup Identity (Deep Navy & Fresh Teal)
+            Indore District, Madhya Pradesh • Mobility, Parcel &amp; Freight
           </div>
         </div>
       </div>

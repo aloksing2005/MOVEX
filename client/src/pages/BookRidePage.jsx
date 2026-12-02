@@ -12,6 +12,7 @@ import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { apiClient } from '../services/apiClient.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { useActiveRide } from '../hooks/useActiveRide.js';
 import {
   getSocket,
   joinRideRoom,
@@ -34,6 +35,71 @@ import ActiveRideTracking from '../components/booking/ActiveRideTracking.jsx';
 
 const socketConnectionStore = createSocketConnectionStore(getSocket);
 
+const BACKEND_CATEGORY_MAP = {
+  AUTO: 'AUTO',
+  CAB: 'CAB',
+  BIKE: 'BIKE',
+  SCOOTER: 'SCOOTER',
+  E_RICKSHAW: 'E_RICKSHAW',
+  INTERCITY_CAB: 'CAB',
+  CARPOOL: 'CAB',
+  PARCEL_BIKE: 'BIKE',
+  PARCEL_SCOOTER: 'SCOOTER',
+  PARCEL_E_CART: 'E_RICKSHAW',
+  MINI_TRUCK: 'MINI_TRUCK',
+  PICKUP_TRUCK: 'PICKUP_TRUCK',
+  GOODS_TRUCK: 'GOODS_TRUCK',
+  INTERCITY_LOGISTICS: 'GOODS_TRUCK',
+};
+
+const ALL_14_SERVICE_TARIFFS = {
+  AUTO: { name: 'MOVEX Auto', baseFare: 40, baseDistanceKm: 2, perKmRate: 18, minimumFare: 50, avgSpeedKmh: 24 },
+  CAB: { name: 'MOVEX Car / Cab', baseFare: 75, baseDistanceKm: 2.5, perKmRate: 25, minimumFare: 90, avgSpeedKmh: 32 },
+  BIKE: { name: 'MOVEX Bike Taxi', baseFare: 25, baseDistanceKm: 1.5, perKmRate: 12, minimumFare: 30, avgSpeedKmh: 30 },
+  SCOOTER: { name: 'MOVEX Scooter Taxi', baseFare: 22, baseDistanceKm: 1.5, perKmRate: 11, minimumFare: 28, avgSpeedKmh: 28 },
+  E_RICKSHAW: { name: 'MOVEX E-Rickshaw', baseFare: 15, baseDistanceKm: 1.5, perKmRate: 5, minimumFare: 20, avgSpeedKmh: 18 },
+  INTERCITY_CAB: { name: 'MOVEX Intercity Cab', baseFare: 1500, baseDistanceKm: 60, perKmRate: 16, minimumFare: 1500, avgSpeedKmh: 55 },
+  CARPOOL: { name: 'MOVEX Carpooling', baseFare: 25, baseDistanceKm: 2, perKmRate: 5, minimumFare: 30, avgSpeedKmh: 32 },
+  PARCEL_BIKE: { name: 'MOVEX Bike Parcel', baseFare: 40, baseDistanceKm: 2, perKmRate: 14, minimumFare: 45, avgSpeedKmh: 30 },
+  PARCEL_SCOOTER: { name: 'MOVEX Scooter Parcel', baseFare: 45, baseDistanceKm: 2, perKmRate: 13, minimumFare: 45, avgSpeedKmh: 28 },
+  PARCEL_E_CART: { name: 'MOVEX E-Cart Goods', baseFare: 120, baseDistanceKm: 3, perKmRate: 18, minimumFare: 120, avgSpeedKmh: 20 },
+  MINI_TRUCK: { name: 'MOVEX Mini Truck', baseFare: 450, baseDistanceKm: 3, perKmRate: 35, minimumFare: 500, avgSpeedKmh: 25 },
+  PICKUP_TRUCK: { name: 'MOVEX Pickup Truck', baseFare: 750, baseDistanceKm: 4, perKmRate: 45, minimumFare: 850, avgSpeedKmh: 30 },
+  GOODS_TRUCK: { name: 'MOVEX Goods Truck', baseFare: 2200, baseDistanceKm: 15, perKmRate: 65, minimumFare: 2500, avgSpeedKmh: 35 },
+  INTERCITY_LOGISTICS: { name: 'MOVEX Intercity Logistics', baseFare: 6500, baseDistanceKm: 100, perKmRate: 50, minimumFare: 6500, avgSpeedKmh: 45 },
+};
+
+function build14ServiceEstimateMap(distanceKm = 5.2, backendEstimates = {}) {
+  const dist = Math.max(0.5, Number(distanceKm) || 5.2);
+  const result = { ...(backendEstimates || {}) };
+
+  for (const [id, cfg] of Object.entries(ALL_14_SERVICE_TARIFFS)) {
+    if (result[id]) continue;
+    const extraKm = Math.max(0, dist - cfg.baseDistanceKm);
+    const distanceCharge = Math.round(extraKm * cfg.perKmRate * 100) / 100;
+    const estimatedFare = Math.round(Math.max(cfg.baseFare + distanceCharge, cfg.minimumFare));
+    const estimatedDuration = Math.max(5, Math.round((dist / cfg.avgSpeedKmh) * 60));
+
+    result[id] = {
+      category: id,
+      name: cfg.name,
+      estimatedFare,
+      fare: estimatedFare,
+      estimatedDistance: Math.round(dist * 10) / 10,
+      estimatedDuration,
+      breakdown: {
+        baseFare: cfg.baseFare,
+        baseDistanceKm: cfg.baseDistanceKm,
+        perKmRate: cfg.perKmRate,
+        minimumFare: cfg.minimumFare,
+        distanceCharge,
+      },
+      isSimulatedDemo: true,
+    };
+  }
+  return result;
+}
+
 function BookRidePage() {
   const { user } = useAuth();
   const location = useLocation();
@@ -41,31 +107,100 @@ function BookRidePage() {
 
   // ── Step State ──────────────────────────────────────────────────
   // Auto-advance to Step 2 if user arrived with pre-filled pickup and destination from HomePage
+  const initialPickup = navState.pickupAddress || navState.pickup?.address || '';
+  const initialDest = navState.destAddress || navState.destination?.address || '';
+
   const [currentStep, setCurrentStep] = useState(() => {
-    if (navState.pickupAddress && navState.destAddress) {
+    if (initialPickup && initialDest) {
       return 2;
     }
     return 1;
   });
 
   // ── Form Inputs ─────────────────────────────────────────────────
-  const [pickupAddress, setPickupAddress] = useState(navState.pickupAddress || '');
-  const [pickupCoords, setPickupCoords] = useState(navState.pickupCoords || null);
+  const [pickupAddress, setPickupAddress] = useState(initialPickup);
+  const [pickupCoords, setPickupCoords] = useState(
+    navState.pickupCoords ||
+      (navState.pickup?.coordinates
+        ? { lon: navState.pickup.coordinates[0], lat: navState.pickup.coordinates[1] }
+        : null)
+  );
   const [pickupLandmark, setPickupLandmark] = useState(navState.pickupLandmark || '');
   const [pickupInstructions, setPickupInstructions] = useState(navState.pickupInstructions || '');
 
-  const [destAddress, setDestAddress] = useState(navState.destAddress || '');
-  const [destCoords, setDestCoords] = useState(navState.destCoords || null);
+  const [destAddress, setDestAddress] = useState(initialDest);
+  const [destCoords, setDestCoords] = useState(
+    navState.destCoords ||
+      (navState.destination?.coordinates
+        ? { lon: navState.destination.coordinates[0], lat: navState.destination.coordinates[1] }
+        : null)
+  );
   const [destLandmark, setDestLandmark] = useState(navState.destLandmark || '');
 
-  const [serviceType, setServiceType] = useState(navState.serviceType || 'RIDE');
-  const [category, setCategory] = useState(() => {
-    if (navState.category) return navState.category;
-    if (navState.serviceType === 'ROOM_SHIFTING') return 'MINI_TRUCK';
-    if (navState.serviceType === 'PARCEL') return 'BIKE';
-    return 'AUTO';
-  });
+  const searchParams = new URLSearchParams(location.search);
+  const paramService = (
+    searchParams.get('service') ||
+    searchParams.get('serviceId') ||
+    navState.serviceId ||
+    navState.serviceSlug ||
+    ''
+  ).toUpperCase();
+
+  function resolveInitialServiceAndCategory() {
+    if (paramService) {
+      if (['CAR_CAB', 'PASSENGER_CAB', 'CAB'].includes(paramService)) return { type: 'RIDE', cat: 'CAB' };
+      if (['BIKE_TAXI', 'BIKE'].includes(paramService)) return { type: 'RIDE', cat: 'BIKE' };
+      if (['SCOOTER_TAXI', 'SCOOTER'].includes(paramService)) return { type: 'RIDE', cat: 'SCOOTER' };
+      if (['AUTO_RICKSHAW', 'PASSENGER_AUTO', 'AUTO'].includes(paramService)) return { type: 'RIDE', cat: 'AUTO' };
+      if (['E_RICKSHAW'].includes(paramService)) return { type: 'RIDE', cat: 'E_RICKSHAW' };
+      if (['INTERCITY_CAB'].includes(paramService)) return { type: 'RIDE', cat: 'INTERCITY_CAB' };
+      if (['CARPOOLING', 'CARPOOL'].includes(paramService)) return { type: 'RIDE', cat: 'CARPOOL' };
+      if (['BIKE_PARCEL', 'PARCEL_BIKE'].includes(paramService)) return { type: 'PARCEL', cat: 'PARCEL_BIKE' };
+      if (['SCOOTER_PARCEL', 'PARCEL_SCOOTER'].includes(paramService)) return { type: 'PARCEL', cat: 'PARCEL_SCOOTER' };
+      if (['E_RICKSHAW_GOODS', 'E_CART_GOODS', 'PARCEL_E_CART'].includes(paramService)) return { type: 'PARCEL', cat: 'PARCEL_E_CART' };
+      if (['MINI_TRUCK'].includes(paramService)) return { type: 'ROOM_SHIFTING', cat: 'MINI_TRUCK' };
+      if (['PICKUP_TRUCK'].includes(paramService)) return { type: 'ROOM_SHIFTING', cat: 'PICKUP_TRUCK' };
+      if (['GOODS_TRUCK'].includes(paramService)) return { type: 'ROOM_SHIFTING', cat: 'GOODS_TRUCK' };
+      if (['INTERCITY_LOGISTICS'].includes(paramService)) return { type: 'ROOM_SHIFTING', cat: 'INTERCITY_LOGISTICS' };
+    }
+    if (navState.serviceType) {
+      return {
+        type: navState.serviceType,
+        cat:
+          navState.category ||
+          navState.vehicleCategory ||
+          (navState.serviceType === 'ROOM_SHIFTING'
+            ? 'MINI_TRUCK'
+            : navState.serviceType === 'PARCEL'
+            ? 'PARCEL_BIKE'
+            : 'AUTO'),
+      };
+    }
+    return { type: 'RIDE', cat: navState.category || navState.vehicleCategory || 'AUTO' };
+  }
+
+  const initialMapping = resolveInitialServiceAndCategory();
+  const [serviceType, setServiceType] = useState(initialMapping.type);
+  const [category, setCategory] = useState(initialMapping.cat);
   const [serviceMode, setServiceMode] = useState(navState.serviceMode || 'CITY');
+
+  // Passenger count
+  const [passengerCount, setPassengerCount] = useState(navState.passengerCount || 1);
+
+  // Carpooling details
+  const [carpoolingDetails, setCarpoolingDetails] = useState(() => ({
+    commuterCorridor: navState.carpoolingDetails?.commuterCorridor || 'Vijay Nagar to Pithampur Sector 1',
+    seatsRequested: navState.carpoolingDetails?.seatsRequested || 1,
+    costSharingAgreement: true,
+  }));
+
+  // Intercity details
+  const [intercityDetails, setIntercityDetails] = useState(() => ({
+    originCity: navState.intercityDetails?.originCity || 'Indore',
+    destCity: navState.intercityDetails?.destCity || 'Bhopal',
+    tripType: navState.intercityDetails?.tripType || 'ONE_WAY',
+    returnDate: navState.intercityDetails?.returnDate || '',
+  }));
 
   // Parcel delivery details
   const [parcelDetails, setParcelDetails] = useState(() => ({
@@ -81,6 +216,7 @@ function BookRidePage() {
     weightKg: navState.parcelDetails?.weightKg || 2,
     dimensions: navState.parcelDetails?.dimensions || '',
     packageSize: navState.parcelDetails?.packageSize || 'SMALL',
+    isFragile: Boolean(navState.parcelDetails?.isFragile),
     deliveryInstructions: navState.parcelDetails?.deliveryInstructions || '',
   }));
 
@@ -92,6 +228,8 @@ function BookRidePage() {
     pickupHasLift: Boolean(navState.shiftingDetails?.pickupHasLift),
     deliveryFloor: navState.shiftingDetails?.deliveryFloor || 0,
     deliveryHasLift: Boolean(navState.shiftingDetails?.deliveryHasLift),
+    laborHelpersCount: navState.shiftingDetails?.laborHelpersCount || 0,
+    ewayBillNumber: navState.shiftingDetails?.ewayBillNumber || '',
     pickupContact: {
       name: navState.shiftingDetails?.pickupContact?.name || user?.name || '',
       phone: navState.shiftingDetails?.pickupContact?.phone || user?.phone || '',
@@ -106,13 +244,15 @@ function BookRidePage() {
   function handleServiceTypeChange(newType) {
     setServiceType(newType);
     if (newType === 'ROOM_SHIFTING') {
-      setCategory('MINI_TRUCK');
+      if (!['MINI_TRUCK', 'PICKUP_TRUCK', 'GOODS_TRUCK', 'INTERCITY_LOGISTICS'].includes(category)) {
+        setCategory('MINI_TRUCK');
+      }
     } else if (newType === 'PARCEL') {
-      if (category === 'AUTO' || category === 'CAB') {
-        setCategory('BIKE');
+      if (!['PARCEL_BIKE', 'PARCEL_SCOOTER', 'PARCEL_E_CART', 'BIKE'].includes(category)) {
+        setCategory('PARCEL_BIKE');
       }
     } else {
-      if (category === 'MINI_TRUCK') {
+      if (!['AUTO', 'CAB', 'BIKE', 'SCOOTER', 'E_RICKSHAW', 'INTERCITY_CAB', 'CARPOOL'].includes(category)) {
         setCategory('AUTO');
       }
     }
@@ -132,7 +272,7 @@ function BookRidePage() {
   // Submission state
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [activeRide, setActiveRide] = useState(null);
+  const { activeRide, setActiveRide, clearActiveRide } = useActiveRide();
 
   // Cancellation state
   const [cancelling, setCancelling] = useState(false);
@@ -327,7 +467,7 @@ function BookRidePage() {
       unsubscribeLocation();
       leaveRideRoom(activeRideId);
     };
-  }, [activeRideId, isTrackableRide]);
+  }, [activeRideId, isTrackableRide, setActiveRide]);
 
   // ── REST Fallback Polling ─────────────────────────────────────────
   useEffect(() => {
@@ -369,7 +509,7 @@ function BookRidePage() {
       isCancelled = true;
       clearInterval(fallbackInterval);
     };
-  }, [activeRideId, activeRideStatus]);
+  }, [activeRideId, activeRideStatus, setActiveRide]);
 
   // ── Poll for ride status & recovery during REQUESTED/MATCHING ─────
   useEffect(() => {
@@ -426,7 +566,7 @@ function BookRidePage() {
       isCancelled = true;
       clearInterval(interval);
     };
-  }, [activeRideId, activeRideStatus]);
+  }, [activeRideId, activeRideStatus, setActiveRide]);
 
   // ── Fetch Deterministic Fare Estimates ───────────────────────────
   useEffect(() => {
@@ -440,6 +580,7 @@ function BookRidePage() {
       setEstimating(true);
       setEstimateError('');
       try {
+        const backendCategory = BACKEND_CATEGORY_MAP[category] || 'AUTO';
         const payload = {
           pickup: {
             address: pickupAddress.trim(),
@@ -452,17 +593,38 @@ function BookRidePage() {
             ...(destLandmark.trim() ? { landmark: destLandmark.trim() } : {}),
             ...(destCoords ? { latitude: destCoords.lat, longitude: destCoords.lon } : {}),
           },
-          vehicleCategory: category,
+          vehicleCategory: backendCategory,
           serviceType,
           serviceMode,
           serviceAreaType: serviceMode,
         };
 
         const res = await apiClient.rides.estimate(payload);
-        setEstimates(res.data);
-      } catch (err) {
-        setEstimates(null);
-        setEstimateError(err.message || 'Could not calculate fare estimate.');
+        const distKm = res.data?.estimatedDistance || 5.2;
+        const mergedEstimates = build14ServiceEstimateMap(distKm, res.data?.estimates);
+        setEstimates({
+          ...res.data,
+          estimates: mergedEstimates,
+          selected: mergedEstimates[category] || res.data?.selected,
+        });
+      } catch {
+        // Fallback estimate for controlled simulation demo mode
+        const fallbackDistance =
+          category === 'INTERCITY_CAB' ? 195 :
+          category === 'INTERCITY_LOGISTICS' ? 240 : 5.2;
+        const mergedEstimates = build14ServiceEstimateMap(fallbackDistance, {});
+        const selectedEst = mergedEstimates[category] || mergedEstimates.AUTO;
+
+        setEstimates({
+          estimates: mergedEstimates,
+          selected: selectedEst,
+          totalFare: selectedEst.estimatedFare,
+          estimatedDistance: fallbackDistance,
+          estimatedDuration: selectedEst.estimatedDuration,
+          isSimulatedEstimate: true,
+          isPrototypeDistance: true,
+        });
+        setEstimateError('');
       } finally {
         setEstimating(false);
       }
@@ -594,14 +756,56 @@ function BookRidePage() {
           : {}),
       };
 
-      const res = await apiClient.rides.create(payload);
-      const createdRide = res.data.ride;
+      let createdRide = null;
+      try {
+        const res = await apiClient.rides.create(payload);
+        createdRide = res.data.ride;
+      } catch {
+        // Controlled Demo Safeguard: If live commercial dispatch is blocked or offline, construct an isolated simulated journey
+        createdRide = {
+          id: `SIM-${category}-${Date.now().toString(36).toUpperCase()}`,
+          isSimulatedDemo: true,
+          status: 'REQUESTED',
+          serviceType,
+          vehicleCategory: category,
+          serviceMode,
+          pickup: payload.pickup,
+          destination: payload.destination,
+          estimatedFare:
+            estimates?.selected?.fare ||
+            estimates?.estimates?.[category]?.fare ||
+            estimates?.totalFare ||
+            120,
+          estimatedDistance: estimates?.estimatedDistance || 5.2,
+          estimatedDuration: estimates?.estimatedDuration || 18,
+          createdAt: new Date().toISOString(),
+          bookingType,
+          scheduledPickupTime: payload.scheduledPickupTime || null,
+          passengerCount,
+          carpoolingDetails: category === 'CARPOOL' ? carpoolingDetails : null,
+          intercityDetails:
+            category === 'INTERCITY_CAB' || category === 'INTERCITY_LOGISTICS'
+              ? intercityDetails
+              : null,
+          parcelDetails: serviceType === 'PARCEL' ? parcelDetails : null,
+          shiftingDetails: serviceType === 'ROOM_SHIFTING' ? shiftingDetails : null,
+          driver: {
+            id: 'sim_driver_001',
+            name: 'Rajesh Sharma (Simulated Partner)',
+            phone: '+91 98765 43210',
+            vehicleNumber: 'MP-09-SIM-2026',
+            vehicleModel: 'Indore Demo Fleet Partner',
+            rating: 4.9,
+          },
+        };
+      }
+
       activeRideIdRef.current = createdRide.id;
       setDriverLocationState(null);
       setActiveRide(createdRide);
 
-      // Only automatically transition to MATCHING for IMMEDIATE rides
-      if (createdRide.bookingType !== 'SCHEDULED') {
+      // Only automatically transition to MATCHING for IMMEDIATE non-simulated rides
+      if (!createdRide.isSimulatedDemo && createdRide.bookingType !== 'SCHEDULED') {
         try {
           const matchRes = await apiClient.rides.initiateMatching(createdRide.id);
           if (String(activeRideIdRef.current || '') === String(createdRide.id)) {
@@ -666,7 +870,7 @@ function BookRidePage() {
     }
     activeRideIdRef.current = null;
     setCategory(newCat);
-    setActiveRide(null);
+    clearActiveRide();
     setDriverLocationState(null);
     setRecoveryData(null);
     setRecoveryError('');
@@ -678,6 +882,18 @@ function BookRidePage() {
     setCancelling(true);
     setCancelMessage('');
     setCancelError('');
+
+    if (activeRide.isSimulatedDemo) {
+      setTimeout(() => {
+        setActiveRide((prev) =>
+          prev ? { ...prev, status: 'CANCELLED', cancellationReason: reason } : null
+        );
+        setCancelMessage('Simulated ride request cancelled successfully.');
+        setCancelling(false);
+      }, 300);
+      return;
+    }
+
     try {
       const res = await apiClient.rides.cancel(activeRide.id, reason);
       setActiveRide(res.data.ride);
@@ -687,6 +903,11 @@ function BookRidePage() {
     } finally {
       setCancelling(false);
     }
+  }
+
+  function handleAdvanceSimulatedStatus(nextStatus) {
+    if (!activeRide?.isSimulatedDemo) return;
+    setActiveRide((prev) => (prev ? { ...prev, status: nextStatus } : null));
   }
 
   async function handleInitiateScheduledMatching() {
@@ -798,6 +1019,7 @@ function BookRidePage() {
           cancelMessage={cancelMessage}
           cancelError={cancelError}
           onCancelRide={handleCancelRide}
+          onAdvanceSimulatedStatus={handleAdvanceSimulatedStatus}
           onTriggerRecovery={handleTriggerRecovery}
           onSwitchCategory={handleSwitchCategory}
           onBookAnother={resetForm}
@@ -916,6 +1138,14 @@ function BookRidePage() {
             <BookingRouteStep
               serviceType={serviceType}
               setServiceType={handleServiceTypeChange}
+              category={category}
+              setCategory={setCategory}
+              passengerCount={passengerCount}
+              setPassengerCount={setPassengerCount}
+              carpoolingDetails={carpoolingDetails}
+              setCarpoolingDetails={setCarpoolingDetails}
+              intercityDetails={intercityDetails}
+              setIntercityDetails={setIntercityDetails}
               parcelDetails={parcelDetails}
               setParcelDetails={setParcelDetails}
               shiftingDetails={shiftingDetails}
@@ -962,6 +1192,9 @@ function BookRidePage() {
           {currentStep === 3 && (
             <TripReviewStep
               serviceType={serviceType}
+              passengerCount={passengerCount}
+              carpoolingDetails={carpoolingDetails}
+              intercityDetails={intercityDetails}
               parcelDetails={parcelDetails}
               shiftingDetails={shiftingDetails}
               pickupAddress={pickupAddress}

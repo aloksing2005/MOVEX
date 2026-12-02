@@ -15,17 +15,21 @@ export const SERVICE_TYPE_LIST = Object.values(SERVICE_TYPES);
 
 export const VEHICLE_CATEGORIES = Object.freeze({
   BIKE: 'BIKE',
+  SCOOTER: 'SCOOTER',
   AUTO: 'AUTO',
   CAB: 'CAB',
   E_RICKSHAW: 'E_RICKSHAW',
   MINI_TRUCK: 'MINI_TRUCK',
+  PICKUP_TRUCK: 'PICKUP_TRUCK',
+  GOODS_TRUCK: 'GOODS_TRUCK',
 });
 
 export const VEHICLE_CATEGORY_LIST = Object.values(VEHICLE_CATEGORIES);
 
 /**
  * Normalizes vehicle category input, supporting 'CAR' as a seamless alias for 'CAB',
- * 'TRUCK' as an alias for 'MINI_TRUCK', and 'ELECTRIC_RICKSHAW' as an alias for 'E_RICKSHAW'.
+ * 'TRUCK' as an alias for 'MINI_TRUCK', 'ELECTRIC_RICKSHAW' as an alias for 'E_RICKSHAW',
+ * 'MOTORCYCLE' / 'BIKE_TAXI' as aliases for 'BIKE', and 'SCOOTER_TAXI' as alias for 'SCOOTER'.
  *
  * @param {string} [category]
  * @returns {string|null}
@@ -35,7 +39,11 @@ export function normalizeVehicleCategory(category) {
   const upper = category.trim().toUpperCase().replace(/[-\s]+/g, '_');
   if (upper === 'CAR') return VEHICLE_CATEGORIES.CAB;
   if (upper === 'TRUCK') return VEHICLE_CATEGORIES.MINI_TRUCK;
+  if (upper === 'PICKUP' || upper === 'PICKUP_TRUCK') return VEHICLE_CATEGORIES.PICKUP_TRUCK;
+  if (upper === 'HEAVY_TRUCK' || upper === 'GOODS_TRUCK') return VEHICLE_CATEGORIES.GOODS_TRUCK;
   if (upper === 'ELECTRIC_RICKSHAW' || upper === 'E_RICKSHAW') return VEHICLE_CATEGORIES.E_RICKSHAW;
+  if (upper === 'BIKE_TAXI' || upper === 'MOTORCYCLE') return VEHICLE_CATEGORIES.BIKE;
+  if (upper === 'SCOOTER_TAXI') return VEHICLE_CATEGORIES.SCOOTER;
   return upper;
 }
 
@@ -57,6 +65,17 @@ export const FARE_CONFIG = Object.freeze({
     avgSpeedKmh: 30,
     capacity: '1 Passenger',
     description: 'Fastest through traffic for solo travellers',
+    eligibleServices: [SERVICE_TYPES.RIDE, SERVICE_TYPES.PARCEL],
+  },
+  [VEHICLE_CATEGORIES.SCOOTER]: {
+    name: 'MOVEX Scooter',
+    baseFare: 22,
+    baseDistanceKm: 1.5,
+    perKmRate: 11,
+    minimumFare: 28,
+    avgSpeedKmh: 28,
+    capacity: '1 Passenger',
+    description: 'Comfortable, step-through urban gearless two-wheeler mobility',
     eligibleServices: [SERVICE_TYPES.RIDE, SERVICE_TYPES.PARCEL],
   },
   [VEHICLE_CATEGORIES.AUTO]: {
@@ -102,6 +121,28 @@ export const FARE_CONFIG = Object.freeze({
     capacity: 'Room Shifting & Cargo',
     description: 'Dependable mini-truck for room shifting and freight delivery',
     eligibleServices: [SERVICE_TYPES.ROOM_SHIFTING, SERVICE_TYPES.PARCEL],
+  },
+  [VEHICLE_CATEGORIES.PICKUP_TRUCK]: {
+    name: 'MOVEX Pickup Truck (1.5T)',
+    baseFare: 750,
+    baseDistanceKm: 4.0,
+    perKmRate: 45,
+    minimumFare: 850,
+    avgSpeedKmh: 30,
+    capacity: '1.5 Tonne Payload',
+    description: 'Medium commercial pickup for home relocation and machinery',
+    eligibleServices: [SERVICE_TYPES.ROOM_SHIFTING, SERVICE_TYPES.PARCEL],
+  },
+  [VEHICLE_CATEGORIES.GOODS_TRUCK]: {
+    name: 'MOVEX Heavy Goods Truck',
+    baseFare: 2200,
+    baseDistanceKm: 15.0,
+    perKmRate: 65,
+    minimumFare: 2500,
+    avgSpeedKmh: 35,
+    capacity: 'Full Truck Load (FTL)',
+    description: 'Heavy multi-axle freight and industrial transport',
+    eligibleServices: [SERVICE_TYPES.PARCEL],
   },
 });
 

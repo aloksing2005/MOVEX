@@ -15,6 +15,8 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import RecoveryOptions from '../RecoveryOptions.jsx';
 import CancellationModal from './CancellationModal.jsx';
+import BookingMapView from './BookingMapView.jsx';
+import { formatDriverMapTooltip } from '../../utils/rideTelemetry.js';
 
 // Straight-line Haversine distance calculator for approximate telemetry proximity
 function calculateDistanceKm(lat1, lon1, lat2, lon2) {
@@ -45,6 +47,7 @@ function ActiveRideTracking({
   cancelMessage,
   cancelError,
   onCancelRide,
+  onAdvanceSimulatedStatus,
   onTriggerRecovery,
   onSwitchCategory,
   onBookAnother,
@@ -64,8 +67,13 @@ function ActiveRideTracking({
 
   const isCancelled = activeRide.status === 'CANCELLED';
   const isCompleted = activeRide.status === 'COMPLETED';
-  const isAssigned = ['ACCEPTED', 'ARRIVING', 'IN_PROGRESS', 'COMPLETED'].includes(activeRide.status);
-  const canCancel = ['REQUESTED', 'MATCHING', 'SCHEDULED'].includes(activeRide.status);
+  const isAssigned =
+    activeRide.isSimulatedDemo && activeRide.status !== 'REQUESTED' && activeRide.status !== 'CANCELLED'
+      ? true
+      : ['ACCEPTED', 'ARRIVING', 'IN_PROGRESS', 'COMPLETED'].includes(activeRide.status);
+  const canCancel = activeRide.isSimulatedDemo
+    ? !['COMPLETED', 'CANCELLED'].includes(activeRide.status)
+    : ['REQUESTED', 'MATCHING', 'SCHEDULED'].includes(activeRide.status);
 
   // Check telemetry freshness (flag as stale if older than 45 seconds or if real-time connection severed)
   const isTelemetryStale =
@@ -120,6 +128,137 @@ function ActiveRideTracking({
         marginBottom: '2rem',
       }}
     >
+      {/* Controlled Demonstration Sandbox Notice & Interactive Stepper */}
+      {activeRide.isSimulatedDemo && (
+        <div
+          id="controlled-simulation-banner"
+          style={{
+            padding: '1.15rem 1.25rem',
+            backgroundColor: '#eff6ff',
+            border: '2px solid #3b82f6',
+            borderRadius: 'var(--radius-lg)',
+            marginBottom: '1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '1.4rem' }}>🎮</span>
+              <div>
+                <div style={{ fontWeight: '800', color: '#1e40af', fontSize: '0.95rem' }}>
+                  Controlled Demonstration Simulator (`DEMO_MODE=true`)
+                </div>
+                <div style={{ fontSize: '0.76rem', color: '#2563eb' }}>
+                  Simulated Journey Workflow for {activeRide.vehicleCategory || activeRide.serviceType} — Commercial dispatch &amp; payments disabled
+                </div>
+              </div>
+            </div>
+            <span
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: '800',
+                padding: '0.2rem 0.65rem',
+                borderRadius: '999px',
+                backgroundColor: '#dbeafe',
+                color: '#1d4ed8',
+                border: '1px solid #bfdbfe',
+                textTransform: 'uppercase',
+              }}
+            >
+              Interactive Simulation
+            </span>
+          </div>
+
+          {/* Interactive Simulation Progression Controls */}
+          {!['COMPLETED', 'CANCELLED'].includes(activeRide.status) && onAdvanceSimulatedStatus && (
+            <div>
+              <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#1e40af', textTransform: 'uppercase', marginBottom: '0.45rem' }}>
+                Simulate Driver &amp; Journey Lifecycle:
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                {activeRide.status === 'REQUESTED' && (
+                  <button
+                    type="button"
+                    id="btn-sim-assign-driver"
+                    onClick={() => onAdvanceSimulatedStatus('ACCEPTED')}
+                    style={{
+                      padding: '0.45rem 0.85rem',
+                      fontSize: '0.82rem',
+                      fontWeight: '700',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid #3b82f6',
+                      backgroundColor: '#ffffff',
+                      color: '#1d4ed8',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    1. 🚗 Simulate Partner Match &amp; Acceptance →
+                  </button>
+                )}
+
+                {activeRide.status === 'ACCEPTED' && (
+                  <button
+                    type="button"
+                    id="btn-sim-driver-arriving"
+                    onClick={() => onAdvanceSimulatedStatus('ARRIVING')}
+                    style={{
+                      padding: '0.45rem 0.85rem',
+                      fontSize: '0.82rem',
+                      fontWeight: '700',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid #d97706',
+                      backgroundColor: '#fffbeb',
+                      color: '#b45309',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    2. 📍 Simulate Driver Arriving At Pickup →
+                  </button>
+                )}
+
+                {activeRide.status === 'ARRIVING' && (
+                  <button
+                    type="button"
+                    id="btn-sim-start-trip"
+                    onClick={() => onAdvanceSimulatedStatus('IN_PROGRESS')}
+                    style={{
+                      padding: '0.45rem 0.85rem',
+                      fontSize: '0.82rem',
+                      fontWeight: '700',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid #059669',
+                      backgroundColor: '#ecfdf5',
+                      color: '#047857',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    3. 🚀 Simulate Start Journey (OTP Confirmed) →
+                  </button>
+                )}
+
+                {activeRide.status === 'IN_PROGRESS' && (
+                  <button
+                    type="button"
+                    id="btn-sim-complete-trip"
+                    onClick={() => onAdvanceSimulatedStatus('COMPLETED')}
+                    style={{
+                      padding: '0.45rem 0.85rem',
+                      fontSize: '0.82rem',
+                      fontWeight: '700',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid #16a34a',
+                      backgroundColor: '#dcfce7',
+                      color: '#15803d',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    4. 🏁 Simulate Trip Completion &amp; Bill Generation →
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {/* Real-time Connection Exhaustion Alert */}
       {socketExhausted && (
         <div
@@ -340,6 +479,108 @@ function ActiveRideTracking({
             </div>
           );
         })}
+      </div>
+
+      {/* ── Interactive Live Ride Tracking Map ── */}
+      <div
+        id="active-ride-map-card"
+        style={{
+          marginBottom: '1.5rem',
+          borderRadius: 'var(--radius-lg)',
+          overflow: 'hidden',
+          border: '1.5px solid var(--color-brand-border)',
+          boxShadow: 'var(--shadow-sm)',
+          backgroundColor: '#ffffff',
+        }}
+      >
+        {/* Live Map Header Bar */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '0.65rem 1rem',
+            backgroundColor: 'var(--color-bg-subtle)',
+            borderBottom: '1px solid var(--color-brand-border)',
+            fontSize: '0.78rem',
+            fontWeight: '700',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span>🗺️ Live Ride Route</span>
+            {isAssigned && driverLocation?.latitude == null && (
+              <span
+                id="awaiting-driver-gps-badge"
+                style={{
+                  padding: '0.15rem 0.55rem',
+                  backgroundColor: 'var(--color-warning-bg)',
+                  color: 'var(--color-warning)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid #fde68a',
+                  fontSize: '0.72rem',
+                  fontWeight: '700',
+                }}
+              >
+                ⏳ Awaiting driver GPS
+              </span>
+            )}
+            {isAssigned && driverLocation?.latitude != null && isTelemetryStale && (
+              <span
+                id="map-stale-telemetry-badge"
+                style={{
+                  padding: '0.15rem 0.55rem',
+                  backgroundColor: 'var(--color-warning-bg)',
+                  color: 'var(--color-warning)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid #fde68a',
+                  fontSize: '0.72rem',
+                  fontWeight: '700',
+                }}
+              >
+                ⚠️ Stale GPS (&gt;45s)
+              </span>
+            )}
+          </div>
+          <div
+            style={{
+              fontSize: '0.7rem',
+              color: 'var(--color-text-muted)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+            }}
+          >
+            <span style={{ color: '#d97706', fontWeight: '800' }}>[DEMO / SIMULATED LOCATION]</span>
+            <span>• OpenStreetMap</span>
+          </div>
+        </div>
+
+        <BookingMapView
+          pickupCoords={
+            activeRide.pickup?.latitude != null && activeRide.pickup?.longitude != null
+              ? { lat: activeRide.pickup.latitude, lon: activeRide.pickup.longitude }
+              : null
+          }
+          destCoords={
+            activeRide.destination?.latitude != null && activeRide.destination?.longitude != null
+              ? { lat: activeRide.destination.latitude, lon: activeRide.destination.longitude }
+              : null
+          }
+          driverCoords={driverLocation}
+          isDriverStale={isTelemetryStale}
+          rideStatus={activeRide.status}
+          driverTooltipHtml={formatDriverMapTooltip({
+            driver: activeRide.matchedDriver,
+            assignedVehicle: activeRide.assignedVehicle,
+            driverLocation,
+            isStale: isTelemetryStale,
+            isDemoMode: true,
+          })}
+          height="responsive"
+          isDemoMode={true}
+        />
       </div>
 
       {/* ── Lifecycle Banners ── */}
@@ -644,11 +885,11 @@ function ActiveRideTracking({
                 Driver Partner
               </div>
               <div style={{ fontWeight: '800', fontSize: '1.05rem', color: 'var(--color-text-primary)', marginTop: '0.2rem' }}>
-                👨‍✈️ {activeRide.assignedDriver?.name || 'MOVEX Fleet Partner'}
+                👨‍✈️ {activeRide.assignedDriver?.name || activeRide.driver?.name || 'MOVEX Fleet Partner'}
               </div>
-              {activeRide.assignedDriver?.phone && (
+              {(activeRide.assignedDriver?.phone || activeRide.driver?.phone) && (
                 <a
-                  href={`tel:${activeRide.assignedDriver.phone}`}
+                  href={`tel:${activeRide.assignedDriver?.phone || activeRide.driver?.phone}`}
                   style={{
                     fontSize: '0.85rem',
                     color: 'var(--color-brand-primary)',
@@ -660,7 +901,7 @@ function ActiveRideTracking({
                     marginTop: '0.2rem',
                   }}
                 >
-                  📞 {activeRide.assignedDriver.phone}
+                  📞 {activeRide.assignedDriver?.phone || activeRide.driver?.phone}
                 </a>
               )}
             </div>
@@ -670,7 +911,7 @@ function ActiveRideTracking({
                 Assigned Vehicle
               </div>
               <div style={{ fontWeight: '800', fontSize: '1.05rem', color: 'var(--color-brand-dark)', marginTop: '0.2rem' }}>
-                {activeRide.assignedDriver?.vehicleNumber || activeRide.assignedVehicle || 'Assigned Fleet Vehicle'}
+                {activeRide.assignedDriver?.vehicleNumber || activeRide.driver?.vehicleNumber || activeRide.assignedVehicle || 'Assigned Fleet Vehicle'}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
                 Class: <strong>{activeRide.vehicleCategory}</strong>
@@ -682,7 +923,7 @@ function ActiveRideTracking({
                 Partner Rating
               </div>
               <div style={{ fontWeight: '800', fontSize: '1.05rem', color: 'var(--color-warning)', marginTop: '0.2rem' }}>
-                ⭐ {activeRide.assignedDriver?.rating ? activeRide.assignedDriver.rating.toFixed(1) : '5.0'} / 5.0
+                ⭐ {Number(activeRide.assignedDriver?.rating || activeRide.driver?.rating || 5).toFixed(1)} / 5.0
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--color-success)', fontWeight: '700' }}>
                 ✓ Verified MOVEX Driver
@@ -813,6 +1054,85 @@ function ActiveRideTracking({
                   Instructions: "{activeRide.shiftingDetails.customerInstructions}"
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Carpooling Commuter & Cost-Sharing Details */}
+          {activeRide.carpoolingDetails && (
+            <div
+              id="passenger-carpooling-details-card"
+              style={{
+                padding: '1.15rem',
+                backgroundColor: '#f0fdf4',
+                borderRadius: 'var(--radius-md)',
+                border: '1.5px solid #bbf7d0',
+                marginBottom: '1.25rem',
+                fontSize: '0.85rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                <span style={{ fontSize: '1.25rem' }}>🤝</span>
+                <strong style={{ color: '#166534', fontSize: '0.95rem' }}>
+                  Carpooling Corridor &amp; Seat Details
+                </strong>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginBottom: '0.5rem' }}>
+                <div style={{ padding: '0.65rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid #dcfce7' }}>
+                  <div style={{ fontSize: '0.72rem', color: '#15803d', textTransform: 'uppercase', fontWeight: '700' }}>
+                    Commuter Corridor
+                  </div>
+                  <div style={{ fontWeight: '700', color: '#166534', marginTop: '0.15rem' }}>
+                    {activeRide.carpoolingDetails.commuterCorridor}
+                  </div>
+                </div>
+
+                <div style={{ padding: '0.65rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid #dcfce7' }}>
+                  <div style={{ fontSize: '0.72rem', color: '#15803d', textTransform: 'uppercase', fontWeight: '700' }}>
+                    Reserved Seats &amp; Rate Cap
+                  </div>
+                  <div style={{ fontWeight: '700', color: '#166534', marginTop: '0.15rem' }}>
+                    {activeRide.carpoolingDetails.seatsRequested} Seat(s) • Max ₹5/km/seat
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ fontSize: '0.76rem', color: '#15803d' }}>
+                ⚖️ <strong>Regulatory Notice:</strong> Non-commercial carpooling under Aggregator Guidelines 2020.
+              </div>
+            </div>
+          )}
+
+          {/* Intercity Highway Route Details */}
+          {activeRide.intercityDetails && (
+            <div
+              id="passenger-intercity-details-card"
+              style={{
+                padding: '1.15rem',
+                backgroundColor: '#eff6ff',
+                borderRadius: 'var(--radius-md)',
+                border: '1.5px solid #bfdbfe',
+                marginBottom: '1.25rem',
+                fontSize: '0.85rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                <span style={{ fontSize: '1.25rem' }}>🛣️</span>
+                <strong style={{ color: '#1e40af', fontSize: '0.95rem' }}>
+                  Intercity Highway Corridor
+                </strong>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+                <div style={{ padding: '0.65rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid #dbeafe' }}>
+                  <div style={{ fontSize: '0.72rem', color: '#1d4ed8', textTransform: 'uppercase', fontWeight: '700' }}>
+                    Highway Route
+                  </div>
+                  <div style={{ fontWeight: '700', color: '#1e40af', marginTop: '0.15rem' }}>
+                    {activeRide.intercityDetails.originCity || 'Indore'} ➔ {activeRide.intercityDetails.destCity || 'Bhopal'} ({activeRide.intercityDetails.tripType === 'ROUND_TRIP' ? 'Round-Trip' : 'One-Way'})
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -1143,7 +1463,7 @@ function ActiveRideTracking({
             fontWeight: '700',
           }}
         >
-          Book Another Ride
+          {activeRide.isSimulatedDemo ? 'Plan Another Simulated Service Journey' : 'Book Another Ride'}
         </button>
 
         <Link

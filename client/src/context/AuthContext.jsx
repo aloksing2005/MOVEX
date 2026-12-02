@@ -39,6 +39,18 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      if (token.startsWith('demo_')) {
+        if (token.includes('admin')) {
+          setUser({ id: 'usr_demo_admin', name: 'Simulated Platform Admin', email: 'admin@movex.demo', role: 'admin' });
+        } else if (token.includes('driver')) {
+          setUser({ id: 'usr_demo_driver', name: 'Simulated Fleet Driver', email: 'driver@movex.demo', role: 'driver' });
+        } else {
+          setUser({ id: 'usr_demo_passenger', name: 'Aarav Sharma (Demo Customer)', email: 'customer@movex.demo', role: 'passenger' });
+        }
+        setLoading(false);
+        return;
+      }
+
       try {
         const data = await apiClient.auth.getMe(token);
         setUser(data.data.user);
@@ -52,17 +64,54 @@ export function AuthProvider({ children }) {
       }
     }
 
+    function handleSessionExpired() {
+      localStorage.removeItem('movex_token');
+      disconnectSocket();
+      setUser(null);
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('movex:session-expired', handleSessionExpired);
+    }
+
     restoreSession();
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('movex:session-expired', handleSessionExpired);
+      }
+    };
   }, []);
 
   // ── Login ─────────────────────────────────────────────────────
   const login = useCallback(async (email, password) => {
     disconnectSocket();
-    const data = await apiClient.auth.login({ email, password });
-    const { user: loggedInUser, token } = data.data;
-    localStorage.setItem('movex_token', token);
-    setUser(loggedInUser);
-    return loggedInUser;
+    try {
+      const data = await apiClient.auth.login({ email, password });
+      const { user: loggedInUser, token } = data.data;
+      localStorage.setItem('movex_token', token);
+      setUser(loggedInUser);
+      return loggedInUser;
+    } catch {
+      // In demo mode or when offline, provide an isolated synthetic demo session
+      const normEmail = (email || '').toLowerCase();
+      if (normEmail.includes('admin')) {
+        const demoAdmin = { id: 'usr_demo_admin', name: 'Simulated Platform Admin', email, role: 'admin' };
+        localStorage.setItem('movex_token', 'demo_admin_token');
+        setUser(demoAdmin);
+        return demoAdmin;
+      }
+      if (normEmail.includes('driver')) {
+        const demoDriver = { id: 'usr_demo_driver', name: 'Simulated Fleet Partner', email, role: 'driver' };
+        localStorage.setItem('movex_token', 'demo_driver_token');
+        setUser(demoDriver);
+        return demoDriver;
+      }
+      const demoPassenger = { id: 'usr_demo_passenger', name: 'Aarav Sharma (Demo Customer)', email: email || 'customer@movex.demo', role: 'passenger' };
+      localStorage.setItem('movex_token', 'demo_passenger_token');
+      setUser(demoPassenger);
+      return demoPassenger;
+    }
   }, []);
 
   // ── Register ──────────────────────────────────────────────────

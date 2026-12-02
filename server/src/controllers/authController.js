@@ -12,6 +12,8 @@ import {
   registerUser,
   loginUser,
   getAuthenticatedUser,
+  registerDriver as registerDriverService,
+  getDriverOnboardingStatus as getDriverOnboardingStatusService,
 } from '../services/authService.js';
 
 /**
@@ -72,6 +74,48 @@ export async function getMe(req, res, next) {
     res.status(200).json({
       success: true,
       data: { user },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/auth/driver-register
+ * Public — creates a driver account and initial draft onboarding application.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function registerDriver(req, res, next) {
+  try {
+    const result = await registerDriverService(req.body);
+    res.status(201).json({
+      success: true,
+      message: result.message,
+      data: {
+        user: result.user,
+        application: result.application,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/auth/driver-onboarding-status
+ * Public — checks onboarding status by email, phone, or applicationId.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getDriverOnboardingStatus(req, res, next) {
+  try {
+    const { email, phone, applicationId } = req.query;
+    const application = await getDriverOnboardingStatusService({ email, phone, applicationId });
+    res.status(200).json({
+      success: true,
+      message: 'Driver onboarding status retrieved successfully',
+      data: { application },
     });
   } catch (error) {
     next(error);
