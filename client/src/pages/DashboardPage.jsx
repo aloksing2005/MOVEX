@@ -19,23 +19,23 @@ import { apiClient } from '../services/apiClient.js';
 const ROLE_CONFIG = {
   passenger: {
     label: 'Passenger',
-    color: 'var(--color-brand-primary)',
-    bg: 'rgba(37, 99, 235, 0.1)',
-    border: 'rgba(37, 99, 235, 0.25)',
+    color: '#0f766e',
+    bg: '#f0fdfa',
+    border: '#99f6e4',
     icon: '🧑',
   },
   driver: {
     label: 'Driver Partner',
-    color: '#059669',
-    bg: 'rgba(5, 150, 105, 0.1)',
-    border: 'rgba(5, 150, 105, 0.25)',
+    color: '#047857',
+    bg: '#ecfdf5',
+    border: '#a7f3d0',
     icon: '🚗',
   },
   admin: {
     label: 'Platform Admin',
-    color: '#7c3aed',
-    bg: 'rgba(124, 58, 237, 0.1)',
-    border: 'rgba(124, 58, 237, 0.25)',
+    color: '#6d28d9',
+    bg: '#f5f3ff',
+    border: '#ddd6fe',
     icon: '⚙️',
   },
 };
@@ -110,66 +110,226 @@ function DashboardPage() {
     navigate('/login', { replace: true });
   }
 
+  const initials = (user?.name || 'M')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('');
+
   return (
     <div
       id="dashboard-page"
       style={{
         minHeight: 'calc(100vh - 128px)',
-        maxWidth: '920px',
+        maxWidth: '1080px',
         margin: '0 auto',
-        padding: '3rem 1.25rem 5rem',
+        padding: '2rem 1.25rem 4.5rem',
       }}
     >
-      {/* Page Header */}
-      <div style={{ marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
-          <span
-            style={{
-              fontSize: '0.8rem',
-              fontWeight: '700',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              color: 'var(--color-brand-primary)',
-            }}
-          >
-            Account Console
-          </span>
-          <span style={{ color: 'var(--color-text-faint)' }}>•</span>
-          <span
-            id="account-status-badge"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.15rem 0.55rem',
-              borderRadius: '999px',
-              fontSize: '0.75rem',
-              fontWeight: '600',
-              backgroundColor: '#ecfdf5',
-              color: '#059669',
-              border: '1px solid #a7f3d0',
-            }}
-          >
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#059669' }} />
-            Active & Verified
-          </span>
-        </div>
-
-        <h1
+      {/* Hero Banner */}
+      <div
+        className="hero-dark-surface"
+        style={{
+          borderRadius: 'var(--radius-xl)',
+          padding: '2rem clamp(1.25rem, 3vw, 2.25rem)',
+          marginBottom: '1.75rem',
+          color: '#ffffff',
+          boxShadow: '0 20px 40px -15px rgba(15, 23, 42, 0.28)',
+          position: 'relative',
+          overflow: 'hidden',
+        }}
+      >
+        <div
           style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: 'clamp(1.75rem, 4vw, 2.35rem)',
-            fontWeight: '800',
-            letterSpacing: '-0.02em',
-            marginBottom: '0.5rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
+            gap: '1.5rem',
+            marginBottom: '1.75rem',
           }}
         >
-          Welcome, <span className="text-gradient">{user?.name}</span>!
-        </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.15rem', flexWrap: 'wrap' }}>
+            <div
+              aria-hidden="true"
+              style={{
+                width: '60px',
+                height: '60px',
+                borderRadius: '18px',
+                background: 'linear-gradient(135deg, #0d9488 0%, #10b981 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'var(--font-heading)',
+                fontWeight: '800',
+                fontSize: '1.35rem',
+                color: '#ffffff',
+                boxShadow: '0 8px 20px rgba(13, 148, 136, 0.35)',
+                border: '2px solid rgba(255, 255, 255, 0.2)',
+                flexShrink: 0,
+              }}
+            >
+              {initials}
+            </div>
 
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.95rem' }}>
-          Manage your verified passenger identity, journey records, and platform security.
-        </p>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.45rem', flexWrap: 'wrap' }}>
+                <span className="pill-badge-teal">Account Console</span>
+                <span
+                  id="account-status-badge"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.2rem 0.65rem',
+                    borderRadius: '999px',
+                    fontSize: '0.75rem',
+                    fontWeight: '700',
+                    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                    color: '#6ee7b7',
+                    border: '1px solid rgba(16, 185, 129, 0.32)',
+                  }}
+                >
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#34d399' }} />
+                  Active & Verified
+                </span>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    padding: '0.2rem 0.65rem',
+                    borderRadius: '999px',
+                    fontSize: '0.75rem',
+                    fontWeight: '700',
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    color: '#e2e8f0',
+                    border: '1px solid rgba(255, 255, 255, 0.18)',
+                  }}
+                >
+                  {role.icon} {role.label}
+                </span>
+              </div>
+
+              <h1
+                style={{
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: 'clamp(1.65rem, 3.6vw, 2.25rem)',
+                  fontWeight: '800',
+                  letterSpacing: '-0.025em',
+                  color: '#ffffff',
+                  marginBottom: '0.35rem',
+                  lineHeight: 1.15,
+                }}
+              >
+                Welcome, <span style={{ color: '#5eead4' }}>{user?.name}</span>!
+              </h1>
+
+              <p style={{ color: '#94a3b8', fontSize: '0.92rem', maxWidth: '580px', lineHeight: 1.5 }}>
+                Manage your verified MOVEX identity, track active trips, and launch ride simulations from one unified console.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <Link
+              to="/book-ride"
+              className="btn-accent-lime"
+              style={{
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                padding: '0.7rem 1.25rem',
+                borderRadius: 'var(--radius-md)',
+                fontWeight: '700',
+                fontSize: '0.9rem',
+                minHeight: '44px',
+              }}
+            >
+              🚕 Book a Ride →
+            </Link>
+            {user?.role === 'driver' && (
+              <Link
+                to="/driver/dashboard"
+                style={{
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.7rem 1.1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: '700',
+                  fontSize: '0.88rem',
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  minHeight: '44px',
+                }}
+              >
+                🚗 Driver Console
+              </Link>
+            )}
+            {user?.role === 'admin' && (
+              <Link
+                to="/admin/dashboard"
+                style={{
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.7rem 1.1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontWeight: '700',
+                  fontSize: '0.88rem',
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  minHeight: '44px',
+                }}
+              >
+                ⚙️ Admin Governance
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Hero KPI Strip */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+            gap: '0.85rem',
+          }}
+        >
+          <div className="card-navy-glass" style={{ padding: '0.95rem 1.15rem', borderRadius: 'var(--radius-md)' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
+              Active Trips
+            </div>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: '800', color: '#5eead4' }}>
+              {rideStats.loading ? '…' : rideStats.activeCount}
+            </div>
+          </div>
+
+          <div className="card-navy-glass" style={{ padding: '0.95rem 1.15rem', borderRadius: 'var(--radius-md)' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
+              Total Journeys
+            </div>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: '800', color: '#ffffff' }}>
+              {rideStats.loading ? '…' : rideStats.totalCount}
+            </div>
+          </div>
+
+          <div className="card-navy-glass" style={{ padding: '0.95rem 1.15rem', borderRadius: 'var(--radius-md)' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
+              Account Standing
+            </div>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '1.05rem', fontWeight: '700', color: '#6ee7b7', display: 'flex', alignItems: 'center', gap: '0.4rem', paddingTop: '0.2rem' }}>
+              <span>●</span> Verified Good Standing
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Notice Banner */}
@@ -214,25 +374,29 @@ function DashboardPage() {
 
       {/* Mobility Hub Cards */}
       <section aria-labelledby="mobility-hub-heading" style={{ marginBottom: '2rem' }}>
-        <h2
-          id="mobility-hub-heading"
-          style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: '0.88rem',
-            fontWeight: '700',
-            color: 'var(--color-text-muted)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            marginBottom: '1rem',
-          }}
-        >
-          Mobility Services
-        </h2>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <h2
+            id="mobility-hub-heading"
+            style={{
+              fontFamily: 'var(--font-heading)',
+              fontSize: '0.88rem',
+              fontWeight: '700',
+              color: 'var(--color-text-muted)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+            }}
+          >
+            Mobility Services & Shortcuts
+          </h2>
+          <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+            Quick access to booking, trip records & catalogue
+          </span>
+        </div>
 
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
             gap: '1rem',
           }}
         >
@@ -240,31 +404,33 @@ function DashboardPage() {
           <Link
             to="/book-ride"
             id="dashboard-book-ride-card"
+            className="card-interactive"
             style={{
               textDecoration: 'none',
-              padding: '1.35rem',
+              padding: '1.4rem',
               backgroundColor: '#ffffff',
-              border: '1px solid var(--color-brand-border)',
+              border: '1px solid #e2e8f0',
+              borderTop: '4px solid #0d9488',
               borderRadius: 'var(--radius-lg)',
               boxShadow: 'var(--shadow-sm)',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              transition: 'all 0.2s ease',
             }}
           >
             <div>
               <div
                 style={{
-                  width: '42px',
-                  height: '42px',
-                  borderRadius: '10px',
-                  backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: '#f0fdfa',
+                  border: '1px solid #ccfbf1',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '1.5rem',
-                  marginBottom: '0.85rem',
+                  fontSize: '1.45rem',
+                  marginBottom: '0.95rem',
                 }}
               >
                 🚕
@@ -280,16 +446,16 @@ function DashboardPage() {
               >
                 Book a Ride
               </div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.5' }}>
-                Instant deterministic fare estimates for Bike, Auto, and Cab. No surge surprises.
+              <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.55' }}>
+                Instant fare estimates and route simulation across MOVEX urban & logistics categories.
               </div>
             </div>
             <div
               style={{
                 marginTop: '1.25rem',
                 fontSize: '0.88rem',
-                fontWeight: '600',
-                color: 'var(--color-brand-primary)',
+                fontWeight: '700',
+                color: '#0f766e',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.35rem',
@@ -303,31 +469,33 @@ function DashboardPage() {
           <Link
             to="/my-rides"
             id="dashboard-my-rides-card"
+            className="card-interactive"
             style={{
               textDecoration: 'none',
-              padding: '1.35rem',
+              padding: '1.4rem',
               backgroundColor: '#ffffff',
-              border: '1px solid var(--color-brand-border)',
+              border: '1px solid #e2e8f0',
+              borderTop: '4px solid #2563eb',
               borderRadius: 'var(--radius-lg)',
               boxShadow: 'var(--shadow-sm)',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              transition: 'all 0.2s ease',
             }}
           >
             <div>
               <div
                 style={{
-                  width: '42px',
-                  height: '42px',
-                  borderRadius: '10px',
-                  backgroundColor: 'rgba(5, 150, 105, 0.08)',
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: '#eff6ff',
+                  border: '1px solid #dbeafe',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '1.5rem',
-                  marginBottom: '0.85rem',
+                  fontSize: '1.45rem',
+                  marginBottom: '0.95rem',
                 }}
               >
                 📋
@@ -356,10 +524,10 @@ function DashboardPage() {
                     style={{
                       fontSize: '0.72rem',
                       fontWeight: '700',
-                      padding: '0.15rem 0.5rem',
+                      padding: '0.18rem 0.55rem',
                       borderRadius: '999px',
                       backgroundColor: '#eff6ff',
-                      color: 'var(--color-brand-primary)',
+                      color: '#1d4ed8',
                       border: '1px solid #bfdbfe',
                     }}
                   >
@@ -367,7 +535,7 @@ function DashboardPage() {
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.5' }}>
+              <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.55' }}>
                 Track live active requests, inspect completed trip records, or rebook favorite routes.
               </div>
             </div>
@@ -375,8 +543,8 @@ function DashboardPage() {
               style={{
                 marginTop: '1.25rem',
                 fontSize: '0.88rem',
-                fontWeight: '600',
-                color: '#059669',
+                fontWeight: '700',
+                color: '#1d4ed8',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.35rem',
@@ -386,36 +554,103 @@ function DashboardPage() {
             </div>
           </Link>
 
+          {/* 14-Service Catalogue Card */}
+          <Link
+            to="/services"
+            id="dashboard-services-catalogue-card"
+            className="card-interactive"
+            style={{
+              textDecoration: 'none',
+              padding: '1.4rem',
+              backgroundColor: '#ffffff',
+              border: '1px solid #e2e8f0',
+              borderTop: '4px solid #7c3aed',
+              borderRadius: 'var(--radius-lg)',
+              boxShadow: 'var(--shadow-sm)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: '#f5f3ff',
+                  border: '1px solid #ede9fe',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.45rem',
+                  marginBottom: '0.95rem',
+                }}
+              >
+                🧭
+              </div>
+              <div
+                style={{
+                  fontWeight: '700',
+                  fontSize: '1.05rem',
+                  color: 'var(--color-text-primary)',
+                  marginBottom: '0.35rem',
+                  fontFamily: 'var(--font-heading)',
+                }}
+              >
+                14-Service Matrix
+              </div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.55' }}>
+                Browse all urban commute, rental, parcel, ambulance, and heavy logistics verticals.
+              </div>
+            </div>
+            <div
+              style={{
+                marginTop: '1.25rem',
+                fontSize: '0.88rem',
+                fontWeight: '700',
+                color: '#6d28d9',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              Explore Services →
+            </div>
+          </Link>
+
           {/* Driver Console Card (Role-aware) */}
           {user?.role === 'driver' && (
             <Link
               to="/driver/dashboard"
               id="dashboard-driver-console-card"
+              className="card-interactive"
               style={{
                 textDecoration: 'none',
-                padding: '1.35rem',
+                padding: '1.4rem',
                 backgroundColor: '#ffffff',
-                border: '1px solid #a7f3d0',
+                border: '1px solid #e2e8f0',
+                borderTop: '4px solid #059669',
                 borderRadius: 'var(--radius-lg)',
                 boxShadow: 'var(--shadow-sm)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                transition: 'all 0.2s ease',
               }}
             >
               <div>
                 <div
                   style={{
-                    width: '42px',
-                    height: '42px',
-                    borderRadius: '10px',
-                    backgroundColor: 'rgba(5, 150, 105, 0.1)',
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '12px',
+                    backgroundColor: '#ecfdf5',
+                    border: '1px solid #d1fae5',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: '1.5rem',
-                    marginBottom: '0.85rem',
+                    fontSize: '1.45rem',
+                    marginBottom: '0.95rem',
                   }}
                 >
                   🚗
@@ -431,7 +666,7 @@ function DashboardPage() {
                 >
                   Driver Console
                 </div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.5' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.55' }}>
                   Manage incoming ride offers, live trip progression, and GPS presence.
                 </div>
               </div>
@@ -439,8 +674,8 @@ function DashboardPage() {
                 style={{
                   marginTop: '1.25rem',
                   fontSize: '0.88rem',
-                  fontWeight: '600',
-                  color: '#059669',
+                  fontWeight: '700',
+                  color: '#047857',
                 }}
               >
                 Open Driver Console →
@@ -450,231 +685,278 @@ function DashboardPage() {
         </div>
       </section>
 
-      {/* Profile Details Card */}
-      <section aria-labelledby="profile-details-heading" style={{ marginBottom: '2rem' }}>
-        <div
-          className="glass-card"
-          style={{
-            padding: '1.75rem',
-            borderRadius: 'var(--radius-lg)',
-            backgroundColor: '#ffffff',
-            border: '1px solid var(--color-brand-border)',
-            boxShadow: 'var(--shadow-sm)',
-          }}
-        >
+      {/* Profile & Security 2-Column Layout */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gap: '1.25rem',
+          marginBottom: '2rem',
+          alignItems: 'start',
+        }}
+      >
+        {/* Profile Details Card */}
+        <section aria-labelledby="profile-details-heading">
           <div
+            className="glass-card"
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              marginBottom: '1.5rem',
-              paddingBottom: '1rem',
-              borderBottom: '1px solid var(--color-brand-border)',
+              padding: '1.65rem',
+              borderRadius: 'var(--radius-lg)',
+              backgroundColor: '#ffffff',
+              border: '1px solid #e2e8f0',
+              boxShadow: 'var(--shadow-sm)',
             }}
           >
-            <div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
+                marginBottom: '1.35rem',
+                paddingBottom: '1rem',
+                borderBottom: '1px solid #e2e8f0',
+              }}
+            >
+              <div>
+                <h2
+                  id="profile-details-heading"
+                  style={{
+                    fontFamily: 'var(--font-heading)',
+                    fontSize: '1.15rem',
+                    fontWeight: '700',
+                    color: 'var(--color-text-primary)',
+                  }}
+                >
+                  Profile & Identity
+                </h2>
+                <p style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                  Authoritative account details verified by MOVEX authentication services.
+                </p>
+              </div>
+
+              <button
+                id="refresh-profile-btn"
+                onClick={handleRefreshProfile}
+                disabled={refreshing}
+                className="btn-ghost"
+                style={{
+                  fontSize: '0.84rem',
+                  padding: '0.45rem 0.95rem',
+                  minHeight: '40px',
+                }}
+              >
+                {refreshing ? 'Refreshing…' : '🔄 Refresh Details'}
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: '0.85rem',
+              }}
+            >
+              <ProfileRow
+                label="Full Name"
+                value={user?.name || '—'}
+                badge={
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: '700',
+                      padding: '0.15rem 0.5rem',
+                      borderRadius: '999px',
+                      backgroundColor: '#eff6ff',
+                      color: '#1d4ed8',
+                    }}
+                  >
+                    Verified
+                  </span>
+                }
+              />
+
+              <ProfileRow
+                label="Email Address"
+                value={user?.email || '—'}
+                badge={
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: '700',
+                      padding: '0.15rem 0.5rem',
+                      borderRadius: '999px',
+                      backgroundColor: '#ecfdf5',
+                      color: '#047857',
+                    }}
+                  >
+                    Primary
+                  </span>
+                }
+              />
+
+              <ProfileRow
+                label="Mobile Number"
+                value={user?.phone || '—'}
+                badge={
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: '700',
+                      padding: '0.15rem 0.5rem',
+                      borderRadius: '999px',
+                      backgroundColor: '#f1f5f9',
+                      color: '#334155',
+                    }}
+                  >
+                    SMS Enabled
+                  </span>
+                }
+              />
+
+              <ProfileRow
+                label="Platform Role"
+                value={
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.2rem 0.65rem',
+                      backgroundColor: role.bg,
+                      border: `1px solid ${role.border}`,
+                      borderRadius: '999px',
+                      color: role.color,
+                      fontSize: '0.82rem',
+                      fontWeight: '700',
+                    }}
+                  >
+                    {role.icon} {role.label}
+                  </span>
+                }
+              />
+
+              <ProfileRow
+                label="Member Since"
+                value={
+                  user?.createdAt
+                    ? new Date(user.createdAt).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })
+                    : '—'
+                }
+              />
+
+              <ProfileRow
+                label="Account State"
+                value={
+                  <span style={{ color: '#047857', fontWeight: '700', fontSize: '0.9rem' }}>
+                    ● Active in good standing
+                  </span>
+                }
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Account Security & Safe Session Notice */}
+        <section aria-labelledby="security-heading" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div
+            style={{
+              padding: '1.65rem',
+              backgroundColor: '#ffffff',
+              borderRadius: 'var(--radius-lg)',
+              border: '1px solid #e2e8f0',
+              borderTop: '4px solid #0f172a',
+              boxShadow: 'var(--shadow-sm)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
+              <div
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '10px',
+                  backgroundColor: '#f1f5f9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.15rem',
+                }}
+              >
+                🔒
+              </div>
               <h2
-                id="profile-details-heading"
+                id="security-heading"
                 style={{
                   fontFamily: 'var(--font-heading)',
-                  fontSize: '1.15rem',
+                  fontSize: '1.05rem',
                   fontWeight: '700',
                   color: 'var(--color-text-primary)',
                 }}
               >
-                Profile & Identity
+                Security & Privacy Protection
               </h2>
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
-                Authoritative account details verified by MOVEX authentication services.
-              </p>
             </div>
+            <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', lineHeight: '1.65', marginBottom: '1rem' }}>
+              Your account is authenticated via cryptographically signed JWT bearer tokens with standard bcrypt password hashing. Sensitive credentials, security secrets, and password hashes are never exposed in responses or stored in client-accessible DOM attributes.
+            </p>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+              }}
+            >
+              <span style={{ fontSize: '0.75rem', fontWeight: '600', padding: '0.25rem 0.65rem', borderRadius: '999px', backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
+                ✓ JWT Session Verified
+              </span>
+              <span style={{ fontSize: '0.75rem', fontWeight: '600', padding: '0.25rem 0.65rem', borderRadius: '999px', backgroundColor: '#f0fdfa', color: '#0f766e', border: '1px solid #99f6e4' }}>
+                ✓ Demo Guardrails Active
+              </span>
+            </div>
+          </div>
+
+          <div
+            style={{
+              padding: '1.35rem 1.65rem',
+              backgroundColor: '#f8fafc',
+              borderRadius: 'var(--radius-lg)',
+              border: '1px solid #e2e8f0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.85rem',
+            }}
+          >
+            <Link
+              to="/"
+              className="btn-ghost"
+              style={{ minHeight: '42px', display: 'inline-flex', alignItems: 'center' }}
+            >
+              ← Return to Home
+            </Link>
 
             <button
-              id="refresh-profile-btn"
-              onClick={handleRefreshProfile}
-              disabled={refreshing}
+              id="dashboard-logout-btn"
+              onClick={() => setConfirmLogoutOpen(true)}
               className="btn-ghost"
               style={{
-                fontSize: '0.85rem',
-                padding: '0.45rem 0.95rem',
-                minHeight: '40px',
+                minHeight: '42px',
+                borderColor: '#fecaca',
+                backgroundColor: '#fef2f2',
+                color: '#dc2626',
+                fontWeight: '700',
               }}
             >
-              {refreshing ? 'Refreshing…' : '🔄 Refresh Details'}
+              Sign Out of MOVEX
             </button>
           </div>
-
-          <div style={{ display: 'grid', gap: '1rem' }}>
-            <ProfileRow
-              label="Full Name"
-              value={user?.name || '—'}
-              badge={
-                <span
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: '600',
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '4px',
-                    backgroundColor: '#eff6ff',
-                    color: 'var(--color-brand-primary)',
-                  }}
-                >
-                  Verified
-                </span>
-              }
-            />
-
-            <ProfileRow
-              label="Email Address"
-              value={user?.email || '—'}
-              badge={
-                <span
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: '600',
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '4px',
-                    backgroundColor: '#ecfdf5',
-                    color: '#059669',
-                  }}
-                >
-                  Primary
-                </span>
-              }
-            />
-
-            <ProfileRow
-              label="Mobile Number"
-              value={user?.phone || '—'}
-              badge={
-                <span
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: '600',
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '4px',
-                    backgroundColor: '#f1f5f9',
-                    color: 'var(--color-text-secondary)',
-                  }}
-                >
-                  SMS Enabled
-                </span>
-              }
-            />
-
-            <ProfileRow
-              label="Platform Role"
-              value={
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.2rem 0.65rem',
-                    backgroundColor: role.bg,
-                    border: `1px solid ${role.border}`,
-                    borderRadius: '999px',
-                    color: role.color,
-                    fontSize: '0.82rem',
-                    fontWeight: '700',
-                  }}
-                >
-                  {role.icon} {role.label}
-                </span>
-              }
-            />
-
-            <ProfileRow
-              label="Member Since"
-              value={
-                user?.createdAt
-                  ? new Date(user.createdAt).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })
-                  : '—'
-              }
-            />
-
-            <ProfileRow
-              label="Account State"
-              value={
-                <span style={{ color: '#059669', fontWeight: '600', fontSize: '0.9rem' }}>
-                  ● Active in good standing
-                </span>
-              }
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Account Security & Safe Session Notice */}
-      <section aria-labelledby="security-heading" style={{ marginBottom: '2.5rem' }}>
-        <div
-          style={{
-            padding: '1.5rem',
-            backgroundColor: '#ffffff',
-            borderRadius: 'var(--radius-lg)',
-            border: '1px solid var(--color-brand-border)',
-            boxShadow: 'var(--shadow-sm)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.5rem' }}>
-            <span style={{ fontSize: '1.25rem' }}>🔒</span>
-            <h2
-              id="security-heading"
-              style={{
-                fontFamily: 'var(--font-heading)',
-                fontSize: '1rem',
-                fontWeight: '700',
-                color: 'var(--color-text-primary)',
-              }}
-            >
-              Security & Privacy Protection
-            </h2>
-          </div>
-          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', lineHeight: '1.6' }}>
-            Your account is authenticated via cryptographically signed JWT bearer tokens with standard bcrypt password hashing. Sensitive credentials, security secrets, and password hashes are never exposed in responses or stored in client-accessible DOM attributes.
-          </p>
-        </div>
-      </section>
-
-      {/* Account Actions Bar */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-          paddingTop: '1.5rem',
-          borderTop: '1px solid var(--color-brand-border)',
-        }}
-      >
-        <Link
-          to="/"
-          className="btn-ghost"
-          style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center' }}
-        >
-          ← Return to Home
-        </Link>
-
-        <button
-          id="dashboard-logout-btn"
-          onClick={() => setConfirmLogoutOpen(true)}
-          className="btn-ghost"
-          style={{
-            minHeight: '44px',
-            borderColor: '#fecaca',
-            color: '#dc2626',
-            fontWeight: '600',
-          }}
-        >
-          Sign Out of MOVEX
-        </button>
+        </section>
       </div>
 
       {/* Accessible In-App Logout Confirmation Modal */}
@@ -760,31 +1042,30 @@ function ProfileRow({ label, value, badge }) {
     <div
       style={{
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.5rem',
-        paddingBottom: '0.85rem',
-        borderBottom: '1px solid var(--color-brand-border)',
+        flexDirection: 'column',
+        gap: '0.4rem',
+        padding: '0.9rem 1rem',
+        backgroundColor: '#f8fafc',
+        border: '1px solid #e2e8f0',
+        borderRadius: '12px',
       }}
     >
-      <span
-        style={{
-          fontSize: '0.8rem',
-          fontWeight: '600',
-          color: 'var(--color-text-muted)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-          minWidth: '120px',
-        }}
-      >
-        {label}
-      </span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <span style={{ color: 'var(--color-text-primary)', fontSize: '0.95rem', fontWeight: '500' }}>
-          {value}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+        <span
+          style={{
+            fontSize: '0.74rem',
+            fontWeight: '700',
+            color: 'var(--color-text-muted)',
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+          }}
+        >
+          {label}
         </span>
         {badge}
+      </div>
+      <div style={{ color: 'var(--color-text-primary)', fontSize: '0.95rem', fontWeight: '600', wordBreak: 'break-word' }}>
+        {value}
       </div>
     </div>
   );

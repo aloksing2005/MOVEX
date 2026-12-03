@@ -419,28 +419,31 @@ export default function AdminDashboardPage() {
 
   return (
     <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '1.5rem 1rem 3rem 1rem' }}>
-      {/* ── Admin Header ────────────────────────────────────────────── */}
+      {/* ── Admin Control Plane Hero Header ─────────────────────────── */}
       <div
+        className="hero-dark-surface"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'flex-start',
+          alignItems: 'center',
           flexWrap: 'wrap',
           gap: '1.25rem',
-          marginBottom: '1.75rem',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-          paddingBottom: '1.5rem',
+          marginBottom: '1.5rem',
+          padding: '1.75rem clamp(1.25rem, 3vw, 2rem)',
+          borderRadius: 'var(--radius-xl)',
+          color: '#ffffff',
+          boxShadow: '0 20px 40px -15px rgba(15, 23, 42, 0.28)',
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
             <span
               id="admin-role-badge"
               style={{
-                background: 'rgba(124, 58, 237, 0.15)',
-                color: '#a78bfa',
-                border: '1px solid rgba(124, 58, 237, 0.35)',
-                padding: '0.2rem 0.65rem',
+                background: 'rgba(139, 92, 246, 0.2)',
+                color: '#ddd6fe',
+                border: '1px solid rgba(167, 139, 250, 0.4)',
+                padding: '0.22rem 0.7rem',
                 borderRadius: 'var(--radius-full)',
                 fontSize: '0.75rem',
                 fontWeight: '700',
@@ -450,14 +453,14 @@ export default function AdminDashboardPage() {
             >
               Control Plane
             </span>
-            <span style={{ color: 'var(--color-text-faint)' }}>•</span>
+            <span style={{ color: 'rgba(255, 255, 255, 0.35)' }}>•</span>
             <span
               id="admin-demo-mode-badge"
               style={{
-                background: 'rgba(245, 158, 11, 0.15)',
-                color: '#fbbf24',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
-                padding: '0.2rem 0.65rem',
+                background: 'rgba(245, 158, 11, 0.18)',
+                color: '#fcd34d',
+                border: '1px solid rgba(251, 191, 36, 0.38)',
+                padding: '0.22rem 0.7rem',
                 borderRadius: 'var(--radius-full)',
                 fontSize: '0.75rem',
                 fontWeight: '700',
@@ -470,17 +473,18 @@ export default function AdminDashboardPage() {
           <h1
             style={{
               fontFamily: 'var(--font-heading)',
-              fontSize: 'clamp(1.6rem, 3.5vw, 2.2rem)',
+              fontSize: 'clamp(1.65rem, 3.5vw, 2.2rem)',
               fontWeight: '800',
-              letterSpacing: '-0.02em',
+              letterSpacing: '-0.025em',
+              color: '#ffffff',
               margin: 0,
             }}
           >
             Admin Dashboard & Governance
           </h1>
 
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem', marginTop: '0.35rem' }}>
-            Welcome, <strong style={{ color: 'var(--color-text-primary)' }}>{user?.name || 'Platform Administrator'}</strong> • Market: <strong style={{ color: '#00c9a7' }}>Indore, MP</strong> • Accounting: <strong style={{ color: 'var(--color-brand-primary)' }}>DEC-001 Trade-Credit</strong>
+          <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginTop: '0.35rem' }}>
+            Welcome, <strong style={{ color: '#ffffff' }}>{user?.name || 'Platform Administrator'}</strong> • Market: <strong style={{ color: '#5eead4' }}>Indore, MP</strong> • Accounting: <strong style={{ color: '#c4b5fd' }}>DEC-001 Trade-Credit</strong>
           </p>
         </div>
 
@@ -488,8 +492,17 @@ export default function AdminDashboardPage() {
           id="admin-refresh-btn"
           type="button"
           onClick={handleRefreshAll}
-          className="btn-ghost"
-          style={{ minHeight: '44px', padding: '0.6rem 1.25rem', fontSize: '0.88rem', fontWeight: '600' }}
+          style={{
+            minHeight: '44px',
+            padding: '0.65rem 1.25rem',
+            fontSize: '0.88rem',
+            fontWeight: '700',
+            borderRadius: 'var(--radius-md)',
+            background: 'rgba(255, 255, 255, 0.12)',
+            border: '1px solid rgba(255, 255, 255, 0.22)',
+            color: '#ffffff',
+            cursor: 'pointer',
+          }}
         >
           🔄 Refresh All Data
         </button>
@@ -502,15 +515,17 @@ export default function AdminDashboardPage() {
           role="status"
           style={{
             padding: '0.85rem 1.25rem',
-            background: 'rgba(0, 201, 167, 0.12)',
-            border: '1px solid rgba(0, 201, 167, 0.35)',
+            background: '#ecfdf5',
+            border: '1px solid #a7f3d0',
             borderRadius: 'var(--radius-md)',
-            color: 'var(--color-brand-secondary)',
+            color: '#047857',
+            fontWeight: '600',
             fontSize: '0.9rem',
             marginBottom: '1.25rem',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            boxShadow: 'var(--shadow-sm)',
           }}
         >
           <span>✓ {actionMessage}</span>
@@ -530,15 +545,17 @@ export default function AdminDashboardPage() {
           role="alert"
           style={{
             padding: '0.85rem 1.25rem',
-            background: 'rgba(255, 80, 80, 0.12)',
-            border: '1px solid rgba(255, 80, 80, 0.35)',
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
             borderRadius: 'var(--radius-md)',
-            color: '#ff8080',
+            color: '#b91c1c',
+            fontWeight: '600',
             fontSize: '0.9rem',
             marginBottom: '1.25rem',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            boxShadow: 'var(--shadow-sm)',
           }}
         >
           <span>⚠️ {errorMessage}</span>
@@ -557,11 +574,14 @@ export default function AdminDashboardPage() {
         aria-label="Admin Navigation Tabs"
         style={{
           display: 'flex',
-          gap: '0.5rem',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          gap: '0.45rem',
+          background: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: 'var(--radius-lg)',
+          padding: '0.45rem',
           marginBottom: '1.75rem',
           overflowX: 'auto',
-          paddingBottom: '0.25rem',
+          boxShadow: 'var(--shadow-sm)',
         }}
       >
         {[
@@ -588,14 +608,13 @@ export default function AdminDashboardPage() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               style={{
-                padding: '0.75rem 1.25rem',
-                fontSize: '0.88rem',
+                padding: '0.65rem 1.05rem',
+                fontSize: '0.86rem',
                 fontWeight: '700',
-                background: isActive ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                background: isActive ? '#0f172a' : 'transparent',
                 border: 'none',
-                borderBottom: isActive ? '2.5px solid var(--color-brand-primary)' : '2.5px solid transparent',
-                borderRadius: 'var(--radius-sm) var(--radius-sm) 0 0',
-                color: isActive ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+                borderRadius: 'var(--radius-md)',
+                color: isActive ? '#ffffff' : '#475569',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
                 display: 'inline-flex',
@@ -609,20 +628,20 @@ export default function AdminDashboardPage() {
                 <span
                   style={{
                     fontSize: '0.7rem',
-                    padding: '0.15rem 0.45rem',
+                    padding: '0.15rem 0.5rem',
                     borderRadius: 'var(--radius-full)',
                     background:
                       tab.id === 'regulatory'
-                        ? 'rgba(239, 68, 68, 0.2)'
-                        : tab.id === 'verification'
-                          ? 'rgba(245, 158, 11, 0.2)'
-                          : 'rgba(255, 255, 255, 0.1)',
+                        ? isActive ? 'rgba(239, 68, 68, 0.25)' : '#fef2f2'
+                        : tab.id === 'verification' || tab.id === 'onboarding'
+                        ? isActive ? 'rgba(245, 158, 11, 0.25)' : '#fffbeb'
+                        : isActive ? 'rgba(255, 255, 255, 0.15)' : '#f1f5f9',
                     color:
                       tab.id === 'regulatory'
-                        ? '#ef4444'
-                        : tab.id === 'verification'
-                          ? '#fbbf24'
-                          : 'var(--color-text-muted)',
+                        ? isActive ? '#fca5a5' : '#b91c1c'
+                        : tab.id === 'verification' || tab.id === 'onboarding'
+                        ? isActive ? '#fcd34d' : '#b45309'
+                        : isActive ? '#e2e8f0' : '#475569',
                     fontWeight: '800',
                   }}
                 >
@@ -641,14 +660,15 @@ export default function AdminDashboardPage() {
           <div
             id="admin-demo-data-label"
             style={{
-              padding: '0.85rem 1.25rem',
-              background: 'rgba(245, 158, 11, 0.08)',
-              border: '1px solid rgba(245, 158, 11, 0.25)',
+              padding: '0.9rem 1.25rem',
+              background: '#fffbeb',
+              border: '1px solid #fde68a',
+              borderLeft: '4px solid #d97706',
               borderRadius: 'var(--radius-md)',
               fontSize: '0.85rem',
-              color: '#fbbf24',
+              color: '#92400e',
               marginBottom: '1.5rem',
-              lineHeight: 1.4,
+              lineHeight: 1.5,
             }}
           >
             <strong>DEMO ENVIRONMENT • Verified Simulation Data:</strong> All metrics, verification records, and ride histories are isolated synthetic fixtures representing the Indore municipal mobility market. Public ride booking is blocked under <code>DEMO_MODE=true</code>.
@@ -663,50 +683,50 @@ export default function AdminDashboardPage() {
               marginBottom: '1.75rem',
             }}
           >
-            <div className="glass-card" style={{ padding: '1.25rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+            <div className="glass-card card-interactive" style={{ padding: '1.3rem', borderTop: '4px solid #2563eb' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700', letterSpacing: '0.04em' }}>
                 Total Platform Users
               </div>
-              <div id="stat-total-users" style={{ fontSize: '2rem', fontWeight: '800', marginTop: '0.25rem', color: 'var(--color-text-primary)' }}>
+              <div id="stat-total-users" style={{ fontSize: '2rem', fontWeight: '800', marginTop: '0.3rem', color: 'var(--color-text-primary)' }}>
                 {overview?.totalUsers ?? '—'}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.2rem' }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.25rem' }}>
                 Passengers: <strong id="stat-total-passengers">{overview?.passengersCount ?? '—'}</strong> • Drivers: <strong id="stat-total-drivers">{overview?.driversCount ?? '—'}</strong>
               </div>
             </div>
 
-            <div className="glass-card" style={{ padding: '1.25rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+            <div className="glass-card card-interactive" style={{ padding: '1.3rem', borderTop: '4px solid #d97706' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700', letterSpacing: '0.04em' }}>
                 Driver Verification
               </div>
-              <div id="stat-drivers-pending" style={{ fontSize: '2rem', fontWeight: '800', marginTop: '0.25rem', color: '#fbbf24' }}>
+              <div id="stat-drivers-pending" style={{ fontSize: '2rem', fontWeight: '800', marginTop: '0.3rem', color: '#b45309' }}>
                 {overview?.driverVerification?.pending ?? '—'} Pending
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.2rem' }}>
-                Approved: <strong id="stat-drivers-approved" style={{ color: '#4ade80' }}>{overview?.driverVerification?.approved ?? '—'}</strong> • Rejected: <strong id="stat-drivers-rejected" style={{ color: '#ff8080' }}>{overview?.driverVerification?.rejected ?? '—'}</strong>
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.25rem' }}>
+                Approved: <strong id="stat-drivers-approved" style={{ color: '#047857' }}>{overview?.driverVerification?.approved ?? '—'}</strong> • Rejected: <strong id="stat-drivers-rejected" style={{ color: '#b91c1c' }}>{overview?.driverVerification?.rejected ?? '—'}</strong>
               </div>
             </div>
 
-            <div className="glass-card" style={{ padding: '1.25rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+            <div className="glass-card card-interactive" style={{ padding: '1.3rem', borderTop: '4px solid #059669' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700', letterSpacing: '0.04em' }}>
                 Driver Availability
               </div>
-              <div id="stat-drivers-online" style={{ fontSize: '2rem', fontWeight: '800', marginTop: '0.25rem', color: '#00c9a7' }}>
+              <div id="stat-drivers-online" style={{ fontSize: '2rem', fontWeight: '800', marginTop: '0.3rem', color: '#047857' }}>
                 {overview?.driverAvailability?.online ?? '—'} Online
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.2rem' }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.25rem' }}>
                 Offline / Standby: <strong id="stat-drivers-offline">{overview?.driverAvailability?.offline ?? '—'}</strong>
               </div>
             </div>
 
-            <div className="glass-card" style={{ padding: '1.25rem' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
+            <div className="glass-card card-interactive" style={{ padding: '1.3rem', borderTop: '4px solid #0d9488' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700', letterSpacing: '0.04em' }}>
                 Simulated GMV & Completed Trips
               </div>
-              <div id="stat-total-gmv" style={{ fontSize: '2rem', fontWeight: '800', marginTop: '0.25rem', color: 'var(--color-brand-secondary)' }}>
+              <div id="stat-total-gmv" style={{ fontSize: '2rem', fontWeight: '800', marginTop: '0.3rem', color: '#0f766e' }}>
                 ₹{metrics?.totalSimulatedGMV ? metrics.totalSimulatedGMV.toLocaleString('en-IN') : '—'}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.2rem' }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', marginTop: '0.25rem' }}>
                 Completed: <strong id="stat-completed-rides">{overview?.rideLifecycle?.completed ?? '—'}</strong> • Active: <strong id="stat-active-rides">{overview?.rideLifecycle?.inProgress ?? '—'}</strong>
               </div>
             </div>
@@ -715,62 +735,62 @@ export default function AdminDashboardPage() {
           {/* Operational Breakdown Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
             {/* Category Split */}
-            <div className="glass-card" style={{ padding: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: '700', margin: '0 0 1rem 0' }}>
+            <div className="glass-card" style={{ padding: '1.5rem', borderTop: '4px solid #0d9488' }}>
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.08rem', fontWeight: '700', margin: '0 0 1.15rem 0', color: 'var(--color-text-primary)' }}>
                 🚕 Stage 1 Service Breakdown (Indore)
               </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.35rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--color-text-secondary)' }}>
                     <span>Cab Service (Sedan / Hatchback)</span>
-                    <strong>{metrics?.categoryBreakdown?.CAB?.requests || 52} requests ({metrics?.categoryBreakdown?.CAB?.percentage || 60.5}%)</strong>
+                    <strong style={{ color: 'var(--color-text-primary)' }}>{metrics?.categoryBreakdown?.CAB?.requests || 52} requests ({metrics?.categoryBreakdown?.CAB?.percentage || 60.5}%)</strong>
                   </div>
-                  <div style={{ width: '100%', height: '8px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: 'var(--radius-full)', overflow: 'hidden' }}>
-                    <div style={{ width: '60.5%', height: '100%', background: 'var(--color-brand-primary)' }} />
+                  <div style={{ width: '100%', height: '10px', background: '#e2e8f0', borderRadius: 'var(--radius-full)', overflow: 'hidden' }}>
+                    <div style={{ width: '60.5%', height: '100%', background: 'linear-gradient(90deg, #2563eb, #3b82f6)', borderRadius: 'var(--radius-full)' }} />
                   </div>
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.35rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--color-text-secondary)' }}>
                     <span>Auto Rickshaw (3-Wheeler)</span>
-                    <strong>{metrics?.categoryBreakdown?.AUTO?.requests || 34} requests ({metrics?.categoryBreakdown?.AUTO?.percentage || 39.5}%)</strong>
+                    <strong style={{ color: 'var(--color-text-primary)' }}>{metrics?.categoryBreakdown?.AUTO?.requests || 34} requests ({metrics?.categoryBreakdown?.AUTO?.percentage || 39.5}%)</strong>
                   </div>
-                  <div style={{ width: '100%', height: '8px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: 'var(--radius-full)', overflow: 'hidden' }}>
-                    <div style={{ width: '39.5%', height: '100%', background: '#00c9a7' }} />
+                  <div style={{ width: '100%', height: '10px', background: '#e2e8f0', borderRadius: 'var(--radius-full)', overflow: 'hidden' }}>
+                    <div style={{ width: '39.5%', height: '100%', background: 'linear-gradient(90deg, #0d9488, #10b981)', borderRadius: 'var(--radius-full)' }} />
                   </div>
                 </div>
 
-                <div style={{ marginTop: '0.5rem', padding: '0.65rem 0.85rem', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                <div style={{ marginTop: '0.4rem', padding: '0.75rem 0.95rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
                   ⏳ <strong>Coming Soon in Later Stages:</strong> Bike Taxi, E-Rickshaw, and Mini Truck categories are gated and currently inactive in Indore Stage 1.
                 </div>
               </div>
             </div>
 
             {/* Performance & Quality Indicators */}
-            <div className="glass-card" style={{ padding: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: '700', margin: '0 0 1rem 0' }}>
+            <div className="glass-card" style={{ padding: '1.5rem', borderTop: '4px solid #2563eb' }}>
+              <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.08rem', fontWeight: '700', margin: '0 0 1.15rem 0', color: 'var(--color-text-primary)' }}>
                 ⚡ Operational Performance & Compliance
               </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.88rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.5rem', borderBottom: '1px solid rgba(255, 255, 255, 0.06)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', fontSize: '0.88rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.55rem', borderBottom: '1px solid #e2e8f0' }}>
                   <span style={{ color: 'var(--color-text-muted)' }}>Ride Completion Rate</span>
-                  <strong style={{ color: '#4ade80' }}>{metrics?.rideCompletionRate ?? 94.7}%</strong>
+                  <strong style={{ color: '#047857' }}>{metrics?.rideCompletionRate ?? 94.7}%</strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.5rem', borderBottom: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.55rem', borderBottom: '1px solid #e2e8f0' }}>
                   <span style={{ color: 'var(--color-text-muted)' }}>Average Driver Partner Rating</span>
-                  <strong style={{ color: '#fbbf24' }}>★ {metrics?.averageDriverRating ?? 4.88} / 5.0</strong>
+                  <strong style={{ color: '#b45309' }}>★ {metrics?.averageDriverRating ?? 4.88} / 5.0</strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.5rem', borderBottom: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.55rem', borderBottom: '1px solid #e2e8f0' }}>
                   <span style={{ color: 'var(--color-text-muted)' }}>Average Estimated Trip Fare</span>
-                  <strong>₹{metrics?.averageTripFare ?? 164.2}</strong>
+                  <strong style={{ color: 'var(--color-text-primary)' }}>₹{metrics?.averageTripFare ?? 164.2}</strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.5rem', borderBottom: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.55rem', borderBottom: '1px solid #e2e8f0' }}>
                   <span style={{ color: 'var(--color-text-muted)' }}>Average Dispatch Acceptance Time</span>
-                  <strong>{metrics?.averageDriverAcceptanceTimeSec ?? 12.4}s</strong>
+                  <strong style={{ color: 'var(--color-text-primary)' }}>{metrics?.averageDriverAcceptanceTimeSec ?? 12.4}s</strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.25rem' }}>
                   <span style={{ color: 'var(--color-text-muted)' }}>Platform Surge Pricing</span>
-                  <strong style={{ color: '#00c9a7' }}>0.0% (Zero Surge Guaranteed)</strong>
+                  <strong style={{ color: '#0f766e' }}>0.0% (Zero Surge Guaranteed)</strong>
                 </div>
               </div>
             </div>
@@ -809,8 +829,10 @@ export default function AdminDashboardPage() {
                 style={{
                   padding: '0.5rem 1rem',
                   fontSize: '0.82rem',
-                  borderColor: expiringDocs.length > 0 ? 'rgba(245, 158, 11, 0.4)' : 'rgba(255, 255, 255, 0.1)',
-                  color: expiringDocs.length > 0 ? '#fbbf24' : 'var(--color-text-secondary)',
+                  fontWeight: '700',
+                  backgroundColor: expiringDocs.length > 0 ? '#fffbeb' : '#ffffff',
+                  borderColor: expiringDocs.length > 0 ? '#fde68a' : '#cbd5e1',
+                  color: expiringDocs.length > 0 ? '#b45309' : '#475569',
                 }}
               >
                 ⏳ Expiring Documents ({expiringDocs.length})
@@ -825,8 +847,10 @@ export default function AdminDashboardPage() {
                 style={{
                   padding: '0.5rem 1rem',
                   fontSize: '0.82rem',
-                  borderColor: 'rgba(239, 68, 68, 0.4)',
-                  color: '#ef4444',
+                  fontWeight: '700',
+                  backgroundColor: '#fef2f2',
+                  borderColor: '#fecaca',
+                  color: '#b91c1c',
                 }}
               >
                 🧹 Run Expiry Sweep
@@ -841,51 +865,52 @@ export default function AdminDashboardPage() {
               style={{
                 padding: '1.25rem',
                 marginBottom: '1.5rem',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
-                background: 'rgba(245, 158, 11, 0.05)',
+                border: '1px solid #fde68a',
+                borderTop: '4px solid #d97706',
+                background: '#fffbeb',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <h3 style={{ fontSize: '1rem', fontWeight: '700', color: '#fbbf24', margin: 0 }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: '700', color: '#92400e', margin: 0 }}>
                   ⚠️ Documents Expiring Within 30 Days ({expiringDocs.length})
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowExpiringView(false)}
-                  style={{ background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}
+                  style={{ background: '#ffffff', border: '1px solid #fde68a', borderRadius: '6px', width: '28px', height: '28px', color: '#92400e', cursor: 'pointer', fontWeight: '700' }}
                 >
                   ✕
                 </button>
               </div>
 
               {expiringDocs.length === 0 ? (
-                <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', margin: 0 }}>
+                <p style={{ fontSize: '0.85rem', color: '#78350f', margin: 0 }}>
                   No approved drivers have documents expiring in the next 30 days.
                 </p>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
+                <div style={{ overflowX: 'auto', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid #fde68a' }}>
                   <table style={{ width: '100%', fontSize: '0.8rem', borderCollapse: 'collapse', textAlign: 'left' }}>
                     <thead>
-                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)', color: 'var(--color-text-muted)' }}>
-                        <th style={{ padding: '0.5rem' }}>Driver</th>
-                        <th style={{ padding: '0.5rem' }}>Phone</th>
-                        <th style={{ padding: '0.5rem' }}>Vehicle</th>
-                        <th style={{ padding: '0.5rem' }}>Service</th>
-                        <th style={{ padding: '0.5rem' }}>Document</th>
-                        <th style={{ padding: '0.5rem' }}>Expiry</th>
-                        <th style={{ padding: '0.5rem' }}>Days Left</th>
+                      <tr style={{ borderBottom: '1px solid #e2e8f0', background: '#f8fafc', color: 'var(--color-text-secondary)' }}>
+                        <th style={{ padding: '0.6rem' }}>Driver</th>
+                        <th style={{ padding: '0.6rem' }}>Phone</th>
+                        <th style={{ padding: '0.6rem' }}>Vehicle</th>
+                        <th style={{ padding: '0.6rem' }}>Service</th>
+                        <th style={{ padding: '0.6rem' }}>Document</th>
+                        <th style={{ padding: '0.6rem' }}>Expiry</th>
+                        <th style={{ padding: '0.6rem' }}>Days Left</th>
                       </tr>
                     </thead>
                     <tbody>
                       {expiringDocs.map((doc, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                          <td style={{ padding: '0.5rem', fontWeight: '600' }}>{doc.driverName}</td>
-                          <td style={{ padding: '0.5rem' }}>{doc.driverPhone}</td>
-                          <td style={{ padding: '0.5rem', fontFamily: 'monospace' }}>{doc.vehicleNumber}</td>
-                          <td style={{ padding: '0.5rem' }}>{doc.serviceCategory}</td>
-                          <td style={{ padding: '0.5rem' }}>{doc.documentLabel}</td>
-                          <td style={{ padding: '0.5rem' }}>{new Date(doc.expiryDate).toLocaleDateString('en-IN')}</td>
-                          <td style={{ padding: '0.5rem', fontWeight: '700', color: doc.daysRemaining <= 7 ? '#ef4444' : '#fbbf24' }}>
+                        <tr key={idx} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                          <td style={{ padding: '0.55rem 0.6rem', fontWeight: '600' }}>{doc.driverName}</td>
+                          <td style={{ padding: '0.55rem 0.6rem' }}>{doc.driverPhone}</td>
+                          <td style={{ padding: '0.55rem 0.6rem', fontFamily: 'monospace' }}>{doc.vehicleNumber}</td>
+                          <td style={{ padding: '0.55rem 0.6rem' }}>{doc.serviceCategory}</td>
+                          <td style={{ padding: '0.55rem 0.6rem' }}>{doc.documentLabel}</td>
+                          <td style={{ padding: '0.55rem 0.6rem' }}>{new Date(doc.expiryDate).toLocaleDateString('en-IN')}</td>
+                          <td style={{ padding: '0.55rem 0.6rem', fontWeight: '700', color: doc.daysRemaining <= 7 ? '#b91c1c' : '#b45309' }}>
                             {doc.daysRemaining} days
                           </td>
                         </tr>
@@ -901,7 +926,7 @@ export default function AdminDashboardPage() {
           <div
             className="glass-card"
             style={{
-              padding: '1rem',
+              padding: '1rem 1.15rem',
               display: 'flex',
               flexWrap: 'wrap',
               gap: '1rem',
@@ -911,17 +936,17 @@ export default function AdminDashboardPage() {
           >
             {/* Service Category Filter */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Service:</span>
+              <span style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--color-text-secondary)' }}>Service:</span>
               <select
                 id="select-onboarding-service-filter"
                 value={onboardingFilterService}
                 onChange={(e) => setOnboardingFilterService(e.target.value)}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
                   borderRadius: 'var(--radius-sm)',
                   color: 'var(--color-text-primary)',
-                  padding: '0.35rem 0.6rem',
+                  padding: '0.38rem 0.65rem',
                   fontSize: '0.82rem',
                 }}
               >
@@ -953,13 +978,13 @@ export default function AdminDashboardPage() {
                   id={`filter-onboarding-${st.toLowerCase()}`}
                   onClick={() => setOnboardingFilterStatus(st)}
                   style={{
-                    background: onboardingFilterStatus === st ? 'var(--color-brand-primary)' : 'rgba(255, 255, 255, 0.05)',
-                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    background: onboardingFilterStatus === st ? '#0d9488' : '#ffffff',
+                    border: `1px solid ${onboardingFilterStatus === st ? '#0d9488' : '#cbd5e1'}`,
                     borderRadius: 'var(--radius-sm)',
-                    color: onboardingFilterStatus === st ? '#fff' : 'var(--color-text-muted)',
-                    padding: '0.3rem 0.6rem',
+                    color: onboardingFilterStatus === st ? '#ffffff' : '#475569',
+                    padding: '0.35rem 0.7rem',
                     fontSize: '0.78rem',
-                    fontWeight: '600',
+                    fontWeight: '700',
                     cursor: 'pointer',
                   }}
                 >
@@ -978,11 +1003,11 @@ export default function AdminDashboardPage() {
                 onChange={(e) => setOnboardingSearch(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && fetchOnboardingData()}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
                   borderRadius: 'var(--radius-sm)',
                   color: 'var(--color-text-primary)',
-                  padding: '0.35rem 0.75rem',
+                  padding: '0.4rem 0.75rem',
                   fontSize: '0.82rem',
                   minWidth: '220px',
                 }}
@@ -1018,12 +1043,16 @@ export default function AdminDashboardPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   {onboardingApps.map((app) => {
                     const isSelected = selectedApp?.id === app.id;
-                    const statusColor =
-                      app.status === 'APPROVED' ? '#4ade80' :
-                      app.status === 'REJECTED' || app.status === 'SUSPENDED' ? '#ef4444' :
-                      app.status === 'UNDER_ADMIN_REVIEW' || app.status === 'UNDER_REVIEW' ? '#38bdf8' :
-                      app.status === 'DOCUMENTS_PENDING' ? '#f97316' :
-                      app.status === 'EXPIRED' ? '#dc2626' : '#fbbf24';
+                    const statusStyle =
+                      app.status === 'APPROVED'
+                        ? { color: '#047857', bg: '#ecfdf5', border: '#a7f3d0' }
+                        : app.status === 'REJECTED' || app.status === 'SUSPENDED' || app.status === 'EXPIRED'
+                        ? { color: '#b91c1c', bg: '#fef2f2', border: '#fecaca' }
+                        : app.status === 'UNDER_ADMIN_REVIEW' || app.status === 'UNDER_REVIEW'
+                        ? { color: '#0369a1', bg: '#f0f9ff', border: '#bae6fd' }
+                        : app.status === 'DOCUMENTS_PENDING'
+                        ? { color: '#c2410c', bg: '#fff7ed', border: '#fed7aa' }
+                        : { color: '#b45309', bg: '#fffbeb', border: '#fde68a' };
 
                     const serviceDisplay = app.serviceCategories && app.serviceCategories.length > 0
                       ? app.serviceCategories.map((s) => s.replace(/_/g, ' ')).join(', ')
@@ -1034,18 +1063,17 @@ export default function AdminDashboardPage() {
                         key={app.id}
                         id={`app-card-${app.id}`}
                         onClick={() => setSelectedApp(app)}
-                        className="glass-card"
+                        className="glass-card card-interactive"
                         style={{
-                          padding: '1rem',
+                          padding: '1.05rem',
                           cursor: 'pointer',
-                          border: isSelected ? '2px solid var(--color-brand-primary)' : '1px solid rgba(255, 255, 255, 0.08)',
-                          background: isSelected ? 'rgba(255, 255, 255, 0.06)' : undefined,
-                          transition: 'all 0.15s ease',
+                          border: isSelected ? '2px solid #0d9488' : '1px solid #e2e8f0',
+                          background: isSelected ? '#f0fdfa' : '#ffffff',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.4rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.4rem', gap: '0.5rem' }}>
                           <div>
-                            <div style={{ fontWeight: '700', fontSize: '0.95rem' }}>
+                            <div style={{ fontWeight: '700', fontSize: '0.95rem', color: 'var(--color-text-primary)' }}>
                               {app.driverDetails?.fullName || 'Driver'}
                             </div>
                             <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
@@ -1059,21 +1087,21 @@ export default function AdminDashboardPage() {
                               fontWeight: '700',
                               padding: '0.2rem 0.55rem',
                               borderRadius: 'var(--radius-full)',
-                              background: `${statusColor}20`,
-                              color: statusColor,
-                              border: `1px solid ${statusColor}40`,
+                              background: statusStyle.bg,
+                              color: statusStyle.color,
+                              border: `1px solid ${statusStyle.border}`,
                             }}
                           >
                             {app.status} (v{app.submissionVersion})
                           </span>
                         </div>
 
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', marginTop: '0.55rem', paddingTop: '0.55rem', borderTop: '1px solid #e2e8f0' }}>
                           <span style={{ color: 'var(--color-text-muted)' }}>
                             🚗 {serviceDisplay} • <strong style={{ color: 'var(--color-text-primary)', fontFamily: 'monospace' }}>{app.vehicleNumber}</strong>
                           </span>
 
-                          <span style={{ color: app.complianceSummary?.isCompliant ? '#4ade80' : '#fbbf24', fontSize: '0.75rem', fontWeight: '600' }}>
+                          <span style={{ color: app.complianceSummary?.isCompliant ? '#047857' : '#b45309', fontSize: '0.75rem', fontWeight: '700' }}>
                             {app.complianceSummary?.isCompliant
                               ? '✓ All Verified'
                               : `${app.complianceSummary?.unverifiedCount || 0} unverified`}
@@ -1088,10 +1116,10 @@ export default function AdminDashboardPage() {
 
             {/* Inspector / Detail Column */}
             {selectedApp && (
-              <div className="glass-card" style={{ padding: '1.25rem', height: 'fit-content' }}>
+              <div className="glass-card" style={{ padding: '1.35rem', height: 'fit-content', borderTop: '4px solid #0d9488' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
                   <div>
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: '800', margin: 0 }}>
+                    <h3 style={{ fontSize: '1.15rem', fontWeight: '800', margin: 0, color: 'var(--color-text-primary)' }}>
                       Reviewing: {selectedApp.driverDetails?.fullName}
                     </h3>
                     <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
@@ -1102,7 +1130,7 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedApp(null)}
-                    style={{ background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer', fontSize: '1.1rem' }}
+                    style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', width: '32px', height: '32px', color: '#475569', cursor: 'pointer', fontSize: '1rem', fontWeight: '700' }}
                   >
                     ✕
                   </button>
@@ -1111,14 +1139,15 @@ export default function AdminDashboardPage() {
                 {/* Driver / Vehicle Metadata */}
                 <div
                   style={{
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    padding: '0.85rem',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    padding: '0.9rem',
                     borderRadius: 'var(--radius-sm)',
                     marginBottom: '1rem',
                     fontSize: '0.82rem',
                     display: 'grid',
                     gridTemplateColumns: '1fr 1fr',
-                    gap: '0.5rem',
+                    gap: '0.55rem',
                   }}
                 >
                   <div><strong>Phone:</strong> {selectedApp.driverDetails?.phone}</div>
@@ -1129,7 +1158,7 @@ export default function AdminDashboardPage() {
                   <div>
                     <strong>Reviewer:</strong>{' '}
                     {selectedApp.assignedReviewer ? (
-                      <span style={{ color: '#38bdf8' }}>{selectedApp.assignedReviewer.name || selectedApp.assignedReviewer.email}</span>
+                      <span style={{ color: '#0369a1', fontWeight: '700' }}>{selectedApp.assignedReviewer.name || selectedApp.assignedReviewer.email}</span>
                     ) : (
                       <button
                         type="button"
@@ -1137,12 +1166,13 @@ export default function AdminDashboardPage() {
                         disabled={actionInProgress}
                         onClick={() => handleAssignReviewer(selectedApp.id)}
                         style={{
-                          background: 'rgba(56, 189, 248, 0.15)',
-                          border: '1px solid rgba(56, 189, 248, 0.4)',
-                          color: '#38bdf8',
-                          padding: '0.15rem 0.5rem',
+                          background: '#f0f9ff',
+                          border: '1px solid #bae6fd',
+                          color: '#0369a1',
+                          padding: '0.18rem 0.55rem',
                           borderRadius: 'var(--radius-sm)',
                           fontSize: '0.75rem',
+                          fontWeight: '700',
                           cursor: 'pointer',
                         }}
                       >
@@ -1153,7 +1183,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {/* Applied Services & Multi-Category Review */}
-                <div style={{ marginBottom: '1.25rem', padding: '0.85rem', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                <div style={{ marginBottom: '1.25rem', padding: '0.9rem', background: '#f8fafc', borderRadius: 'var(--radius-sm)', border: '1px solid #e2e8f0' }}>
                   <div style={{ fontSize: '0.9rem', fontWeight: '700', marginBottom: '0.65rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span>Applied Services & Eligibility</span>
                     <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
@@ -1175,14 +1205,14 @@ export default function AdminDashboardPage() {
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            padding: '0.55rem 0.75rem',
-                            background: 'rgba(0, 0, 0, 0.2)',
+                            padding: '0.6rem 0.8rem',
+                            background: '#ffffff',
                             borderRadius: 'var(--radius-sm)',
-                            border: isApproved ? '1px solid rgba(74, 222, 128, 0.3)' : isRejected ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(255, 255, 255, 0.06)',
+                            border: isApproved ? '1px solid #a7f3d0' : isRejected ? '1px solid #fecaca' : '1px solid #e2e8f0',
                           }}
                         >
                           <div>
-                            <div style={{ fontWeight: '700', fontSize: '0.85rem' }}>
+                            <div style={{ fontWeight: '700', fontSize: '0.85rem', color: 'var(--color-text-primary)' }}>
                               {SERVICE_TITLE_MAP[svc] || svc}
                             </div>
                             <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
@@ -1197,10 +1227,11 @@ export default function AdminDashboardPage() {
                               style={{
                                 fontSize: '0.7rem',
                                 fontWeight: '700',
-                                padding: '0.15rem 0.45rem',
+                                padding: '0.18rem 0.5rem',
                                 borderRadius: 'var(--radius-full)',
-                                background: isApproved ? 'rgba(74, 222, 128, 0.15)' : isRejected ? 'rgba(239, 68, 68, 0.15)' : 'rgba(251, 191, 36, 0.15)',
-                                color: isApproved ? '#4ade80' : isRejected ? '#ef4444' : '#fbbf24',
+                                background: isApproved ? '#ecfdf5' : isRejected ? '#fef2f2' : '#fffbeb',
+                                color: isApproved ? '#047857' : isRejected ? '#b91c1c' : '#b45309',
+                                border: `1px solid ${isApproved ? '#a7f3d0' : isRejected ? '#fecaca' : '#fde68a'}`,
                               }}
                             >
                               {approval.status || 'PENDING'}
@@ -1215,10 +1246,10 @@ export default function AdminDashboardPage() {
                                     disabled={actionInProgress}
                                     onClick={() => handleReviewService(selectedApp.id, svc, 'APPROVE')}
                                     style={{
-                                      background: 'rgba(74, 222, 128, 0.15)',
-                                      border: '1px solid rgba(74, 222, 128, 0.35)',
-                                      color: '#4ade80',
-                                      padding: '0.2rem 0.5rem',
+                                      background: '#ecfdf5',
+                                      border: '1px solid #a7f3d0',
+                                      color: '#047857',
+                                      padding: '0.22rem 0.55rem',
                                       borderRadius: 'var(--radius-sm)',
                                       fontSize: '0.72rem',
                                       fontWeight: '700',
@@ -1242,10 +1273,10 @@ export default function AdminDashboardPage() {
                                       }
                                     }}
                                     style={{
-                                      background: 'rgba(239, 68, 68, 0.15)',
-                                      border: '1px solid rgba(239, 68, 68, 0.35)',
-                                      color: '#ef4444',
-                                      padding: '0.2rem 0.5rem',
+                                      background: '#fef2f2',
+                                      border: '1px solid #fecaca',
+                                      color: '#b91c1c',
+                                      padding: '0.22rem 0.55rem',
                                       borderRadius: 'var(--radius-sm)',
                                       fontSize: '0.72rem',
                                       fontWeight: '700',
@@ -1268,7 +1299,7 @@ export default function AdminDashboardPage() {
                 <div style={{ marginBottom: '1.25rem' }}>
                   <div style={{ fontSize: '0.9rem', fontWeight: '700', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between' }}>
                     <span>Statutory Document Verification</span>
-                    <span style={{ fontSize: '0.78rem', color: selectedApp.complianceSummary?.isCompliant ? '#4ade80' : '#fbbf24' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: '700', color: selectedApp.complianceSummary?.isCompliant ? '#047857' : '#b45309' }}>
                       Status: {selectedApp.complianceSummary?.isCompliant ? '100% Verified' : 'Incomplete'}
                     </span>
                   </div>
@@ -1283,15 +1314,15 @@ export default function AdminDashboardPage() {
                         <div
                           key={key}
                           style={{
-                            background: 'rgba(255, 255, 255, 0.02)',
-                            border: isDocVerified ? '1px solid rgba(74, 222, 128, 0.25)' : isDocRejected ? '1px solid rgba(239, 68, 68, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)',
+                            background: '#ffffff',
+                            border: isDocVerified ? '1px solid #a7f3d0' : isDocRejected ? '1px solid #fecaca' : '1px solid #e2e8f0',
                             borderRadius: 'var(--radius-sm)',
-                            padding: '0.75rem',
+                            padding: '0.8rem',
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.35rem' }}>
                             <div>
-                              <div style={{ fontWeight: '700', fontSize: '0.85rem' }}>{doc.label || key}</div>
+                              <div style={{ fontWeight: '700', fontSize: '0.85rem', color: 'var(--color-text-primary)' }}>{doc.label || key}</div>
                               <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
                                 Ref: <span style={{ fontFamily: 'monospace', color: 'var(--color-text-primary)' }}>{doc.documentNumber}</span> • Auth: {doc.issuingAuthority || 'RTO MP'}
                               </div>
@@ -1301,10 +1332,11 @@ export default function AdminDashboardPage() {
                               style={{
                                 fontSize: '0.7rem',
                                 fontWeight: '700',
-                                padding: '0.15rem 0.45rem',
+                                padding: '0.18rem 0.5rem',
                                 borderRadius: 'var(--radius-full)',
-                                background: isDocVerified ? 'rgba(74, 222, 128, 0.15)' : isDocRejected ? 'rgba(239, 68, 68, 0.15)' : 'rgba(251, 191, 36, 0.15)',
-                                color: isDocVerified ? '#4ade80' : isDocRejected ? '#ef4444' : '#fbbf24',
+                                background: isDocVerified ? '#ecfdf5' : isDocRejected ? '#fef2f2' : '#fffbeb',
+                                color: isDocVerified ? '#047857' : isDocRejected ? '#b91c1c' : '#b45309',
+                                border: `1px solid ${isDocVerified ? '#a7f3d0' : isDocRejected ? '#fecaca' : '#fde68a'}`,
                               }}
                             >
                               {doc.verificationStatus}
@@ -1314,7 +1346,7 @@ export default function AdminDashboardPage() {
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--color-text-secondary)', marginTop: '0.25rem' }}>
                             <span>
                               Expiry: {doc.expiryDate ? new Date(doc.expiryDate).toLocaleDateString('en-IN') : 'Non-expiring'}
-                              {isDocExpired && <strong style={{ color: '#ef4444', marginLeft: '0.4rem' }}>[EXPIRED]</strong>}
+                              {isDocExpired && <strong style={{ color: '#b91c1c', marginLeft: '0.4rem' }}>[EXPIRED]</strong>}
                             </span>
 
                             {/* Document Actions */}
@@ -1326,10 +1358,10 @@ export default function AdminDashboardPage() {
                                   disabled={actionInProgress}
                                   onClick={() => handleReviewDocument(selectedApp.id, key, 'VERIFY')}
                                   style={{
-                                    background: 'rgba(74, 222, 128, 0.15)',
-                                    border: '1px solid rgba(74, 222, 128, 0.35)',
-                                    color: '#4ade80',
-                                    padding: '0.2rem 0.55rem',
+                                    background: '#ecfdf5',
+                                    border: '1px solid #a7f3d0',
+                                    color: '#047857',
+                                    padding: '0.22rem 0.55rem',
                                     borderRadius: 'var(--radius-sm)',
                                     fontSize: '0.72rem',
                                     fontWeight: '700',
@@ -1349,10 +1381,10 @@ export default function AdminDashboardPage() {
                                     setDocRejectReason('');
                                   }}
                                   style={{
-                                    background: 'rgba(239, 68, 68, 0.15)',
-                                    border: '1px solid rgba(239, 68, 68, 0.35)',
-                                    color: '#ef4444',
-                                    padding: '0.2rem 0.55rem',
+                                    background: '#fef2f2',
+                                    border: '1px solid #fecaca',
+                                    color: '#b91c1c',
+                                    padding: '0.22rem 0.55rem',
                                     borderRadius: 'var(--radius-sm)',
                                     fontSize: '0.72rem',
                                     fontWeight: '700',
@@ -1367,7 +1399,7 @@ export default function AdminDashboardPage() {
 
                           {/* Reject Doc Inline Prompt */}
                           {rejectingDocKey === key && (
-                            <div style={{ marginTop: '0.5rem', padding: '0.5rem', background: 'rgba(239, 68, 68, 0.08)', borderRadius: 'var(--radius-sm)' }}>
+                            <div style={{ marginTop: '0.55rem', padding: '0.65rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 'var(--radius-sm)' }}>
                               <input
                                 type="text"
                                 placeholder="Rejection reason (min 5 chars)..."
@@ -1375,13 +1407,13 @@ export default function AdminDashboardPage() {
                                 onChange={(e) => setDocRejectReason(e.target.value)}
                                 style={{
                                   width: '100%',
-                                  background: 'rgba(0, 0, 0, 0.3)',
-                                  border: '1px solid rgba(239, 68, 68, 0.4)',
+                                  background: '#ffffff',
+                                  border: '1px solid #fca5a5',
                                   borderRadius: 'var(--radius-sm)',
-                                  color: '#fff',
-                                  padding: '0.3rem 0.5rem',
+                                  color: 'var(--color-text-primary)',
+                                  padding: '0.38rem 0.55rem',
                                   fontSize: '0.78rem',
-                                  marginBottom: '0.4rem',
+                                  marginBottom: '0.45rem',
                                 }}
                               />
                               <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
@@ -1389,7 +1421,7 @@ export default function AdminDashboardPage() {
                                   type="button"
                                   onClick={() => setRejectingDocKey(null)}
                                   className="btn-ghost"
-                                  style={{ padding: '0.2rem 0.5rem', fontSize: '0.72rem' }}
+                                  style={{ padding: '0.22rem 0.55rem', fontSize: '0.72rem', background: '#ffffff' }}
                                 >
                                   Cancel
                                 </button>
@@ -1399,11 +1431,11 @@ export default function AdminDashboardPage() {
                                   disabled={actionInProgress}
                                   onClick={() => handleReviewDocument(selectedApp.id, key, 'REJECT')}
                                   style={{
-                                    background: '#ef4444',
+                                    background: '#dc2626',
                                     color: '#fff',
                                     border: 'none',
                                     borderRadius: 'var(--radius-sm)',
-                                    padding: '0.2rem 0.6rem',
+                                    padding: '0.22rem 0.65rem',
                                     fontSize: '0.72rem',
                                     fontWeight: '700',
                                     cursor: 'pointer',
@@ -1425,38 +1457,38 @@ export default function AdminDashboardPage() {
                   style={{
                     padding: '1rem',
                     borderRadius: 'var(--radius-sm)',
-                    background: 'rgba(255, 255, 255, 0.04)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
                   }}
                 >
-                  <div style={{ fontSize: '0.85rem', fontWeight: '700', marginBottom: '0.5rem' }}>
+                  <div style={{ fontSize: '0.86rem', fontWeight: '700', marginBottom: '0.55rem', color: 'var(--color-text-primary)' }}>
                     Application Final Decision & Governance
                   </div>
 
                   {selectedApp.status === 'SUSPENDED' && (
-                    <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: 'var(--radius-sm)', padding: '0.6rem 0.8rem', color: '#ef4444', fontSize: '0.82rem', marginBottom: '0.75rem' }}>
+                    <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 'var(--radius-sm)', padding: '0.6rem 0.8rem', color: '#b91c1c', fontSize: '0.82rem', marginBottom: '0.75rem' }}>
                       <strong>⛔ DRIVER ONBOARDING SUSPENDED</strong>
                       {selectedApp.suspensionReason && <div>Reason: {selectedApp.suspensionReason}</div>}
-                      {selectedApp.suspendedAt && <div style={{ fontSize: '0.75rem', opacity: 0.8 }}>Suspended on: {new Date(selectedApp.suspendedAt).toLocaleString('en-IN')}</div>}
+                      {selectedApp.suspendedAt && <div style={{ fontSize: '0.75rem', opacity: 0.85 }}>Suspended on: {new Date(selectedApp.suspendedAt).toLocaleString('en-IN')}</div>}
                     </div>
                   )}
 
                   {selectedApp.status === 'REJECTED' && (
-                    <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: 'var(--radius-sm)', padding: '0.6rem 0.8rem', color: '#ef4444', fontSize: '0.82rem', marginBottom: '0.75rem' }}>
+                    <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 'var(--radius-sm)', padding: '0.6rem 0.8rem', color: '#b91c1c', fontSize: '0.82rem', marginBottom: '0.75rem' }}>
                       <strong>✕ APPLICATION REJECTED</strong>
                       {selectedApp.rejectionReason && <div>Reason: {selectedApp.rejectionReason}</div>}
                     </div>
                   )}
 
                   {selectedApp.status === 'DOCUMENTS_PENDING' && (
-                    <div style={{ background: 'rgba(249, 115, 22, 0.1)', border: '1px solid rgba(249, 115, 22, 0.3)', borderRadius: 'var(--radius-sm)', padding: '0.6rem 0.8rem', color: '#f97316', fontSize: '0.82rem', marginBottom: '0.75rem' }}>
+                    <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 'var(--radius-sm)', padding: '0.6rem 0.8rem', color: '#c2410c', fontSize: '0.82rem', marginBottom: '0.75rem' }}>
                       <strong>⚠️ ADDITIONAL DOCUMENTS PENDING</strong>
                       <div>Driver notified to upload requested statutory documentation.</div>
                     </div>
                   )}
 
                   {selectedApp.status === 'APPROVED' ? (
-                    <div style={{ color: '#4ade80', fontSize: '0.82rem', fontWeight: '600', marginBottom: '0.75rem' }}>
+                    <div style={{ color: '#047857', fontSize: '0.82rem', fontWeight: '700', marginBottom: '0.75rem' }}>
                       ✓ Application APPROVED by {selectedApp.approvedBy || 'Admin'}. Driver is eligible for controlled simulation matching.
                     </div>
                   ) : null}
@@ -1471,9 +1503,10 @@ export default function AdminDashboardPage() {
                         onClick={() => handleReviewApplication(selectedApp.id, 'APPROVE')}
                         className="btn-primary"
                         style={{
-                          background: selectedApp.complianceSummary?.isCompliant ? 'linear-gradient(135deg, #00c9a7, #00a887)' : 'rgba(255, 255, 255, 0.1)',
+                          background: selectedApp.complianceSummary?.isCompliant ? 'linear-gradient(135deg, #10b981, #0d9488)' : '#e2e8f0',
+                          color: selectedApp.complianceSummary?.isCompliant ? '#ffffff' : '#64748b',
                           cursor: selectedApp.complianceSummary?.isCompliant ? 'pointer' : 'not-allowed',
-                          padding: '0.45rem 1.15rem',
+                          padding: '0.48rem 1.15rem',
                           fontSize: '0.82rem',
                         }}
                       >
@@ -1488,10 +1521,12 @@ export default function AdminDashboardPage() {
                         onClick={() => setShowAppRejectModal(true)}
                         className="btn-ghost"
                         style={{
-                          borderColor: 'rgba(239, 68, 68, 0.4)',
-                          color: '#ef4444',
-                          padding: '0.45rem 1rem',
+                          backgroundColor: '#fef2f2',
+                          borderColor: '#fecaca',
+                          color: '#b91c1c',
+                          padding: '0.48rem 1rem',
                           fontSize: '0.82rem',
+                          fontWeight: '700',
                         }}
                       >
                         ✕ Reject Application
@@ -1504,10 +1539,12 @@ export default function AdminDashboardPage() {
                       onClick={() => setShowDocRequestModal(true)}
                       className="btn-ghost"
                       style={{
-                        borderColor: 'rgba(249, 115, 22, 0.4)',
-                        color: '#f97316',
-                        padding: '0.45rem 1rem',
+                        backgroundColor: '#fff7ed',
+                        borderColor: '#fed7aa',
+                        color: '#c2410c',
+                        padding: '0.48rem 1rem',
                         fontSize: '0.82rem',
+                        fontWeight: '700',
                       }}
                     >
                       📋 Request Documents
@@ -1520,10 +1557,12 @@ export default function AdminDashboardPage() {
                         onClick={() => setShowSuspendModal(true)}
                         className="btn-ghost"
                         style={{
-                          borderColor: 'rgba(220, 38, 38, 0.4)',
-                          color: '#dc2626',
-                          padding: '0.45rem 1rem',
+                          backgroundColor: '#fef2f2',
+                          borderColor: '#fca5a5',
+                          color: '#991b1b',
+                          padding: '0.48rem 1rem',
                           fontSize: '0.82rem',
+                          fontWeight: '700',
                         }}
                       >
                         ⛔ Suspend Driver
@@ -1533,8 +1572,8 @@ export default function AdminDashboardPage() {
 
                   {/* Reject Modal / Inline Form */}
                   {showAppRejectModal && (
-                    <div style={{ marginTop: '0.75rem', padding: '0.75rem', background: 'rgba(239, 68, 68, 0.08)', borderRadius: 'var(--radius-sm)' }}>
-                      <label style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                    <div style={{ marginTop: '0.75rem', padding: '0.8rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 'var(--radius-sm)' }}>
+                      <label style={{ fontSize: '0.78rem', fontWeight: '700', color: '#991b1b', display: 'block', marginBottom: '0.35rem' }}>
                         Application Rejection Reason (Mandatory):
                       </label>
                       <textarea
@@ -1545,13 +1584,13 @@ export default function AdminDashboardPage() {
                         onChange={(e) => setAppRejectReason(e.target.value)}
                         style={{
                           width: '100%',
-                          background: 'rgba(0, 0, 0, 0.3)',
-                          border: '1px solid rgba(239, 68, 68, 0.4)',
+                          background: '#ffffff',
+                          border: '1px solid #fca5a5',
                           borderRadius: 'var(--radius-sm)',
-                          color: '#fff',
-                          padding: '0.4rem',
+                          color: 'var(--color-text-primary)',
+                          padding: '0.45rem',
                           fontSize: '0.8rem',
-                          marginBottom: '0.4rem',
+                          marginBottom: '0.45rem',
                         }}
                       />
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
@@ -1559,7 +1598,7 @@ export default function AdminDashboardPage() {
                           type="button"
                           onClick={() => setShowAppRejectModal(false)}
                           className="btn-ghost"
-                          style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                          style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem', background: '#ffffff' }}
                         >
                           Cancel
                         </button>
@@ -1569,7 +1608,7 @@ export default function AdminDashboardPage() {
                           disabled={actionInProgress}
                           onClick={() => handleReviewApplication(selectedApp.id, 'REJECT')}
                           style={{
-                            background: '#ef4444',
+                            background: '#dc2626',
                             color: '#fff',
                             border: 'none',
                             borderRadius: 'var(--radius-sm)',
@@ -1587,8 +1626,8 @@ export default function AdminDashboardPage() {
 
                   {/* Request Documents Modal / Inline Form */}
                   {showDocRequestModal && (
-                    <div style={{ marginTop: '0.75rem', padding: '0.75rem', background: 'rgba(249, 115, 22, 0.08)', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(249, 115, 22, 0.3)' }}>
-                      <label style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                    <div style={{ marginTop: '0.75rem', padding: '0.8rem', background: '#fff7ed', borderRadius: 'var(--radius-sm)', border: '1px solid #fed7aa' }}>
+                      <label style={{ fontSize: '0.78rem', fontWeight: '700', color: '#9a3412', display: 'block', marginBottom: '0.35rem' }}>
                         Reason for requesting additional documents (Mandatory, min 5 chars):
                       </label>
                       <textarea
@@ -1599,13 +1638,13 @@ export default function AdminDashboardPage() {
                         onChange={(e) => setDocRequestReason(e.target.value)}
                         style={{
                           width: '100%',
-                          background: 'rgba(0, 0, 0, 0.3)',
-                          border: '1px solid rgba(249, 115, 22, 0.4)',
+                          background: '#ffffff',
+                          border: '1px solid #fdba74',
                           borderRadius: 'var(--radius-sm)',
-                          color: '#fff',
-                          padding: '0.4rem',
+                          color: 'var(--color-text-primary)',
+                          padding: '0.45rem',
                           fontSize: '0.8rem',
-                          marginBottom: '0.4rem',
+                          marginBottom: '0.45rem',
                         }}
                       />
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
@@ -1616,7 +1655,7 @@ export default function AdminDashboardPage() {
                             setDocRequestReason('');
                           }}
                           className="btn-ghost"
-                          style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                          style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem', background: '#ffffff' }}
                         >
                           Cancel
                         </button>
@@ -1630,7 +1669,7 @@ export default function AdminDashboardPage() {
                             setDocRequestReason('');
                           }}
                           style={{
-                            background: '#f97316',
+                            background: '#ea580c',
                             color: '#fff',
                             border: 'none',
                             borderRadius: 'var(--radius-sm)',
@@ -1648,8 +1687,8 @@ export default function AdminDashboardPage() {
 
                   {/* Suspend Driver Modal / Inline Form */}
                   {showSuspendModal && (
-                    <div style={{ marginTop: '0.75rem', padding: '0.75rem', background: 'rgba(239, 68, 68, 0.08)', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-                      <label style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                    <div style={{ marginTop: '0.75rem', padding: '0.8rem', background: '#fef2f2', borderRadius: 'var(--radius-sm)', border: '1px solid #fecaca' }}>
+                      <label style={{ fontSize: '0.78rem', fontWeight: '700', color: '#991b1b', display: 'block', marginBottom: '0.35rem' }}>
                         Reason for Driver Suspension (Mandatory, min 5 chars):
                       </label>
                       <textarea
@@ -1660,13 +1699,13 @@ export default function AdminDashboardPage() {
                         onChange={(e) => setSuspendReason(e.target.value)}
                         style={{
                           width: '100%',
-                          background: 'rgba(0, 0, 0, 0.3)',
-                          border: '1px solid rgba(239, 68, 68, 0.4)',
+                          background: '#ffffff',
+                          border: '1px solid #fca5a5',
                           borderRadius: 'var(--radius-sm)',
-                          color: '#fff',
-                          padding: '0.4rem',
+                          color: 'var(--color-text-primary)',
+                          padding: '0.45rem',
                           fontSize: '0.8rem',
-                          marginBottom: '0.4rem',
+                          marginBottom: '0.45rem',
                         }}
                       />
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
@@ -1677,7 +1716,7 @@ export default function AdminDashboardPage() {
                             setSuspendReason('');
                           }}
                           className="btn-ghost"
-                          style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                          style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem', background: '#ffffff' }}
                         >
                           Cancel
                         </button>
@@ -1691,7 +1730,7 @@ export default function AdminDashboardPage() {
                             setSuspendReason('');
                           }}
                           style={{
-                            background: '#ef4444',
+                            background: '#dc2626',
                             color: '#fff',
                             border: 'none',
                             borderRadius: 'var(--radius-sm)',
@@ -1747,13 +1786,13 @@ export default function AdminDashboardPage() {
                     fetchDriversQueue(filter);
                   }}
                   style={{
-                    padding: '0.35rem 0.85rem',
+                    padding: '0.4rem 0.9rem',
                     fontSize: '0.78rem',
                     fontWeight: '700',
                     borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--color-brand-border)',
-                    background: driverFilter === filter ? 'var(--color-brand-primary)' : 'rgba(255, 255, 255, 0.04)',
-                    color: driverFilter === filter ? '#fff' : 'var(--color-text-muted)',
+                    border: `1px solid ${driverFilter === filter ? '#0d9488' : '#cbd5e1'}`,
+                    background: driverFilter === filter ? '#0d9488' : '#ffffff',
+                    color: driverFilter === filter ? '#ffffff' : '#475569',
                     cursor: 'pointer',
                   }}
                 >
@@ -1786,14 +1825,15 @@ export default function AdminDashboardPage() {
                 return (
                   <div
                     key={driver.id}
-                    className="glass-card driver-verify-card"
+                    className="glass-card driver-verify-card card-interactive"
                     style={{
-                      padding: '1.35rem',
-                      border: isApproved
-                        ? '1px solid rgba(34, 197, 94, 0.35)'
+                      padding: '1.4rem',
+                      border: '1px solid #e2e8f0',
+                      borderTop: isApproved
+                        ? '4px solid #059669'
                         : isRejected
-                        ? '1px solid rgba(255, 80, 80, 0.35)'
-                        : '1px solid rgba(245, 158, 11, 0.35)',
+                        ? '4px solid #dc2626'
+                        : '4px solid #d97706',
                     }}
                   >
                     <div
@@ -1808,23 +1848,24 @@ export default function AdminDashboardPage() {
                     >
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                          <h3 id={`driver-name-${driver.id}`} style={{ fontSize: '1.1rem', fontWeight: '800', margin: 0 }}>
+                          <h3 id={`driver-name-${driver.id}`} style={{ fontSize: '1.1rem', fontWeight: '800', margin: 0, color: 'var(--color-text-primary)' }}>
                             {driver.name}
                           </h3>
                           <span
                             style={{
                               fontSize: '0.72rem',
                               fontWeight: '700',
-                              padding: '0.2rem 0.55rem',
-                              borderRadius: 'var(--radius-sm)',
-                              background: driver.vehicleCategory === 'CAB' ? 'rgba(37, 99, 235, 0.15)' : 'rgba(0, 201, 167, 0.15)',
-                              color: driver.vehicleCategory === 'CAB' ? '#60a5fa' : '#00c9a7',
+                              padding: '0.2rem 0.6rem',
+                              borderRadius: 'var(--radius-full)',
+                              background: driver.vehicleCategory === 'CAB' ? '#eff6ff' : '#f0fdfa',
+                              color: driver.vehicleCategory === 'CAB' ? '#1d4ed8' : '#0f766e',
+                              border: `1px solid ${driver.vehicleCategory === 'CAB' ? '#bfdbfe' : '#99f6e4'}`,
                             }}
                           >
                             {driver.vehicleCategory} Class
                           </span>
                         </div>
-                        <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
                           Phone: <strong>{driver.phone}</strong> • City: <strong>{driver.city}</strong> • Experience: <strong>{driver.experienceYears} Years</strong>
                         </div>
                       </div>
@@ -1833,24 +1874,24 @@ export default function AdminDashboardPage() {
                       <span
                         id={`driver-verify-status-${driver.id}`}
                         style={{
-                          fontSize: '0.76rem',
+                          fontSize: '0.74rem',
                           fontWeight: '800',
                           padding: '0.25rem 0.75rem',
                           borderRadius: 'var(--radius-full)',
                           textTransform: 'uppercase',
                           letterSpacing: '0.04em',
                           background: isApproved
-                            ? 'rgba(34, 197, 94, 0.15)'
+                            ? '#ecfdf5'
                             : isRejected
-                            ? 'rgba(255, 80, 80, 0.15)'
-                            : 'rgba(245, 158, 11, 0.15)',
-                          color: isApproved ? '#4ade80' : isRejected ? '#ff8080' : '#fbbf24',
+                            ? '#fef2f2'
+                            : '#fffbeb',
+                          color: isApproved ? '#047857' : isRejected ? '#b91c1c' : '#b45309',
                           border: `1px solid ${
                             isApproved
-                              ? 'rgba(34, 197, 94, 0.35)'
+                              ? '#a7f3d0'
                               : isRejected
-                              ? 'rgba(255, 80, 80, 0.35)'
-                              : 'rgba(245, 158, 11, 0.35)'
+                              ? '#fecaca'
+                              : '#fde68a'
                           }`,
                         }}
                       >
@@ -1864,8 +1905,9 @@ export default function AdminDashboardPage() {
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
                         gap: '0.75rem',
-                        padding: '0.75rem 1rem',
-                        background: 'rgba(255, 255, 255, 0.02)',
+                        padding: '0.8rem 1rem',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
                         borderRadius: 'var(--radius-sm)',
                         fontSize: '0.82rem',
                         marginBottom: '0.85rem',
@@ -1873,7 +1915,7 @@ export default function AdminDashboardPage() {
                     >
                       <div>
                         <span style={{ color: 'var(--color-text-muted)' }}>Vehicle Plate:</span>{' '}
-                        <strong style={{ color: 'var(--color-brand-primary)' }}>{driver.vehicleNumber}</strong>
+                        <strong style={{ color: '#0f766e' }}>{driver.vehicleNumber}</strong>
                       </div>
                       <div>
                         <span style={{ color: 'var(--color-text-muted)' }}>Model:</span> <strong>{driver.vehicleModel}</strong>
@@ -1890,9 +1932,11 @@ export default function AdminDashboardPage() {
                         id={`missing-docs-notice-${driver.id}`}
                         style={{
                           fontSize: '0.8rem',
-                          color: '#fbbf24',
-                          background: 'rgba(245, 158, 11, 0.08)',
-                          padding: '0.5rem 0.85rem',
+                          color: '#b45309',
+                          fontWeight: '600',
+                          background: '#fffbeb',
+                          border: '1px solid #fde68a',
+                          padding: '0.55rem 0.85rem',
                           borderRadius: 'var(--radius-sm)',
                           marginBottom: '0.85rem',
                         }}
@@ -1907,9 +1951,11 @@ export default function AdminDashboardPage() {
                         id={`rejection-reason-notice-${driver.id}`}
                         style={{
                           fontSize: '0.8rem',
-                          color: '#ff8080',
-                          background: 'rgba(255, 80, 80, 0.08)',
-                          padding: '0.5rem 0.85rem',
+                          color: '#b91c1c',
+                          fontWeight: '600',
+                          background: '#fef2f2',
+                          border: '1px solid #fecaca',
+                          padding: '0.55rem 0.85rem',
                           borderRadius: 'var(--radius-sm)',
                           marginBottom: '0.85rem',
                         }}
@@ -1923,8 +1969,8 @@ export default function AdminDashboardPage() {
                       <div
                         id={`reject-form-${driver.id}`}
                         style={{
-                          background: 'rgba(255, 80, 80, 0.05)',
-                          border: '1px dashed rgba(255, 80, 80, 0.35)',
+                          background: '#fef2f2',
+                          border: '1px dashed #fca5a5',
                           padding: '1rem',
                           borderRadius: 'var(--radius-sm)',
                           marginBottom: '0.85rem',
@@ -1932,7 +1978,7 @@ export default function AdminDashboardPage() {
                       >
                         <label
                           htmlFor={`reject-reason-input-${driver.id}`}
-                          style={{ display: 'block', fontSize: '0.78rem', color: '#ff8080', fontWeight: '700', marginBottom: '0.35rem' }}
+                          style={{ display: 'block', fontSize: '0.78rem', color: '#991b1b', fontWeight: '700', marginBottom: '0.35rem' }}
                         >
                           Provide Reason for Rejection (required, min 5 chars):
                         </label>
@@ -1945,6 +1991,10 @@ export default function AdminDashboardPage() {
                           style={{
                             width: '100%',
                             padding: '0.55rem 0.85rem',
+                            background: '#ffffff',
+                            border: '1px solid #fca5a5',
+                            borderRadius: 'var(--radius-sm)',
+                            color: 'var(--color-text-primary)',
                             fontSize: '0.85rem',
                             marginBottom: '0.65rem',
                           }}
@@ -1957,7 +2007,7 @@ export default function AdminDashboardPage() {
                               setRejectionReason('');
                             }}
                             className="btn-ghost"
-                            style={{ padding: '0.4rem 0.85rem', fontSize: '0.8rem' }}
+                            style={{ padding: '0.4rem 0.85rem', fontSize: '0.8rem', background: '#ffffff' }}
                           >
                             Cancel
                           </button>
@@ -1970,8 +2020,8 @@ export default function AdminDashboardPage() {
                             style={{
                               padding: '0.4rem 1rem',
                               fontSize: '0.8rem',
-                              background: 'linear-gradient(135deg, #ff5050, #d93838)',
-                              boxShadow: '0 2px 8px rgba(255, 80, 80, 0.3)',
+                              background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+                              boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)',
                             }}
                           >
                             {actionInProgress ? 'Recording…' : 'Confirm Rejection'}
@@ -1993,10 +2043,12 @@ export default function AdminDashboardPage() {
                             }}
                             className="btn-ghost"
                             style={{
-                              borderColor: 'rgba(255, 80, 80, 0.3)',
-                              color: '#ff8080',
+                              backgroundColor: '#fef2f2',
+                              borderColor: '#fecaca',
+                              color: '#b91c1c',
                               padding: '0.45rem 1rem',
                               fontSize: '0.82rem',
+                              fontWeight: '700',
                               minHeight: '38px',
                             }}
                           >
@@ -2014,8 +2066,9 @@ export default function AdminDashboardPage() {
                             style={{
                               padding: '0.45rem 1.15rem',
                               fontSize: '0.82rem',
+                              fontWeight: '700',
                               minHeight: '38px',
-                              background: 'linear-gradient(135deg, #00c9a7, #00a887)',
+                              background: 'linear-gradient(135deg, #10b981, #0d9488)',
                             }}
                           >
                             ✓ Approve Driver Partner
@@ -2065,13 +2118,13 @@ export default function AdminDashboardPage() {
                     fetchRidesSummary(filter);
                   }}
                   style={{
-                    padding: '0.35rem 0.85rem',
+                    padding: '0.4rem 0.9rem',
                     fontSize: '0.78rem',
                     fontWeight: '700',
                     borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--color-brand-border)',
-                    background: rideFilter === filter ? 'var(--color-brand-primary)' : 'rgba(255, 255, 255, 0.04)',
-                    color: rideFilter === filter ? '#fff' : 'var(--color-text-muted)',
+                    border: `1px solid ${rideFilter === filter ? '#0d9488' : '#cbd5e1'}`,
+                    background: rideFilter === filter ? '#0d9488' : '#ffffff',
+                    color: rideFilter === filter ? '#ffffff' : '#475569',
                     cursor: 'pointer',
                   }}
                 >
@@ -2083,12 +2136,13 @@ export default function AdminDashboardPage() {
 
           <div
             style={{
-              padding: '0.75rem 1rem',
-              background: 'rgba(59, 130, 246, 0.08)',
-              border: '1px solid rgba(59, 130, 246, 0.25)',
+              padding: '0.8rem 1rem',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
               borderRadius: 'var(--radius-sm)',
               fontSize: '0.82rem',
-              color: '#93c5fd',
+              color: '#1e40af',
+              fontWeight: '600',
               marginBottom: '1.25rem',
             }}
           >
@@ -2108,19 +2162,20 @@ export default function AdminDashboardPage() {
               {rides.map((ride) => (
                 <div
                   key={ride.id}
-                  className="glass-card ride-monitor-item"
-                  style={{ padding: '1.15rem' }}
+                  className="glass-card ride-monitor-item card-interactive"
+                  style={{ padding: '1.2rem', borderLeft: '4px solid #0d9488' }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.65rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <span
                         style={{
                           fontSize: '0.72rem',
                           fontWeight: '800',
-                          padding: '0.15rem 0.5rem',
-                          borderRadius: 'var(--radius-sm)',
-                          background: ride.vehicleCategory === 'CAB' ? 'rgba(37, 99, 235, 0.15)' : 'rgba(0, 201, 167, 0.15)',
-                          color: ride.vehicleCategory === 'CAB' ? '#60a5fa' : '#00c9a7',
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: 'var(--radius-full)',
+                          background: ride.vehicleCategory === 'CAB' ? '#eff6ff' : '#f0fdfa',
+                          color: ride.vehicleCategory === 'CAB' ? '#1d4ed8' : '#0f766e',
+                          border: `1px solid ${ride.vehicleCategory === 'CAB' ? '#bfdbfe' : '#99f6e4'}`,
                         }}
                       >
                         {ride.vehicleCategory}
@@ -2130,20 +2185,21 @@ export default function AdminDashboardPage() {
                           style={{
                             fontSize: '0.7rem',
                             fontWeight: '700',
-                            padding: '0.15rem 0.45rem',
-                            borderRadius: 'var(--radius-sm)',
-                            background: 'rgba(108, 99, 255, 0.2)',
-                            color: '#a78bfa',
+                            padding: '0.2rem 0.5rem',
+                            borderRadius: 'var(--radius-full)',
+                            background: '#f5f3ff',
+                            color: '#6d28d9',
+                            border: '1px solid #ddd6fe',
                           }}
                         >
                           🧪 Isolated Test Ride
                         </span>
                       )}
-                      <strong style={{ fontSize: '0.92rem' }}>{ride.id}</strong>
+                      <strong style={{ fontSize: '0.92rem', color: 'var(--color-text-primary)' }}>{ride.id}</strong>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                      <div style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--color-brand-secondary)', fontFamily: 'var(--font-heading)' }}>
+                      <div style={{ fontSize: '1.15rem', fontWeight: '800', color: '#0f766e', fontFamily: 'var(--font-heading)' }}>
                         ₹{ride.estimatedFare}
                       </div>
                       <span
@@ -2155,20 +2211,29 @@ export default function AdminDashboardPage() {
                           borderRadius: 'var(--radius-full)',
                           background:
                             ride.status === 'COMPLETED'
-                              ? 'rgba(34, 197, 94, 0.15)'
+                              ? '#ecfdf5'
                               : ride.status === 'IN_PROGRESS'
-                              ? 'rgba(0, 201, 167, 0.15)'
+                              ? '#f0fdfa'
                               : ride.status === 'ACCEPTED' || ride.status === 'ARRIVING'
-                              ? 'rgba(245, 158, 11, 0.15)'
-                              : 'rgba(99, 102, 241, 0.15)',
+                              ? '#fffbeb'
+                              : '#eef2ff',
                           color:
                             ride.status === 'COMPLETED'
-                              ? '#4ade80'
+                              ? '#047857'
                               : ride.status === 'IN_PROGRESS'
-                              ? '#00c9a7'
+                              ? '#0f766e'
                               : ride.status === 'ACCEPTED' || ride.status === 'ARRIVING'
-                              ? '#fbbf24'
-                              : '#818cf8',
+                              ? '#b45309'
+                              : '#4338ca',
+                          border: `1px solid ${
+                            ride.status === 'COMPLETED'
+                              ? '#a7f3d0'
+                              : ride.status === 'IN_PROGRESS'
+                              ? '#99f6e4'
+                              : ride.status === 'ACCEPTED' || ride.status === 'ARRIVING'
+                              ? '#fde68a'
+                              : '#c7d2fe'
+                          }`,
                         }}
                       >
                         {ride.status}
@@ -2176,13 +2241,13 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem', fontSize: '0.85rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem', fontSize: '0.85rem', padding: '0.7rem 0.85rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-sm)' }}>
                     <div>
-                      <span style={{ color: '#4ade80', fontSize: '0.72rem', fontWeight: '700' }}>📍 PICKUP:</span>{' '}
+                      <span style={{ color: '#047857', fontSize: '0.72rem', fontWeight: '700' }}>📍 PICKUP:</span>{' '}
                       <strong>{ride.pickup?.address}</strong>
                     </div>
                     <div>
-                      <span style={{ color: 'var(--color-brand-primary)', fontSize: '0.72rem', fontWeight: '700' }}>🏁 DESTINATION:</span>{' '}
+                      <span style={{ color: '#1d4ed8', fontSize: '0.72rem', fontWeight: '700' }}>🏁 DESTINATION:</span>{' '}
                       <strong>{ride.destination?.address}</strong>
                     </div>
                   </div>
@@ -2221,11 +2286,11 @@ export default function AdminDashboardPage() {
                   className="glass-card audit-log-item"
                   style={{
                     padding: '1.15rem',
-                    borderLeft: log.action.includes('REJECT')
-                      ? '3px solid #ff5050'
-                      : log.action.includes('APPROVE')
-                      ? '3px solid #00c9a7'
-                      : '3px solid var(--color-brand-primary)',
+                    borderLeft: log.action.includes('REJECT') || log.action.includes('SUSPEND')
+                      ? '4px solid #dc2626'
+                      : log.action.includes('APPROVE') || log.action.includes('VERIFY')
+                      ? '4px solid #059669'
+                      : '4px solid #2563eb',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.45rem' }}>
@@ -2236,9 +2301,10 @@ export default function AdminDashboardPage() {
                       <span
                         style={{
                           fontSize: '0.7rem',
-                          background: 'rgba(34, 197, 94, 0.15)',
-                          color: '#4ade80',
-                          padding: '0.15rem 0.45rem',
+                          background: '#ecfdf5',
+                          color: '#047857',
+                          border: '1px solid #a7f3d0',
+                          padding: '0.15rem 0.5rem',
                           borderRadius: 'var(--radius-full)',
                           fontWeight: '700',
                         }}
@@ -2258,7 +2324,7 @@ export default function AdminDashboardPage() {
                       <strong style={{ color: 'var(--color-text-primary)' }}>{log.targetId}</strong>
                     </div>
                     {log.details?.reason && (
-                      <div style={{ marginTop: '0.2rem', color: '#ff8080' }}>
+                      <div style={{ marginTop: '0.25rem', color: '#b91c1c', fontWeight: '600' }}>
                         Reason / Detail: <em>"{log.details.reason}"</em>
                       </div>
                     )}
@@ -2287,14 +2353,11 @@ export default function AdminDashboardPage() {
               type="button"
               onClick={fetchRegulatoryReadinessData}
               disabled={loadingRegulatory}
+              className="btn-ghost"
               style={{
                 padding: '0.5rem 1rem',
                 fontSize: '0.82rem',
                 fontWeight: '600',
-                background: 'rgba(255, 255, 255, 0.06)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                borderRadius: 'var(--radius-sm)',
-                color: 'var(--color-text-primary)',
                 cursor: loadingRegulatory ? 'not-allowed' : 'pointer',
               }}
             >
@@ -2308,24 +2371,25 @@ export default function AdminDashboardPage() {
             style={{
               padding: '1.25rem',
               borderRadius: 'var(--radius-md)',
-              background: 'rgba(239, 68, 68, 0.1)',
-              border: '1.5px solid rgba(239, 68, 68, 0.4)',
+              background: '#fef2f2',
+              border: '1.5px solid #fecaca',
+              borderLeft: '5px solid #dc2626',
               marginBottom: '1.5rem',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <span style={{ fontSize: '1.2rem' }}>⛔</span>
-                <strong style={{ fontSize: '1rem', color: '#f87171' }}>
+                <strong style={{ fontSize: '1rem', color: '#991b1b' }}>
                   {regulatoryReadiness?.overallVerdict || 'STRICTLY NO-GO (PRE-APPLICATION PREPARATION ONLY)'}
                 </strong>
               </div>
-              <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                <span>Approved Spend: <strong style={{ color: '#4ade80' }}>₹0.00</strong></span>
-                <span>Demo Mode: <strong style={{ color: '#fbbf24' }}>ACTIVE</strong></span>
+              <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
+                <span>Approved Spend: <strong style={{ color: '#047857' }}>₹0.00</strong></span>
+                <span>Demo Mode: <strong style={{ color: '#b45309' }}>ACTIVE</strong></span>
               </div>
             </div>
-            <p style={{ fontSize: '0.82rem', color: '#fca5a5', lineHeight: 1.5, margin: 0 }}>
+            <p style={{ fontSize: '0.84rem', color: '#7f1d1d', lineHeight: 1.55, margin: 0 }}>
               {regulatoryReadiness?.governanceNotice ||
                 'CRITICAL GOVERNANCE DISTINCTION: Software configuration (373/373 passing tests, deterministic fare engine, OTP state machine) does NOT constitute documentary approval or statutory licensing. Commercial operations are strictly prohibited until signed third-party evidence is deposited.'}
             </p>
@@ -2342,11 +2406,13 @@ export default function AdminDashboardPage() {
             {/* Cab Service Card */}
             <div
               id="regulatory-card-cab"
+              className="glass-card"
               style={{
-                background: 'var(--color-surface)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderTop: '4px solid #dc2626',
                 borderRadius: 'var(--radius-md)',
-                padding: '1.25rem',
+                padding: '1.35rem',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -2359,59 +2425,60 @@ export default function AdminDashboardPage() {
                 <span
                   style={{
                     fontSize: '0.72rem',
-                    padding: '0.2rem 0.55rem',
+                    padding: '0.2rem 0.6rem',
                     borderRadius: 'var(--radius-full)',
                     fontWeight: '800',
-                    background: 'rgba(239, 68, 68, 0.2)',
-                    color: '#f87171',
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    color: '#b91c1c',
                   }}
                 >
                   COMMERCIAL: DISABLED
                 </span>
               </div>
 
-              <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginBottom: '1rem', lineHeight: 1.6 }}>
-                <div>Booking Authorized: <strong style={{ color: '#f87171' }}>FALSE (Gated)</strong></div>
-                <div>Driver Dispatch: <strong style={{ color: '#f87171' }}>FALSE (Gated)</strong></div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', marginBottom: '1rem', lineHeight: 1.65 }}>
+                <div>Booking Authorized: <strong style={{ color: '#b91c1c' }}>FALSE (Gated)</strong></div>
+                <div>Driver Dispatch: <strong style={{ color: '#b91c1c' }}>FALSE (Gated)</strong></div>
                 <div>
                   Indore–Pithampur Corridor:{' '}
-                  <strong style={{ color: '#f87171' }}>DISABLED (Section 66/74 MV Act Permit Required)</strong>
+                  <strong style={{ color: '#b91c1c' }}>DISABLED (Section 66/74 MV Act Permit Required)</strong>
                 </div>
               </div>
 
-              <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '0.75rem', marginBottom: '0.75rem' }}>
+              <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem', marginBottom: '0.85rem' }}>
                 <div style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
                   Documentary Prerequisites Status:
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.75rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.76rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>STA Aggregator License (Form-B):</span>
-                    <strong style={{ color: '#f87171' }}>NOT SUBMITTED</strong>
+                    <strong style={{ color: '#b91c1c' }}>NOT SUBMITTED</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Vehicle Contract Carriage Permits:</span>
-                    <strong style={{ color: '#fbbf24' }}>UNVERIFIED (0 of 50)</strong>
+                    <strong style={{ color: '#b45309' }}>UNVERIFIED (0 of 50)</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>MoRTH Cl. 13(10) Transit Insurance:</span>
-                    <strong style={{ color: '#f87171' }}>NOT STARTED</strong>
+                    <strong style={{ color: '#b91c1c' }}>NOT STARTED</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Section 9(5) CGST CA Tax Opinion:</span>
-                    <strong style={{ color: '#f87171' }}>OPINION REQUIRED</strong>
+                    <strong style={{ color: '#b91c1c' }}>OPINION REQUIRED</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Operating Hub Physical Lease:</span>
-                    <strong style={{ color: '#f87171' }}>NOT STARTED</strong>
+                    <strong style={{ color: '#b91c1c' }}>NOT STARTED</strong>
                   </div>
                 </div>
               </div>
 
-              <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '0.75rem' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-text-muted)', marginBottom: '0.35rem' }}>
+              <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-text-secondary)', marginBottom: '0.35rem' }}>
                   Outstanding Pre-Activation Deliverables:
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.72rem', color: 'var(--color-text-muted)', lineHeight: 1.45 }}>
+                <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.74rem', color: 'var(--color-text-muted)', lineHeight: 1.55 }}>
                   <li>STA Madhya Pradesh Aggregator License (Form-B)</li>
                   <li>50 Commercial Vehicle Contract Carriage Permits verified</li>
                   <li>IRDAI Master Group Passenger Transit Insurance Policy (₹5L/seat)</li>
@@ -2424,11 +2491,13 @@ export default function AdminDashboardPage() {
             {/* Auto Service Card */}
             <div
               id="regulatory-card-auto"
+              className="glass-card"
               style={{
-                background: 'var(--color-surface)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderTop: '4px solid #dc2626',
                 borderRadius: 'var(--radius-md)',
-                padding: '1.25rem',
+                padding: '1.35rem',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -2441,63 +2510,64 @@ export default function AdminDashboardPage() {
                 <span
                   style={{
                     fontSize: '0.72rem',
-                    padding: '0.2rem 0.55rem',
+                    padding: '0.2rem 0.6rem',
                     borderRadius: 'var(--radius-full)',
                     fontWeight: '800',
-                    background: 'rgba(239, 68, 68, 0.2)',
-                    color: '#f87171',
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    color: '#b91c1c',
                   }}
                 >
                   COMMERCIAL: DISABLED
                 </span>
               </div>
 
-              <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginBottom: '1rem', lineHeight: 1.6 }}>
-                <div>Booking Authorized: <strong style={{ color: '#f87171' }}>FALSE (Gated)</strong></div>
-                <div>Driver Dispatch: <strong style={{ color: '#f87171' }}>FALSE (Gated)</strong></div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', marginBottom: '1rem', lineHeight: 1.65 }}>
+                <div>Booking Authorized: <strong style={{ color: '#b91c1c' }}>FALSE (Gated)</strong></div>
+                <div>Driver Dispatch: <strong style={{ color: '#b91c1c' }}>FALSE (Gated)</strong></div>
                 <div>
                   Fare Model:{' '}
-                  <strong style={{ color: '#fbbf24' }}>INDICATIVE ESTIMATE ONLY (GPS Non-Payable)</strong>
+                  <strong style={{ color: '#b45309' }}>INDICATIVE ESTIMATE ONLY (GPS Non-Payable)</strong>
                 </div>
                 <div>
                   Inter-District Routes:{' '}
-                  <strong style={{ color: '#ef4444' }}>STRICTLY BLOCKED (RTA MP-09 Territorial Limits)</strong>
+                  <strong style={{ color: '#b91c1c' }}>STRICTLY BLOCKED (RTA MP-09 Territorial Limits)</strong>
                 </div>
               </div>
 
-              <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '0.75rem', marginBottom: '0.75rem' }}>
+              <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem', marginBottom: '0.85rem' }}>
                 <div style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
                   Documentary Prerequisites Status:
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.75rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.76rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Legal Metrology Meter Calibration:</span>
-                    <strong style={{ color: '#f87171' }}>UNVERIFIED (Rules 106–112 MPMVR)</strong>
+                    <strong style={{ color: '#b91c1c' }}>UNVERIFIED (Rules 106–112 MPMVR)</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>RTA Notified Fare Calibration:</span>
-                    <strong style={{ color: '#fbbf24' }}>CONFLICT UNRESOLVED</strong>
+                    <strong style={{ color: '#b45309' }}>CONFLICT UNRESOLVED</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Indore RTA Auto Contract Permits:</span>
-                    <strong style={{ color: '#fbbf24' }}>UNVERIFIED</strong>
+                    <strong style={{ color: '#b45309' }}>UNVERIFIED</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Section 9(5) CGST CA Tax Opinion:</span>
-                    <strong style={{ color: '#f87171' }}>OPINION REQUIRED</strong>
+                    <strong style={{ color: '#b91c1c' }}>OPINION REQUIRED</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Operating Hub Physical Lease:</span>
-                    <strong style={{ color: '#f87171' }}>NOT STARTED</strong>
+                    <strong style={{ color: '#b91c1c' }}>NOT STARTED</strong>
                   </div>
                 </div>
               </div>
 
-              <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '0.75rem' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-text-muted)', marginBottom: '0.35rem' }}>
+              <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-text-secondary)', marginBottom: '0.35rem' }}>
                   Outstanding Pre-Activation Deliverables:
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.72rem', color: 'var(--color-text-muted)', lineHeight: 1.45 }}>
+                <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.74rem', color: 'var(--color-text-muted)', lineHeight: 1.55 }}>
                   <li>Legal Metrology Fare Meter Calibration Receipts & Seals (Rules 106–112 MPMVR 1994)</li>
                   <li>STA Gazette Recognition of App Fare or Meter-Governed Dispatch Alignment</li>
                   <li>Indore RTA Contract Carriage Auto Permits verified</li>

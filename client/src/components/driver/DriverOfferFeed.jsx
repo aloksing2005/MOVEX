@@ -24,7 +24,7 @@ function DriverOfferFeed({
   const isOnline = Boolean(profile?.isAvailable);
 
   return (
-    <div className="glass-card" style={{ padding: '1.75rem' }}>
+    <div className="glass-card" style={{ padding: '1.65rem', borderTop: '4px solid #0d9488' }}>
       {/* Feed Header */}
       <div
         style={{
@@ -38,7 +38,7 @@ function DriverOfferFeed({
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.2rem', fontWeight: '700', margin: 0 }}>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.2rem', fontWeight: '700', margin: 0, color: 'var(--color-text-primary)' }}>
               Live Matching Feed
             </h2>
             <span
@@ -47,18 +47,18 @@ function DriverOfferFeed({
                 fontSize: '0.72rem',
                 fontWeight: '700',
                 padding: '0.2rem 0.6rem',
-                borderRadius: 'var(--radius-sm)',
-                background: socketConnected ? 'rgba(34, 197, 94, 0.12)' : 'rgba(245, 158, 11, 0.12)',
-                color: socketConnected ? '#4ade80' : '#fbbf24',
-                border: `1px solid ${socketConnected ? 'rgba(34, 197, 94, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
+                borderRadius: 'var(--radius-full)',
+                background: socketConnected ? '#ecfdf5' : '#fffbeb',
+                color: socketConnected ? '#047857' : '#b45309',
+                border: `1px solid ${socketConnected ? '#a7f3d0' : '#fde68a'}`,
               }}
             >
               {socketConnected ? '● Real-Time Dispatch' : '○ REST Polling Fallback'}
             </span>
           </div>
           <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-            Requests in <strong style={{ color: 'var(--color-brand-primary)' }}>MATCHING</strong> status
-            filtered by {profile?.vehicleCategory || 'registered'} class
+            Requests in <strong style={{ color: '#0f766e' }}>MATCHING</strong> status
+            {' '}filtered by {profile?.vehicleCategory || 'registered'} class
           </p>
         </div>
 
@@ -82,7 +82,8 @@ function DriverOfferFeed({
             textAlign: 'center',
             padding: '3rem 1.5rem',
             color: 'var(--color-text-muted)',
-            border: '1px dashed var(--color-brand-border)',
+            background: '#f8fafc',
+            border: '1px dashed #cbd5e1',
             borderRadius: 'var(--radius-md)',
           }}
         >
@@ -108,9 +109,10 @@ function DriverOfferFeed({
           id="driver-empty-feed"
           style={{
             textAlign: 'center',
-            padding: '3.5rem 1.5rem',
+            padding: '3.25rem 1.5rem',
             color: 'var(--color-text-muted)',
-            border: '1px dashed var(--color-brand-border)',
+            background: '#f8fafc',
+            border: '1px dashed #cbd5e1',
             borderRadius: 'var(--radius-md)',
           }}
         >
@@ -132,14 +134,14 @@ function DriverOfferFeed({
             return (
               <div
                 key={rideId}
-                className="matching-ride-item"
+                className="matching-ride-item card-interactive"
                 style={{
                   padding: '1.35rem',
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  border: '1px solid var(--color-brand-border)',
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderLeft: '4px solid #0d9488',
                   borderRadius: 'var(--radius-md)',
-                  transition: 'border-color 0.2s ease, transform 0.15s ease',
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+                  boxShadow: 'var(--shadow-sm)',
                 }}
               >
                 {/* Offer Header: Badges & Fare */}
@@ -157,13 +159,13 @@ function DriverOfferFeed({
                     {ride.serviceType === 'PARCEL' && (
                       <span
                         style={{
-                          background: 'rgba(234, 179, 8, 0.18)',
-                          color: '#facc15',
+                          background: '#fffbeb',
+                          color: '#b45309',
                           padding: '0.25rem 0.6rem',
-                          borderRadius: 'var(--radius-sm)',
+                          borderRadius: 'var(--radius-full)',
                           fontWeight: '700',
-                          fontSize: '0.76rem',
-                          border: '1px solid rgba(234, 179, 8, 0.35)',
+                          fontSize: '0.75rem',
+                          border: '1px solid #fde68a',
                         }}
                       >
                         📦 Parcel Delivery
@@ -173,13 +175,13 @@ function DriverOfferFeed({
                     {ride.serviceType === 'ROOM_SHIFTING' && (
                       <span
                         style={{
-                          background: 'rgba(59, 130, 246, 0.18)',
-                          color: '#60a5fa',
+                          background: '#eff6ff',
+                          color: '#1d4ed8',
                           padding: '0.25rem 0.6rem',
-                          borderRadius: 'var(--radius-sm)',
+                          borderRadius: 'var(--radius-full)',
                           fontWeight: '700',
-                          fontSize: '0.76rem',
-                          border: '1px solid rgba(59, 130, 246, 0.35)',
+                          fontSize: '0.75rem',
+                          border: '1px solid #bfdbfe',
                         }}
                       >
                         🚚 Room Shifting
@@ -188,12 +190,13 @@ function DriverOfferFeed({
 
                     <span
                       style={{
-                        background: 'rgba(108, 99, 255, 0.15)',
-                        color: 'var(--color-brand-primary)',
+                        background: '#eef2ff',
+                        color: '#4338ca',
                         padding: '0.25rem 0.6rem',
-                        borderRadius: 'var(--radius-sm)',
+                        borderRadius: 'var(--radius-full)',
                         fontWeight: '700',
-                        fontSize: '0.76rem',
+                        fontSize: '0.75rem',
+                        border: '1px solid #c7d2fe',
                       }}
                     >
                       {ride.vehicleCategory}
@@ -201,19 +204,20 @@ function DriverOfferFeed({
 
                     <span
                       style={{
-                        background: 'rgba(0, 201, 167, 0.15)',
-                        color: 'var(--color-brand-secondary)',
+                        background: '#ecfdf5',
+                        color: '#047857',
                         padding: '0.25rem 0.6rem',
-                        borderRadius: 'var(--radius-sm)',
+                        borderRadius: 'var(--radius-full)',
                         fontWeight: '700',
-                        fontSize: '0.76rem',
+                        fontSize: '0.75rem',
+                        border: '1px solid #a7f3d0',
                       }}
                     >
                       Score: {ride.matchingScore?.toFixed(1) || 'N/A'} pts
                     </span>
 
                     {ride.distanceToPickupKm !== null && ride.distanceToPickupKm !== undefined && (
-                      <span style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)' }}>
+                      <span style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)', fontWeight: '600' }}>
                         • {Number(ride.distanceToPickupKm).toFixed(1)} km to pickup
                       </span>
                     )}
@@ -221,13 +225,13 @@ function DriverOfferFeed({
                     {ride.bookingType === 'SCHEDULED' && (
                       <span
                         style={{
-                          background: 'rgba(108, 99, 255, 0.18)',
-                          color: '#a29bfe',
+                          background: '#f5f3ff',
+                          color: '#6d28d9',
                           padding: '0.25rem 0.6rem',
-                          borderRadius: 'var(--radius-sm)',
+                          borderRadius: 'var(--radius-full)',
                           fontWeight: '700',
                           fontSize: '0.74rem',
-                          border: '1px solid rgba(108, 99, 255, 0.35)',
+                          border: '1px solid #ddd6fe',
                         }}
                       >
                         📅 Scheduled
@@ -235,7 +239,7 @@ function DriverOfferFeed({
                     )}
                   </div>
 
-                  <div style={{ fontSize: '1.4rem', fontWeight: '800', color: 'var(--color-brand-secondary)', fontFamily: 'var(--font-heading)' }}>
+                  <div style={{ fontSize: '1.45rem', fontWeight: '800', color: '#0f766e', fontFamily: 'var(--font-heading)' }}>
                     ₹{ride.estimatedFare}
                   </div>
                 </div>
@@ -247,13 +251,14 @@ function DriverOfferFeed({
                     gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
                     gap: '0.85rem',
                     marginBottom: '1rem',
-                    padding: '0.85rem 1rem',
-                    background: 'rgba(255, 255, 255, 0.02)',
+                    padding: '0.9rem 1rem',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
                     borderRadius: 'var(--radius-sm)',
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '0.72rem', color: '#4ade80', fontWeight: '700', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '0.72rem', color: '#047857', fontWeight: '700', textTransform: 'uppercase' }}>
                       📍 Pickup
                     </div>
                     <div style={{ fontSize: '0.9rem', fontWeight: '600', marginTop: '0.2rem', color: 'var(--color-text-primary)' }}>
@@ -262,7 +267,7 @@ function DriverOfferFeed({
                   </div>
 
                   <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--color-brand-primary)', fontWeight: '700', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '0.72rem', color: '#1d4ed8', fontWeight: '700', textTransform: 'uppercase' }}>
                       🏁 Destination
                     </div>
                     <div style={{ fontSize: '0.9rem', fontWeight: '600', marginTop: '0.2rem', color: 'var(--color-text-primary)' }}>
@@ -275,24 +280,24 @@ function DriverOfferFeed({
                 {ride.serviceType === 'PARCEL' && ride.parcelDetails && (
                   <div
                     style={{
-                      padding: '0.65rem 0.85rem',
-                      background: 'rgba(234, 179, 8, 0.08)',
-                      border: '1px solid rgba(234, 179, 8, 0.25)',
+                      padding: '0.75rem 0.9rem',
+                      background: '#fffbeb',
+                      border: '1px solid #fde68a',
                       borderRadius: 'var(--radius-sm)',
                       marginBottom: '1rem',
                       fontSize: '0.8rem',
                       color: 'var(--color-text-primary)',
                     }}
                   >
-                    <div style={{ fontWeight: '700', color: '#facc15', marginBottom: '0.25rem' }}>
+                    <div style={{ fontWeight: '700', color: '#b45309', marginBottom: '0.25rem' }}>
                       📦 Parcel: {ride.parcelDetails.parcelCategory} • {ride.parcelDetails.weightKg ? `${ride.parcelDetails.weightKg} kg` : 'Standard'} • {ride.parcelDetails.dimensions || ride.parcelDetails.packageSize}
                     </div>
                     {ride.parcelDetails.deliveryInstructions && (
-                      <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>
                         "{ride.parcelDetails.deliveryInstructions}"
                       </div>
                     )}
-                    <div style={{ fontSize: '0.7rem', color: '#fbbf24', marginTop: '0.25rem' }}>
+                    <div style={{ fontSize: '0.72rem', color: '#92400e', marginTop: '0.25rem', fontWeight: '600' }}>
                       🔒 Sender and receiver contact numbers become available immediately upon acceptance.
                     </div>
                   </div>
@@ -302,19 +307,19 @@ function DriverOfferFeed({
                 {ride.serviceType === 'ROOM_SHIFTING' && ride.shiftingDetails && (
                   <div
                     style={{
-                      padding: '0.65rem 0.85rem',
-                      background: 'rgba(59, 130, 246, 0.08)',
-                      border: '1px solid rgba(59, 130, 246, 0.25)',
+                      padding: '0.75rem 0.9rem',
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
                       borderRadius: 'var(--radius-sm)',
                       marginBottom: '1rem',
                       fontSize: '0.8rem',
                       color: 'var(--color-text-primary)',
                     }}
                   >
-                    <div style={{ fontWeight: '700', color: '#60a5fa', marginBottom: '0.25rem' }}>
+                    <div style={{ fontWeight: '700', color: '#1d4ed8', marginBottom: '0.25rem' }}>
                       🚚 Room Shifting: {ride.shiftingDetails.shiftingType}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--color-text-secondary)' }}>
                       Pickup: Floor {ride.shiftingDetails.pickupFloor} ({ride.shiftingDetails.pickupHasLift ? 'Lift' : 'No lift'}) • Drop: Floor {ride.shiftingDetails.deliveryFloor} ({ride.shiftingDetails.deliveryHasLift ? 'Lift' : 'No lift'})
                     </div>
                     {ride.shiftingDetails.itemsChecklist?.length > 0 && (
@@ -333,7 +338,7 @@ function DriverOfferFeed({
                     fontSize: '0.78rem',
                     color: 'var(--color-text-muted)',
                     paddingBottom: '0.85rem',
-                    borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+                    borderBottom: '1px solid #e2e8f0',
                     marginBottom: '1rem',
                     flexWrap: 'wrap',
                   }}
@@ -354,12 +359,13 @@ function DriverOfferFeed({
                     onClick={() => onRejectRide(rideId)}
                     className="btn-ghost"
                     style={{
-                      borderColor: 'rgba(255, 80, 80, 0.35)',
-                      color: '#ff8080',
+                      backgroundColor: '#fef2f2',
+                      borderColor: '#fecaca',
+                      color: '#b91c1c',
                       padding: '0.55rem 1.25rem',
                       fontSize: '0.88rem',
                       minHeight: '44px',
-                      fontWeight: '600',
+                      fontWeight: '700',
                     }}
                   >
                     {isPending ? 'Processing…' : 'Reject'}
@@ -376,8 +382,8 @@ function DriverOfferFeed({
                       fontSize: '0.88rem',
                       minHeight: '44px',
                       fontWeight: '800',
-                      background: 'linear-gradient(135deg, #00c9a7, #00a887)',
-                      boxShadow: '0 4px 12px rgba(0, 201, 167, 0.25)',
+                      background: 'linear-gradient(135deg, #10b981, #0d9488)',
+                      boxShadow: '0 6px 16px rgba(13, 148, 136, 0.25)',
                     }}
                   >
                     {isPending ? 'Accepting…' : 'Accept Ride'}
