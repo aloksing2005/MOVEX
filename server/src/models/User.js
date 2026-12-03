@@ -75,6 +75,18 @@ const userSchema = new mongoose.Schema(
       default: true,
     },
 
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+      default: null,
+    },
+
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+      default: null,
+    },
+
     // ── Placeholders for future phase expansions ──────────────
     // In Phase 4 (Driver), a driverProfile sub-document will be added.
     // In Phase 3 (Passenger), a passengerProfile sub-document will be added.
