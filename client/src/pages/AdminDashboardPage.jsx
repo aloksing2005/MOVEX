@@ -13,6 +13,95 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../hooks/useAuth.js';
 import { apiClient } from '../services/apiClient.js';
+import { DEMO_ADMIN_TOKEN } from '../utils/adminAuth.js';
+
+const STATIC_DEMO_ADMIN_DATA = {
+  overview: {
+    totalUsers: 148,
+    passengersCount: 122,
+    driversCount: 26,
+    driverVerification: { pending: 4, approved: 19, rejected: 3 },
+    driverAvailability: { online: 11, offline: 8 },
+    rideLifecycle: { completed: 86, inProgress: 3 },
+  },
+  metrics: {
+    totalSimulatedGMV: 14121,
+    rideCompletionRate: 94.7,
+    averageDriverRating: 4.88,
+    averageTripFare: 164.2,
+    averageDriverAcceptanceTimeSec: 12.4,
+    categoryBreakdown: {
+      CAB: { requests: 52, percentage: 60.5 },
+      AUTO: { requests: 34, percentage: 39.5 },
+    },
+  },
+  drivers: [
+    {
+      id: 'drv_demo_01',
+      name: 'Rajesh Verma (Demo)',
+      phone: '9826001122',
+      city: 'Indore',
+      vehicleCategory: 'CAB',
+      vehicleNumber: 'MP-09-TA-4421',
+      vehicleModel: 'Maruti Dzire (White)',
+      experienceYears: 5,
+      status: 'APPROVED',
+      submittedAt: '2026-11-10T10:00:00.000Z',
+    },
+    {
+      id: 'drv_demo_02',
+      name: 'Suresh Patidar (Demo)',
+      phone: '9826003344',
+      city: 'Indore',
+      vehicleCategory: 'AUTO',
+      vehicleNumber: 'MP-09-RA-7810',
+      vehicleModel: 'Bajaj RE Auto',
+      experienceYears: 4,
+      status: 'PENDING',
+      submittedAt: '2026-11-18T09:30:00.000Z',
+    },
+  ],
+  rides: [
+    {
+      id: 'RIDE-DEMO-8801',
+      vehicleCategory: 'AUTO',
+      status: 'COMPLETED',
+      estimatedFare: 112,
+      isTestRide: true,
+      pickup: { address: 'Indore Railway Station, Indore' },
+      destination: { address: 'Vijay Nagar Square, Indore' },
+    },
+    {
+      id: 'RIDE-DEMO-8802',
+      vehicleCategory: 'CAB',
+      status: 'IN_PROGRESS',
+      estimatedFare: 215,
+      isTestRide: true,
+      pickup: { address: 'Rajwada Palace, Indore' },
+      destination: { address: 'Bhawarkuan Square, Indore' },
+    },
+  ],
+  auditLogs: [
+    {
+      id: 'audit_demo_1',
+      action: 'REGULATORY_DEMO_GATE_ENFORCED',
+      outcome: 'SUCCESS',
+      timestamp: '2026-11-28T10:00:00.000Z',
+      actor: { email: 'aloksingh10082005@gmail.com', role: 'admin' },
+      targetId: 'STAGE_1_COMMERCIAL_ACTIVATION',
+      details: { reason: 'Controlled Demo Mode active (DEMO_MODE=true); commercial operations disabled.' },
+    },
+  ],
+  regulatoryReadiness: {
+    overallVerdict: 'STRICTLY NO-GO (PRE-APPLICATION PREPARATION ONLY)',
+    governanceNotice:
+      'CRITICAL GOVERNANCE DISTINCTION: Software configuration does NOT constitute documentary approval or statutory licensing. Commercial operations remain gated under DEMO_MODE=true until signed third-party approvals are deposited.',
+  },
+};
+
+function isDemoAdminSession() {
+  return typeof localStorage !== 'undefined' && localStorage.getItem('movex_token') === DEMO_ADMIN_TOKEN;
+}
 
 const SERVICE_TITLE_MAP = {
   CAR_CAB: 'Car / Cab',
@@ -332,6 +421,20 @@ export default function AdminDashboardPage() {
     let isCancelled = false;
 
     async function initializeAdminDashboard() {
+      if (isDemoAdminSession()) {
+        if (!isCancelled) {
+          setOverview(STATIC_DEMO_ADMIN_DATA.overview);
+          setMetrics(STATIC_DEMO_ADMIN_DATA.metrics);
+          setDrivers(STATIC_DEMO_ADMIN_DATA.drivers);
+          setRides(STATIC_DEMO_ADMIN_DATA.rides);
+          setAuditLogs(STATIC_DEMO_ADMIN_DATA.auditLogs);
+          setRegulatoryReadiness(STATIC_DEMO_ADMIN_DATA.regulatoryReadiness);
+          setOnboardingApps([]);
+          setExpiringDocs([]);
+        }
+        return;
+      }
+
       try {
         const [overviewRes, metricsRes, driversRes, ridesRes, logsRes, regRes, onbRes, expRes] = await Promise.all([
           apiClient.admin.getOverview(),
@@ -346,14 +449,14 @@ export default function AdminDashboardPage() {
 
         if (isCancelled) return;
 
-        setOverview(overviewRes.data);
-        setMetrics(metricsRes.data);
-        setDrivers(driversRes.data.drivers || []);
-        setRides(ridesRes.data.rides || []);
-        setAuditLogs(logsRes.data.logs || []);
-        setRegulatoryReadiness(regRes.data);
-        setOnboardingApps(onbRes.data?.applications || []);
-        setExpiringDocs(expRes.data || []);
+        setOverview(overviewRes?.data || null);
+        setMetrics(metricsRes?.data || null);
+        setDrivers(driversRes?.data?.drivers || []);
+        setRides(ridesRes?.data?.rides || []);
+        setAuditLogs(logsRes?.data?.logs || []);
+        setRegulatoryReadiness(regRes?.data || null);
+        setOnboardingApps(onbRes?.data?.applications || []);
+        setExpiringDocs(expRes?.data || []);
       } catch (err) {
         if (!isCancelled) {
           setErrorMessage(err.message || 'Failed to initialize admin dashboard.');
@@ -409,6 +512,16 @@ export default function AdminDashboardPage() {
   function handleRefreshAll() {
     setActionMessage('');
     setErrorMessage('');
+    if (isDemoAdminSession()) {
+      setOverview(STATIC_DEMO_ADMIN_DATA.overview);
+      setMetrics(STATIC_DEMO_ADMIN_DATA.metrics);
+      setDrivers(STATIC_DEMO_ADMIN_DATA.drivers);
+      setRides(STATIC_DEMO_ADMIN_DATA.rides);
+      setAuditLogs(STATIC_DEMO_ADMIN_DATA.auditLogs);
+      setRegulatoryReadiness(STATIC_DEMO_ADMIN_DATA.regulatoryReadiness);
+      setActionMessage('Demo governance snapshot refreshed.');
+      return;
+    }
     fetchOverviewData();
     fetchDriversQueue(driverFilter);
     fetchRidesSummary(rideFilter);

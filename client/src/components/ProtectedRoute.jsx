@@ -11,6 +11,7 @@
 
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import { isAuthorizedAdminEmail } from '../utils/adminAuth.js';
 
 function ProtectedRoute({ children, requiredRole = null }) {
   const { user, isAuthenticated, loading } = useAuth();
@@ -40,10 +41,16 @@ function ProtectedRoute({ children, requiredRole = null }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  // Enforce strict admin identity check in addition to role check
+  if (requiredRole === 'admin' && (user?.role !== 'admin' || !isAuthorizedAdminEmail(user?.email))) {
+    const fallback = user?.role === 'driver' ? '/driver/dashboard' : '/rides/book';
+    return <Navigate to={fallback} replace />;
+  }
+
   // If a specific role is required and user does not match
   if (requiredRole && user?.role !== requiredRole) {
     const fallback =
-      user?.role === 'admin'
+      user?.role === 'admin' && isAuthorizedAdminEmail(user?.email)
         ? '/admin/dashboard'
         : user?.role === 'driver'
         ? '/driver/dashboard'
