@@ -12,6 +12,7 @@
  *  - Passwords are never returned or logged.
  */
 
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import DriverProfile from '../models/DriverProfile.js';
@@ -387,6 +388,151 @@ export async function getDriverOnboardingStatus(query = {}) {
   }
 
   return application.toSafeObject();
+}
+
+/**
+ * Initiates a password reset flow by generating a short-lived 6-digit code
+ * and storing only its SHA-256 hash on the User document.
+ *
+ * Security rules:
+ *  - Admin accounts cannot be reset via public self-service endpoints.
+ *  - Anti-enumeration: non-existent accounts return the same generic 200 message.
+ *  - Reset codes are never returned in production HTTP responses.
+ *
+ * @param {{ email: string }} payload
+ * @returns {Promise<{ message: string, expiresInMinutes: number, demoResetCode?: string }>}
+ */
+export async function requestPasswordReset({ email } = {}) {
+  const normalizedEmail = normalizeLoginEmail(email);
+  if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    throw new AppError('Please provide a valid registered email address.', 400);
+  }
+
+  const allowedAdminEmail = (
+    process.env.ADMIN_EMAIL || DEFAULT_AUTHORIZED_ADMIN_EMAIL
+  )
+    .toLowerCase()
+    .trim();
+
+  if (normalizedEmail === allowedAdminEmail) {
+    throw new AppError(
+      'Administrator password reset is disabled via self-service. Use platform infrastructure CLI.',
+      403,
+      'ERR_ADMIN_RESET_FORBIDDEN',
+    );
+  }
+
+  const user = await User.findOne({ email: normalizedEmail }).select(
+    '+passwordResetTokenHash +passwordResetExpiresAt',
+  );
+
+  const genericResponse = {
+    message: 'If an account matches this email, a 6-digit password reset code has been generated.',
+    expiresInMinutes: 15,
+  };
+
+  if (!user || !user.isActive) {
+    return genericResponse;
+  }
+
+  if (user.role === 'admin') {
+    throw new AppError(
+      'Administrator password reset is disabled via self-service. Use platform infrastructure CLI.',
+      403,
+      'ERR_ADMIN_RESET_FORBIDDEN',
+    );
+  }
+
+  const resetCode = String(crypto.randomInt(100000, 999999));
+  const tokenHash = crypto.createHash('sha256').update(resetCode).digest('hex');
+
+  user.passwordResetTokenHash = tokenHash;
+  user.passwordResetExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+  await user.save();
+
+  if (config.nodeEnv !== 'production') {
+    return { ...genericResponse, demoResetCode: resetCode };
+  }
+
+  return genericResponse;
+}
+
+/**
+ * Completes a password reset using a valid 6-digit reset code.
+ *
+ * @param {{ email: string, resetCode: string, newPassword: string, confirmPassword?: string }} payload
+ * @returns {Promise<{ message: string }>}
+ */
+export async function resetPassword({ email, resetCode, newPassword, confirmPassword } = {}) {
+  const normalizedEmail = normalizeLoginEmail(email);
+  if (!normalizedEmail || !resetCode || !newPassword) {
+    throw new AppError('Email, reset code, and new password are required.', 400);
+  }
+
+  if (newPassword.length < 8) {
+    throw new AppError('Password must be at least 8 characters.', 400);
+  }
+
+  if (!/[a-zA-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+    throw new AppError('Password must contain at least one letter and one number.', 400);
+  }
+
+  if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+    throw new AppError('Passwords do not match.', 400);
+  }
+
+  const allowedAdminEmail = (
+    process.env.ADMIN_EMAIL || DEFAULT_AUTHORIZED_ADMIN_EMAIL
+  )
+    .toLowerCase()
+    .trim();
+
+  if (normalizedEmail === allowedAdminEmail) {
+    throw new AppError(
+      'Administrator password reset is disabled via self-service. Use platform infrastructure CLI.',
+      403,
+      'ERR_ADMIN_RESET_FORBIDDEN',
+    );
+  }
+
+  const user = await User.findOne({ email: normalizedEmail }).select(
+    '+password +passwordResetTokenHash +passwordResetExpiresAt',
+  );
+
+  const invalidCodeError = new AppError('Invalid or expired password reset code.', 400, 'ERR_INVALID_RESET_CODE');
+
+  if (!user || !user.isActive || !user.passwordResetTokenHash || !user.passwordResetExpiresAt) {
+    throw invalidCodeError;
+  }
+
+  if (user.role === 'admin') {
+    throw new AppError(
+      'Administrator password reset is disabled via self-service. Use platform infrastructure CLI.',
+      403,
+      'ERR_ADMIN_RESET_FORBIDDEN',
+    );
+  }
+
+  if (new Date(user.passwordResetExpiresAt).getTime() <= Date.now()) {
+    throw invalidCodeError;
+  }
+
+  const candidateHash = crypto.createHash('sha256').update(String(resetCode).trim()).digest('hex');
+  const storedBuf = Buffer.from(user.passwordResetTokenHash, 'hex');
+  const candidateBuf = Buffer.from(candidateHash, 'hex');
+
+  if (storedBuf.length !== candidateBuf.length || !crypto.timingSafeEqual(storedBuf, candidateBuf)) {
+    throw invalidCodeError;
+  }
+
+  user.password = newPassword; // Pre-save hook hashes with bcrypt
+  user.passwordResetTokenHash = null;
+  user.passwordResetExpiresAt = null;
+  await user.save();
+
+  return {
+    message: 'Password updated successfully. Please sign in with your new password.',
+  };
 }
 
 /**

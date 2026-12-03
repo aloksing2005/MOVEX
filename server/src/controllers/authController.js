@@ -12,6 +12,8 @@ import {
   registerUser,
   loginUser,
   getAuthenticatedUser,
+  requestPasswordReset as requestPasswordResetService,
+  resetPassword as resetPasswordService,
   registerDriver as registerDriverService,
   getDriverOnboardingStatus as getDriverOnboardingStatusService,
 } from '../services/authService.js';
@@ -54,6 +56,44 @@ export async function login(req, res, next) {
       success: true,
       message: 'Login successful',
       data: { user, token },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/auth/forgot-password
+ * Public — generates a time-bounded password reset code for non-admin accounts.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function forgotPassword(req, res, next) {
+  try {
+    const result = await requestPasswordResetService({ email: req.body?.email });
+    res.status(200).json({
+      success: true,
+      message: result.message,
+      data: result.demoResetCode ? { demoResetCode: result.demoResetCode } : {},
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/auth/reset-password
+ * Public — resets a user's password after verifying the reset code.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function resetPassword(req, res, next) {
+  try {
+    const { email, resetCode, newPassword, confirmPassword } = req.body || {};
+    const result = await resetPasswordService({ email, resetCode, newPassword, confirmPassword });
+    res.status(200).json({
+      success: true,
+      message: result.message,
     });
   } catch (error) {
     next(error);

@@ -15,6 +15,8 @@ import { Router } from 'express';
 import {
   register,
   login,
+  forgotPassword,
+  resetPassword,
   getMe,
   registerDriver,
   getDriverOnboardingStatus,
@@ -34,6 +36,8 @@ const router = Router();
 // ── Public (Rate-Limited) ─────────────────────────────────────
 router.post('/register', registerRateLimiter, register);
 router.post('/login', loginRateLimiter, login);
+router.post('/forgot-password', loginRateLimiter, forgotPassword);
+router.post('/reset-password', loginRateLimiter, resetPassword);
 router.post('/driver-register', registerRateLimiter, registerDriver);
 router.get('/driver-onboarding-status', getDriverOnboardingStatus);
 router.get('/driver-services', getAllServicesRegistry);

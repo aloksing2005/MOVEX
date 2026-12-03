@@ -521,3 +521,77 @@ describe('4. Authorized Admin Email Restriction & Shorthand Normalization', () =
     }
   });
 });
+
+describe('5. Forgot Password & Password Reset Flow', () => {
+  test('5.1 requestPasswordReset rejects authorized admin email with ERR_ADMIN_RESET_FORBIDDEN (HTTP 403)', async () => {
+    await assert.rejects(
+      async () => authService.requestPasswordReset({ email: 'aloksingh10082005@gmail' }),
+      (err) =>
+        err instanceof AppError &&
+        err.statusCode === 403 &&
+        err.code === 'ERR_ADMIN_RESET_FORBIDDEN'
+    );
+  });
+
+  test('5.2 requestPasswordReset returns generic anti-enumeration response for unknown email', async () => {
+    const origFindOne = User.findOne;
+    User.findOne = () => ({ select: () => Promise.resolve(null) });
+    try {
+      const res = await authService.requestPasswordReset({ email: 'missing@movex.test' });
+      assert.match(res.message, /if an account matches/i);
+      assert.strictEqual(res.demoResetCode, undefined);
+    } finally {
+      User.findOne = origFindOne;
+    }
+  });
+
+  test('5.3 requestPasswordReset and resetPassword complete end-to-end for non-admin user', async () => {
+    const origFindOne = User.findOne;
+    const mockUser = {
+      _id: new mongoose.Types.ObjectId(),
+      email: 'rider@movex.test',
+      role: 'passenger',
+      isActive: true,
+      password: 'OldPassword1',
+      passwordResetTokenHash: null,
+      passwordResetExpiresAt: null,
+      async save() {
+        return this;
+      },
+    };
+
+    User.findOne = () => ({
+      select: () => Promise.resolve(mockUser),
+    });
+
+    try {
+      const reqRes = await authService.requestPasswordReset({ email: 'rider@movex.test' });
+      assert.ok(reqRes.demoResetCode, 'Expected 6-digit code in test environment');
+      assert.ok(mockUser.passwordResetTokenHash);
+
+      await assert.rejects(
+        async () =>
+          authService.resetPassword({
+            email: 'rider@movex.test',
+            resetCode: '000000',
+            newPassword: 'NewPassword2',
+            confirmPassword: 'NewPassword2',
+          }),
+        (err) => err instanceof AppError && err.statusCode === 400 && err.code === 'ERR_INVALID_RESET_CODE'
+      );
+
+      const resetRes = await authService.resetPassword({
+        email: 'rider@movex.test',
+        resetCode: reqRes.demoResetCode,
+        newPassword: 'NewPassword2',
+        confirmPassword: 'NewPassword2',
+      });
+      assert.match(resetRes.message, /updated successfully/i);
+      assert.strictEqual(mockUser.password, 'NewPassword2');
+      assert.strictEqual(mockUser.passwordResetTokenHash, null);
+      assert.strictEqual(mockUser.passwordResetExpiresAt, null);
+    } finally {
+      User.findOne = origFindOne;
+    }
+  });
+});

@@ -295,6 +295,20 @@ export const apiClient = {
       request('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
 
     /**
+     * POST /api/auth/forgot-password
+     * @param {{ email: string }} body
+     */
+    forgotPassword: (body) =>
+      request('/auth/forgot-password', { method: 'POST', body: JSON.stringify(body) }),
+
+    /**
+     * POST /api/auth/reset-password
+     * @param {{ email: string, resetCode: string, newPassword: string, confirmPassword?: string }} body
+     */
+    resetPassword: (body) =>
+      request('/auth/reset-password', { method: 'POST', body: JSON.stringify(body) }),
+
+    /**
      * GET /api/auth/me
      * @param {string} [token] - Explicit token (used during session restore)
      */
