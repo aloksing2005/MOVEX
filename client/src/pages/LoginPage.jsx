@@ -412,7 +412,8 @@ function LoginPage() {
               </label>
               <input
                 id="login-email"
-                type="email"
+                type="text"
+                inputMode="email"
                 name="email"
                 value={form.email}
                 onChange={handleChange}

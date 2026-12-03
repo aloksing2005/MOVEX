@@ -38,13 +38,25 @@ function ProtectedRoute({ children, requiredRole = null }) {
 
   if (!isAuthenticated) {
     // Preserve the intended destination so we can redirect back after login
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    const adminNotice =
+      requiredRole === 'admin'
+        ? 'Admin Dashboard access is restricted. Sign in with the authorized admin credentials.'
+        : undefined;
+    return <Navigate to="/login" state={{ from: location, notice: adminNotice }} replace />;
   }
 
   // Enforce strict admin identity check in addition to role check
   if (requiredRole === 'admin' && (user?.role !== 'admin' || !isAuthorizedAdminEmail(user?.email))) {
-    const fallback = user?.role === 'driver' ? '/driver/dashboard' : '/rides/book';
-    return <Navigate to={fallback} replace />;
+    return (
+      <Navigate
+        to="/login"
+        state={{
+          from: location,
+          notice: 'Admin Dashboard access is restricted to the authorized administrator account. Please sign in with admin credentials.',
+        }}
+        replace
+      />
+    );
   }
 
   // If a specific role is required and user does not match

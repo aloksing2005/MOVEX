@@ -11,9 +11,10 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { apiClient } from '../services/apiClient.js';
-import { DEMO_ADMIN_TOKEN } from '../utils/adminAuth.js';
+import { DEMO_ADMIN_TOKEN, isAuthorizedAdminEmail } from '../utils/adminAuth.js';
 
 const STATIC_DEMO_ADMIN_DATA = {
   overview: {
@@ -418,6 +419,10 @@ export default function AdminDashboardPage() {
 
   // Initial load
   useEffect(() => {
+    if (user?.role !== 'admin' || !isAuthorizedAdminEmail(user?.email)) {
+      return undefined;
+    }
+
     let isCancelled = false;
 
     async function initializeAdminDashboard() {
@@ -469,7 +474,17 @@ export default function AdminDashboardPage() {
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [user?.role, user?.email]);
+
+  if (user?.role !== 'admin' || !isAuthorizedAdminEmail(user?.email)) {
+    return (
+      <Navigate
+        to="/login"
+        state={{ notice: 'Admin Dashboard access requires signing in with the authorized admin account.' }}
+        replace
+      />
+    );
+  }
 
   // Handle Driver Verification Action (Approve / Reject)
   async function handleVerifyDriver(driverId, action) {
