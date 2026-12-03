@@ -40,6 +40,71 @@ const ROLE_CONFIG = {
   },
 };
 
+const QUICK_INDORE_ROUTES = [
+  {
+    id: 'route-railway-vijay',
+    title: 'Railway Station → Vijay Nagar',
+    tag: 'Popular Business Corridor',
+    pickupAddress: 'Indore Railway Station, Indore',
+    pickupCoords: { lat: 22.7196, lon: 75.8648 },
+    destAddress: 'Vijay Nagar Square, Indore',
+    destCoords: { lat: 22.7533, lon: 75.8937 },
+    vehicleCategory: 'AUTO',
+    estDistance: '~6.0 km',
+  },
+  {
+    id: 'route-rajwada-bhanwarkuan',
+    title: 'Rajwada Palace → Bhanwarkuan',
+    tag: 'Heritage & Student Hub',
+    pickupAddress: 'Rajwada Palace, Indore',
+    pickupCoords: { lat: 22.7186, lon: 75.8577 },
+    destAddress: 'Bhanwarkuan Square, Indore',
+    destCoords: { lat: 22.6926, lon: 75.8676 },
+    vehicleCategory: 'AUTO',
+    estDistance: '~3.8 km',
+  },
+  {
+    id: 'route-palasia-ti',
+    title: 'Palasia Square → Treasure Island',
+    tag: 'Central Shopping & Dining',
+    pickupAddress: 'Palasia Square, Indore',
+    pickupCoords: { lat: 22.7244, lon: 75.8839 },
+    destAddress: 'Treasure Island Mall, MG Road, Indore',
+    destCoords: { lat: 22.7218, lon: 75.8789 },
+    vehicleCategory: 'CAB',
+    estDistance: '~1.4 km',
+  },
+  {
+    id: 'route-vijay-airport',
+    title: 'Vijay Nagar → Indore Airport',
+    tag: 'Airport Express Route',
+    pickupAddress: 'Vijay Nagar Square, Indore',
+    pickupCoords: { lat: 22.7533, lon: 75.8937 },
+    destAddress: 'Devi Ahilya Bai Holkar Airport, Indore',
+    destCoords: { lat: 22.7218, lon: 75.8011 },
+    vehicleCategory: 'CAB',
+    estDistance: '~12.5 km',
+  },
+];
+
+const QUICK_MODE_PILLS = [
+  { label: 'Auto Rickshaw', icon: '🛺', to: '/book-ride?service=AUTO_RICKSHAW', note: '₹40 base' },
+  { label: 'City Cab', icon: '🚕', to: '/book-ride?service=CAR_CAB', note: '₹75 base' },
+  { label: 'Bike Parcel', icon: '📦', to: '/book-ride?service=BIKE_PARCEL', note: 'Doorstep' },
+  { label: 'Mini Truck', icon: '🚚', to: '/book-ride?service=MINI_TRUCK', note: 'Shifting' },
+  { label: 'All 14 Services', icon: '🧭', to: '/services', note: 'Explore' },
+];
+
+const RIDE_STATUS_STYLE = {
+  REQUESTED: { bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
+  MATCHING: { bg: '#f5f3ff', color: '#6d28d9', border: '#ddd6fe' },
+  ACCEPTED: { bg: '#eef2ff', color: '#4338ca', border: '#c7d2fe' },
+  ARRIVING: { bg: '#fffbeb', color: '#b45309', border: '#fde68a' },
+  IN_PROGRESS: { bg: '#f0fdfa', color: '#0f766e', border: '#99f6e4' },
+  COMPLETED: { bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' },
+  CANCELLED: { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' },
+};
+
 function DashboardPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -48,10 +113,13 @@ function DashboardPage() {
   const [refreshNotice, setRefreshNotice] = useState(null);
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
 
-  // Real mobility stats
+  // Real mobility stats + recent journeys
   const [rideStats, setRideStats] = useState({
     activeCount: 0,
+    completedCount: 0,
     totalCount: 0,
+    activeRide: null,
+    recentRides: [],
     loading: true,
   });
 
@@ -66,10 +134,14 @@ function DashboardPage() {
         const active = rides.filter((r) =>
           ['REQUESTED', 'MATCHING', 'ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(r.status),
         );
+        const completed = rides.filter((r) => r.status === 'COMPLETED');
         if (isMounted) {
           setRideStats({
             activeCount: active.length,
+            completedCount: completed.length,
             totalCount: rides.length,
+            activeRide: active[0] || null,
+            recentRides: rides.slice(0, 3),
             loading: false,
           });
         }
@@ -314,6 +386,15 @@ function DashboardPage() {
 
           <div className="card-navy-glass" style={{ padding: '0.95rem 1.15rem', borderRadius: 'var(--radius-md)' }}>
             <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
+              Completed Trips
+            </div>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: '800', color: '#6ee7b7' }}>
+              {rideStats.loading ? '…' : rideStats.completedCount}
+            </div>
+          </div>
+
+          <div className="card-navy-glass" style={{ padding: '0.95rem 1.15rem', borderRadius: 'var(--radius-md)' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
               Total Journeys
             </div>
             <div style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: '800', color: '#ffffff' }}>
@@ -331,6 +412,66 @@ function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Live Active Trip Spotlight */}
+      {rideStats.activeRide && (
+        <section
+          id="dashboard-active-trip-spotlight"
+          aria-label="Active Ride Spotlight"
+          style={{
+            marginBottom: '1.75rem',
+            padding: '1.35rem 1.5rem',
+            backgroundColor: '#f0fdfa',
+            border: '1.5px solid #5eead4',
+            borderLeft: '5px solid #0d9488',
+            borderRadius: 'var(--radius-lg)',
+            boxShadow: 'var(--shadow-sm)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '1rem',
+          }}
+        >
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.45rem', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: '800',
+                  padding: '0.2rem 0.65rem',
+                  borderRadius: '999px',
+                  backgroundColor: '#0d9488',
+                  color: '#ffffff',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                Live • {rideStats.activeRide.status}
+              </span>
+              <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#0f766e' }}>
+                {rideStats.activeRide.vehicleCategory || 'CAB'} • ₹{rideStats.activeRide.estimatedFare ?? '—'} (Est.)
+              </span>
+            </div>
+            <div style={{ fontSize: '0.95rem', fontWeight: '700', color: 'var(--color-text-primary)' }}>
+              📍 {rideStats.activeRide.pickup?.address || 'Pickup'} → 🏁 {rideStats.activeRide.destination?.address || 'Destination'}
+            </div>
+          </div>
+          <Link
+            to="/my-rides"
+            className="btn-primary"
+            style={{
+              textDecoration: 'none',
+              padding: '0.65rem 1.2rem',
+              fontSize: '0.88rem',
+              fontWeight: '700',
+              minHeight: '42px',
+            }}
+          >
+            Track Live Status →
+          </Link>
+        </section>
+      )}
 
       {/* Notice Banner */}
       {refreshNotice && (
@@ -681,6 +822,270 @@ function DashboardPage() {
                 Open Driver Console →
               </div>
             </Link>
+          )}
+        </div>
+      </section>
+
+      {/* Quick Mode Selector & Popular Indore Routes */}
+      <section aria-labelledby="quick-commute-heading" style={{ marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.9rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <h2
+            id="quick-commute-heading"
+            style={{
+              fontFamily: 'var(--font-heading)',
+              fontSize: '0.88rem',
+              fontWeight: '700',
+              color: 'var(--color-text-muted)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+            }}
+          >
+            Quick Commute &amp; Popular Indore Routes
+          </h2>
+          <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+            Click any route to jump directly to simulated fare estimation
+          </span>
+        </div>
+
+        {/* Vehicle Mode Quick Pills */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.6rem',
+            marginBottom: '1rem',
+          }}
+        >
+          {QUICK_MODE_PILLS.map((mode) => (
+            <Link
+              key={mode.label}
+              to={mode.to}
+              className="card-interactive"
+              style={{
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.55rem 0.95rem',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '999px',
+                fontSize: '0.84rem',
+                fontWeight: '700',
+                color: 'var(--color-text-primary)',
+                boxShadow: 'var(--shadow-sm)',
+              }}
+            >
+              <span>{mode.icon}</span>
+              <span>{mode.label}</span>
+              <span
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: '700',
+                  padding: '0.12rem 0.45rem',
+                  borderRadius: '999px',
+                  backgroundColor: '#f0fdfa',
+                  color: '#0f766e',
+                }}
+              >
+                {mode.note}
+              </span>
+            </Link>
+          ))}
+        </div>
+
+        {/* One-Click Indore Routes Grid */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+            gap: '0.9rem',
+          }}
+        >
+          {QUICK_INDORE_ROUTES.map((route) => (
+            <button
+              key={route.id}
+              type="button"
+              onClick={() =>
+                navigate('/book-ride', {
+                  state: {
+                    pickupAddress: route.pickupAddress,
+                    pickupCoords: route.pickupCoords,
+                    destAddress: route.destAddress,
+                    destCoords: route.destCoords,
+                    vehicleCategory: route.vehicleCategory,
+                  },
+                })
+              }
+              className="card-interactive"
+              style={{
+                textAlign: 'left',
+                padding: '1.05rem 1.15rem',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderLeft: '4px solid #0d9488',
+                borderRadius: 'var(--radius-md)',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '0.55rem',
+                boxShadow: 'var(--shadow-sm)',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                  <span style={{ fontSize: '0.7rem', fontWeight: '700', color: '#0f766e', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    {route.tag}
+                  </span>
+                  <span style={{ fontSize: '0.72rem', fontWeight: '700', color: '#475569', backgroundColor: '#f1f5f9', padding: '0.12rem 0.45rem', borderRadius: '999px' }}>
+                    {route.estDistance}
+                  </span>
+                </div>
+                <div style={{ fontWeight: '700', fontSize: '0.94rem', color: 'var(--color-text-primary)', fontFamily: 'var(--font-heading)' }}>
+                  {route.title}
+                </div>
+              </div>
+              <div style={{ fontSize: '0.8rem', fontWeight: '700', color: '#0d9488', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>{route.vehicleCategory === 'AUTO' ? '🛺 Auto Estimate' : '🚗 Cab Estimate'}</span>
+                <span>Simulate →</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Recent Journeys Timeline */}
+      <section aria-labelledby="recent-journeys-heading" style={{ marginBottom: '2rem' }}>
+        <div
+          className="glass-card"
+          style={{
+            padding: '1.5rem 1.65rem',
+            borderRadius: 'var(--radius-lg)',
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderTop: '4px solid #2563eb',
+            boxShadow: 'var(--shadow-sm)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+            <div>
+              <h2
+                id="recent-journeys-heading"
+                style={{
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: '1.12rem',
+                  fontWeight: '700',
+                  color: 'var(--color-text-primary)',
+                }}
+              >
+                Recent Journeys
+              </h2>
+              <p style={{ fontSize: '0.83rem', color: 'var(--color-text-muted)', marginTop: '0.15rem' }}>
+                Your latest ride simulations and trip statuses in Indore.
+              </p>
+            </div>
+            <Link
+              to="/my-rides"
+              className="btn-ghost"
+              style={{ fontSize: '0.83rem', padding: '0.45rem 0.9rem', minHeight: '38px' }}
+            >
+              View All ({rideStats.loading ? '…' : rideStats.totalCount}) →
+            </Link>
+          </div>
+
+          {rideStats.loading ? (
+            <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '0.88rem' }}>
+              Loading your trip records…
+            </div>
+          ) : rideStats.recentRides.length === 0 ? (
+            <div
+              style={{
+                padding: '1.75rem 1.25rem',
+                backgroundColor: '#f8fafc',
+                border: '1px dashed #cbd5e1',
+                borderRadius: 'var(--radius-md)',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: '1.85rem', marginBottom: '0.45rem' }}>🗺️</div>
+              <div style={{ fontWeight: '700', fontSize: '0.96rem', color: 'var(--color-text-primary)', marginBottom: '0.25rem' }}>
+                No journeys recorded yet
+              </div>
+              <p style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>
+                Try any quick Indore route above or open the interactive route planner to test fare calculations.
+              </p>
+              <Link
+                to="/book-ride"
+                className="btn-primary"
+                style={{ textDecoration: 'none', padding: '0.55rem 1.2rem', fontSize: '0.86rem' }}
+              >
+                Plan Your First Route →
+              </Link>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {rideStats.recentRides.map((ride) => {
+                const st = RIDE_STATUS_STYLE[ride.status] || RIDE_STATUS_STYLE.REQUESTED;
+                return (
+                  <div
+                    key={ride.id || ride._id}
+                    style={{
+                      padding: '0.95rem 1.1rem',
+                      backgroundColor: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 'var(--radius-md)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <div style={{ minWidth: '200px', flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: '800',
+                            padding: '0.15rem 0.55rem',
+                            borderRadius: '999px',
+                            backgroundColor: st.bg,
+                            color: st.color,
+                            border: `1px solid ${st.border}`,
+                          }}
+                        >
+                          {ride.status}
+                        </span>
+                        <span style={{ fontSize: '0.76rem', fontWeight: '700', color: 'var(--color-text-secondary)' }}>
+                          {ride.vehicleCategory || 'AUTO'}
+                        </span>
+                        {ride.createdAt && (
+                          <span style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)' }}>
+                            • {new Date(ride.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--color-text-primary)' }}>
+                        {ride.pickup?.address || 'Indore Pickup'} → {ride.destination?.address || 'Indore Drop'}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                      <span style={{ fontWeight: '800', fontSize: '1rem', color: '#0f766e', fontFamily: 'var(--font-heading)' }}>
+                        ₹{ride.estimatedFare ?? '—'}
+                      </span>
+                      <Link
+                        to="/my-rides"
+                        style={{ fontSize: '0.8rem', fontWeight: '700', color: '#1d4ed8', textDecoration: 'none' }}
+                      >
+                        Details →
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       </section>
