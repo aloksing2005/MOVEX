@@ -43,12 +43,13 @@ function DriverActiveTripConsole({
       id="driver-active-trip-card"
       className="glass-card"
       style={{
-        padding: '1.75rem',
-        border: '1.5px solid rgba(0, 201, 167, 0.45)',
-        background: 'rgba(0, 201, 167, 0.04)',
+        padding: '1.65rem',
+        border: '1.5px solid #5eead4',
+        borderTop: '4px solid #0d9488',
+        background: '#ffffff',
         borderRadius: 'var(--radius-lg)',
-        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.36), 0 0 20px rgba(0, 201, 167, 0.08)',
-        marginBottom: '2rem',
+        boxShadow: '0 12px 30px -8px rgba(13, 148, 136, 0.18)',
+        marginBottom: '1.75rem',
       }}
     >
       {/* Header with Status Badge and Live Indicator */}
@@ -68,16 +69,16 @@ function DriverActiveTripConsole({
             style={{
               background:
                 activeTrip.status === 'COMPLETED'
-                  ? '#22c55e'
+                  ? '#059669'
                   : activeTrip.status === 'IN_PROGRESS'
-                  ? '#00c9a7'
+                  ? '#0d9488'
                   : activeTrip.status === 'ARRIVING'
-                  ? '#f59e0b'
-                  : '#6366f1',
-              color: '#0f0f1a',
+                  ? '#d97706'
+                  : '#4338ca',
+              color: '#ffffff',
               fontWeight: '800',
               fontSize: '0.78rem',
-              padding: '0.3rem 0.85rem',
+              padding: '0.32rem 0.9rem',
               borderRadius: 'var(--radius-full)',
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
@@ -96,11 +97,12 @@ function DriverActiveTripConsole({
             id="driver-socket-indicator"
             style={{
               fontSize: '0.75rem',
+              fontWeight: '700',
               padding: '0.25rem 0.65rem',
-              borderRadius: 'var(--radius-sm)',
-              background: socketConnected ? 'rgba(34, 197, 94, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-              color: socketConnected ? '#4ade80' : '#fbbf24',
-              border: `1px solid ${socketConnected ? 'rgba(34, 197, 94, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
+              borderRadius: 'var(--radius-full)',
+              background: socketConnected ? '#ecfdf5' : '#fffbeb',
+              color: socketConnected ? '#047857' : '#b45309',
+              border: `1px solid ${socketConnected ? '#a7f3d0' : '#fde68a'}`,
             }}
           >
             {socketConnected ? '● Live Telemetry Synced' : '○ REST Polling Fallback'}
@@ -108,7 +110,7 @@ function DriverActiveTripConsole({
         </div>
 
         <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-          Ride ID: <strong>#{String(activeTrip.id || '').slice(-8).toUpperCase()}</strong>
+          Ride ID: <strong style={{ color: 'var(--color-text-primary)' }}>#{String(activeTrip.id || '').slice(-8).toUpperCase()}</strong>
         </span>
       </div>
 
@@ -118,11 +120,11 @@ function DriverActiveTripConsole({
           display: 'grid',
           gridTemplateColumns: 'repeat(4, 1fr)',
           gap: '0.5rem',
-          marginBottom: '1.5rem',
-          padding: '0.85rem 1rem',
-          background: 'rgba(255, 255, 255, 0.02)',
+          marginBottom: '1.35rem',
+          padding: '0.9rem 1rem',
+          background: '#f8fafc',
           borderRadius: 'var(--radius-md)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
+          border: '1px solid #e2e8f0',
         }}
       >
         {[
@@ -141,22 +143,22 @@ function DriverActiveTripConsole({
             <div key={step.key} style={{ textAlign: 'center' }}>
               <div
                 style={{
-                  height: '4px',
-                  borderRadius: '2px',
+                  height: '5px',
+                  borderRadius: '999px',
                   background: isCurrent
-                    ? 'var(--color-brand-secondary)'
+                    ? '#0d9488'
                     : isPast
-                    ? 'rgba(0, 201, 167, 0.6)'
-                    : 'rgba(255, 255, 255, 0.1)',
+                    ? '#5eead4'
+                    : '#e2e8f0',
                   marginBottom: '0.45rem',
                 }}
               />
               <span
                 style={{
-                  fontSize: '0.74rem',
-                  fontWeight: isCurrent ? '800' : '500',
+                  fontSize: '0.75rem',
+                  fontWeight: isCurrent ? '800' : isPast ? '600' : '500',
                   color: isCurrent
-                    ? 'var(--color-brand-secondary)'
+                    ? '#0f766e'
                     : isPast
                     ? 'var(--color-text-primary)'
                     : 'var(--color-text-muted)',
@@ -175,15 +177,15 @@ function DriverActiveTripConsole({
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
           gap: '1.25rem',
-          marginBottom: '1.25rem',
+          marginBottom: '1.15rem',
           padding: '1rem 1.25rem',
-          background: 'rgba(255, 255, 255, 0.02)',
+          background: '#f8fafc',
           borderRadius: 'var(--radius-md)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
+          border: '1px solid #e2e8f0',
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.74rem', color: '#4ade80', textTransform: 'uppercase', fontWeight: '700' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.74rem', color: '#047857', textTransform: 'uppercase', fontWeight: '700' }}>
             <span>📍 Pickup Point</span>
           </div>
           <div style={{ fontWeight: '700', fontSize: '0.96rem', marginTop: '0.3rem', color: 'var(--color-text-primary)' }}>
@@ -197,7 +199,7 @@ function DriverActiveTripConsole({
         </div>
 
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.74rem', color: 'var(--color-brand-primary)', textTransform: 'uppercase', fontWeight: '700' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.74rem', color: '#1d4ed8', textTransform: 'uppercase', fontWeight: '700' }}>
             <span>🏁 Destination</span>
           </div>
           <div style={{ fontWeight: '700', fontSize: '0.96rem', marginTop: '0.3rem', color: 'var(--color-text-primary)' }}>
@@ -217,24 +219,25 @@ function DriverActiveTripConsole({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: '0.85rem 1.25rem',
-          background: 'rgba(255, 255, 255, 0.02)',
+          padding: '0.9rem 1.25rem',
+          background: '#f0fdfa',
+          border: '1px solid #ccfbf1',
           borderRadius: 'var(--radius-md)',
-          marginBottom: '1.5rem',
+          marginBottom: '1.35rem',
           flexWrap: 'wrap',
           gap: '0.75rem',
         }}
       >
         <div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Assigned Vehicle</div>
-          <div style={{ fontWeight: '700', color: 'var(--color-brand-primary)', fontSize: '0.92rem', marginTop: '0.15rem' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Assigned Vehicle</div>
+          <div style={{ fontWeight: '700', color: '#0f766e', fontSize: '0.94rem', marginTop: '0.15rem' }}>
             {activeTrip.vehicleCategory} Class — {activeTrip.assignedVehicle || 'Assigned'}
           </div>
         </div>
 
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Estimated Fare</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: '800', color: 'var(--color-brand-secondary)', fontFamily: 'var(--font-heading)' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Estimated Fare</div>
+          <div style={{ fontSize: '1.5rem', fontWeight: '800', color: '#0f766e', fontFamily: 'var(--font-heading)' }}>
             ₹{activeTrip.estimatedFare}
           </div>
         </div>
@@ -245,16 +248,16 @@ function DriverActiveTripConsole({
         <div
           id="driver-scheduled-trip-banner"
           style={{
-            padding: '0.85rem 1.15rem',
+            padding: '0.9rem 1.15rem',
             borderRadius: 'var(--radius-sm)',
-            background: 'rgba(108, 99, 255, 0.12)',
-            border: '1px solid rgba(108, 99, 255, 0.3)',
+            background: '#f5f3ff',
+            border: '1px solid #ddd6fe',
             marginBottom: '1.25rem',
             display: 'flex',
             alignItems: 'center',
             gap: '0.75rem',
             fontSize: '0.85rem',
-            color: '#a29bfe',
+            color: '#5b21b6',
           }}
         >
           <span style={{ fontSize: '1.35rem' }}>📅</span>
@@ -262,7 +265,7 @@ function DriverActiveTripConsole({
             <div style={{ fontWeight: '700' }}>
               Scheduled Ride Reservation
             </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '0.15rem' }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginTop: '0.15rem' }}>
               Pickup planned for: <strong>{new Date(activeTrip.scheduledPickupTime).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</strong>
             </div>
             <div
@@ -270,7 +273,7 @@ function DriverActiveTripConsole({
               style={{
                 marginTop: '0.35rem',
                 fontSize: '0.75rem',
-                color: 'var(--color-text-faint)',
+                color: '#6d28d9',
               }}
             >
               ⏱ Progression Rule: Transition to Arriving / In-Progress is permitted within 30 minutes of scheduled pickup time.
@@ -285,26 +288,26 @@ function DriverActiveTripConsole({
           id="driver-parcel-contacts-card"
           style={{
             padding: '1.25rem',
-            background: 'rgba(234, 179, 8, 0.08)',
-            border: '1.5px solid rgba(234, 179, 8, 0.35)',
+            background: '#fffbeb',
+            border: '1.5px solid #fde68a',
             borderRadius: 'var(--radius-md)',
             marginBottom: '1.5rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span style={{ fontSize: '1.35rem' }}>📦</span>
-              <strong style={{ fontSize: '1rem', color: '#facc15' }}>Authorized Parcel Manifest & Contacts</strong>
+              <strong style={{ fontSize: '1rem', color: '#92400e' }}>Authorized Parcel Manifest & Contacts</strong>
             </div>
-            <span style={{ fontSize: '0.72rem', background: 'rgba(34, 197, 94, 0.2)', color: '#4ade80', padding: '0.2rem 0.5rem', borderRadius: 'var(--radius-sm)', fontWeight: '700' }}>
+            <span style={{ fontSize: '0.72rem', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '0.2rem 0.55rem', borderRadius: 'var(--radius-full)', fontWeight: '700' }}>
               ✓ Direct Dial Authorized
             </span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
             {/* Sender Contact */}
-            <div style={{ padding: '0.85rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--color-brand-primary)', textTransform: 'uppercase', fontWeight: '800', marginBottom: '0.35rem' }}>
+            <div style={{ padding: '0.9rem', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid #fde68a' }}>
+              <div style={{ fontSize: '0.72rem', color: '#0f766e', textTransform: 'uppercase', fontWeight: '800', marginBottom: '0.35rem' }}>
                 📤 Sender (Pickup Contact)
               </div>
               <div style={{ fontWeight: '700', fontSize: '0.95rem', color: 'var(--color-text-primary)' }}>
@@ -320,8 +323,9 @@ function DriverActiveTripConsole({
                       alignItems: 'center',
                       gap: '0.35rem',
                       padding: '0.4rem 0.75rem',
-                      background: 'rgba(0, 201, 167, 0.2)',
-                      color: '#00c9a7',
+                      background: '#ecfdf5',
+                      border: '1px solid #a7f3d0',
+                      color: '#047857',
                       borderRadius: 'var(--radius-sm)',
                       fontWeight: '700',
                       fontSize: '0.85rem',
@@ -339,8 +343,8 @@ function DriverActiveTripConsole({
             </div>
 
             {/* Receiver Contact */}
-            <div style={{ padding: '0.85rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-              <div style={{ fontSize: '0.72rem', color: '#f59e0b', textTransform: 'uppercase', fontWeight: '800', marginBottom: '0.35rem' }}>
+            <div style={{ padding: '0.9rem', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid #fde68a' }}>
+              <div style={{ fontSize: '0.72rem', color: '#b45309', textTransform: 'uppercase', fontWeight: '800', marginBottom: '0.35rem' }}>
                 📥 Receiver (Delivery Contact)
               </div>
               <div style={{ fontWeight: '700', fontSize: '0.95rem', color: 'var(--color-text-primary)' }}>
@@ -356,8 +360,9 @@ function DriverActiveTripConsole({
                       alignItems: 'center',
                       gap: '0.35rem',
                       padding: '0.4rem 0.75rem',
-                      background: 'rgba(245, 158, 11, 0.2)',
-                      color: '#fbbf24',
+                      background: '#fffbeb',
+                      border: '1px solid #fde68a',
+                      color: '#b45309',
                       borderRadius: 'var(--radius-sm)',
                       fontWeight: '700',
                       fontSize: '0.85rem',
@@ -381,7 +386,7 @@ function DriverActiveTripConsole({
             <span>Dimensions: <strong>{activeTrip.parcelDetails.dimensions || activeTrip.parcelDetails.packageSize}</strong></span>
           </div>
           {activeTrip.parcelDetails.deliveryInstructions && (
-            <div style={{ fontSize: '0.8rem', color: '#fde68a', fontStyle: 'italic', marginTop: '0.35rem' }}>
+            <div style={{ fontSize: '0.8rem', color: '#92400e', fontStyle: 'italic', marginTop: '0.35rem', fontWeight: '600' }}>
               Instructions: "{activeTrip.parcelDetails.deliveryInstructions}"
             </div>
           )}
@@ -394,35 +399,35 @@ function DriverActiveTripConsole({
           id="driver-shifting-contacts-card"
           style={{
             padding: '1.25rem',
-            background: 'rgba(59, 130, 246, 0.08)',
-            border: '1.5px solid rgba(59, 130, 246, 0.35)',
+            background: '#eff6ff',
+            border: '1.5px solid #bfdbfe',
             borderRadius: 'var(--radius-md)',
             marginBottom: '1.5rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span style={{ fontSize: '1.35rem' }}>🚚</span>
-              <strong style={{ fontSize: '1rem', color: '#60a5fa' }}>Room Shifting Logistics & Access</strong>
+              <strong style={{ fontSize: '1rem', color: '#1d4ed8' }}>Room Shifting Logistics & Access</strong>
             </div>
-            <span style={{ fontSize: '0.72rem', background: 'rgba(59, 130, 246, 0.2)', color: '#93c5fd', padding: '0.2rem 0.5rem', borderRadius: 'var(--radius-sm)', fontWeight: '700' }}>
+            <span style={{ fontSize: '0.72rem', background: '#ffffff', border: '1px solid #bfdbfe', color: '#1d4ed8', padding: '0.2rem 0.55rem', borderRadius: 'var(--radius-full)', fontWeight: '700' }}>
               {activeTrip.shiftingDetails.shiftingType}
             </span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-            <div style={{ padding: '0.85rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-sm)' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--color-brand-primary)', textTransform: 'uppercase', fontWeight: '800' }}>
+            <div style={{ padding: '0.9rem', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid #dbeafe' }}>
+              <div style={{ fontSize: '0.72rem', color: '#1d4ed8', textTransform: 'uppercase', fontWeight: '800' }}>
                 Pickup: Floor {activeTrip.shiftingDetails.pickupFloor}
               </div>
-              <div style={{ fontSize: '0.8rem', color: activeTrip.shiftingDetails.pickupHasLift ? '#4ade80' : '#fbbf24', marginTop: '0.15rem' }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: '600', color: activeTrip.shiftingDetails.pickupHasLift ? '#047857' : '#b45309', marginTop: '0.15rem' }}>
                 {activeTrip.shiftingDetails.pickupHasLift ? '🛗 Elevator Available' : '⚠️ No Elevator (Stairs)'}
               </div>
               {activeTrip.shiftingDetails.pickupContact?.name && (
                 <div style={{ marginTop: '0.5rem', fontSize: '0.85rem' }}>
-                  <div>{activeTrip.shiftingDetails.pickupContact.name}</div>
+                  <div style={{ fontWeight: '600' }}>{activeTrip.shiftingDetails.pickupContact.name}</div>
                   {activeTrip.shiftingDetails.pickupContact.phone && (
-                    <a href={`tel:${activeTrip.shiftingDetails.pickupContact.phone}`} style={{ color: '#00c9a7', fontWeight: '700', textDecoration: 'none' }}>
+                    <a href={`tel:${activeTrip.shiftingDetails.pickupContact.phone}`} style={{ color: '#0f766e', fontWeight: '700', textDecoration: 'none' }}>
                       📞 {activeTrip.shiftingDetails.pickupContact.phone}
                     </a>
                   )}
@@ -430,18 +435,18 @@ function DriverActiveTripConsole({
               )}
             </div>
 
-            <div style={{ padding: '0.85rem', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-sm)' }}>
-              <div style={{ fontSize: '0.72rem', color: '#f59e0b', textTransform: 'uppercase', fontWeight: '800' }}>
+            <div style={{ padding: '0.9rem', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid #dbeafe' }}>
+              <div style={{ fontSize: '0.72rem', color: '#b45309', textTransform: 'uppercase', fontWeight: '800' }}>
                 Drop: Floor {activeTrip.shiftingDetails.deliveryFloor}
               </div>
-              <div style={{ fontSize: '0.8rem', color: activeTrip.shiftingDetails.deliveryHasLift ? '#4ade80' : '#fbbf24', marginTop: '0.15rem' }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: '600', color: activeTrip.shiftingDetails.deliveryHasLift ? '#047857' : '#b45309', marginTop: '0.15rem' }}>
                 {activeTrip.shiftingDetails.deliveryHasLift ? '🛗 Elevator Available' : '⚠️ No Elevator (Stairs)'}
               </div>
               {activeTrip.shiftingDetails.deliveryContact?.name && (
                 <div style={{ marginTop: '0.5rem', fontSize: '0.85rem' }}>
-                  <div>{activeTrip.shiftingDetails.deliveryContact.name}</div>
+                  <div style={{ fontWeight: '600' }}>{activeTrip.shiftingDetails.deliveryContact.name}</div>
                   {activeTrip.shiftingDetails.deliveryContact.phone && (
-                    <a href={`tel:${activeTrip.shiftingDetails.deliveryContact.phone}`} style={{ color: '#fbbf24', fontWeight: '700', textDecoration: 'none' }}>
+                    <a href={`tel:${activeTrip.shiftingDetails.deliveryContact.phone}`} style={{ color: '#b45309', fontWeight: '700', textDecoration: 'none' }}>
                       📞 {activeTrip.shiftingDetails.deliveryContact.phone}
                     </a>
                   )}
@@ -547,13 +552,13 @@ function DriverActiveTripConsole({
                 width: '100%',
                 padding: '0.65rem',
                 minHeight: '44px',
-                fontSize: '0.84rem',
-                background: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
+                fontSize: '0.85rem',
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
                 borderRadius: 'var(--radius-sm)',
-                color: '#f87171',
+                color: '#b91c1c',
                 cursor: 'pointer',
-                fontWeight: '600',
+                fontWeight: '700',
                 transition: 'all 0.2s ease',
               }}
             >
@@ -569,17 +574,17 @@ function DriverActiveTripConsole({
           <div
             style={{
               padding: '1.5rem',
-              background: 'rgba(34, 197, 94, 0.1)',
-              border: '1px solid rgba(34, 197, 94, 0.3)',
+              background: '#ecfdf5',
+              border: '1px solid #a7f3d0',
               borderRadius: 'var(--radius-md)',
               textAlign: 'center',
             }}
           >
             <div style={{ fontSize: '1.75rem', marginBottom: '0.4rem' }}>🎉</div>
-            <div style={{ fontWeight: '800', color: '#4ade80', fontSize: '1.1rem', marginBottom: '0.25rem' }}>
+            <div style={{ fontWeight: '800', color: '#047857', fontSize: '1.1rem', marginBottom: '0.25rem' }}>
               Journey Successfully Completed!
             </div>
-            <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
+            <p style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', marginBottom: '1.25rem' }}>
               Demo trip completed. Estimated tariff: ₹{activeTrip.estimatedFare} (No payment processed).
             </p>
             <button
@@ -600,8 +605,8 @@ function DriverActiveTripConsole({
         <div
           style={{
             padding: '1.25rem',
-            background: 'rgba(108, 99, 255, 0.05)',
-            border: '1px solid rgba(108, 99, 255, 0.25)',
+            background: '#f5f3ff',
+            border: '1px solid #ddd6fe',
             borderRadius: 'var(--radius-md)',
           }}
         >
@@ -615,7 +620,7 @@ function DriverActiveTripConsole({
               gap: '0.5rem',
             }}
           >
-            <span style={{ fontSize: '0.84rem', fontWeight: '700', color: 'var(--color-brand-primary)' }}>
+            <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#6d28d9' }}>
               📡 Telemetry Stream to Passenger
             </span>
             {lastStreamedTime && (
@@ -640,8 +645,11 @@ function DriverActiveTripConsole({
                   padding: '0.65rem',
                   minHeight: '44px',
                   fontSize: '0.85rem',
+                  fontWeight: '600',
                   marginBottom: '0.75rem',
-                  borderColor: 'rgba(108, 99, 255, 0.4)',
+                  backgroundColor: '#ffffff',
+                  borderColor: '#c4b5fd',
+                  color: '#5b21b6',
                 }}
               >
                 Broadcast Coordinates [{Number(customLat || 0).toFixed(4)}, {Number(customLon || 0).toFixed(4)}]
@@ -660,8 +668,9 @@ function DriverActiveTripConsole({
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   cursor: 'pointer',
-                  color: 'var(--color-text-muted)',
-                  fontSize: '0.75rem',
+                  color: '#6d28d9',
+                  fontWeight: '600',
+                  fontSize: '0.78rem',
                 }}
               >
                 <span>🛠️ Waypoint Stepping (Dev / QA)</span>
@@ -672,13 +681,13 @@ function DriverActiveTripConsole({
                 <div
                   style={{
                     marginTop: '0.75rem',
-                    padding: '0.85rem',
-                    background: 'rgba(0, 0, 0, 0.25)',
+                    padding: '0.9rem',
+                    background: '#ffffff',
                     borderRadius: 'var(--radius-sm)',
-                    border: '1px dashed rgba(255, 255, 255, 0.15)',
+                    border: '1px dashed #c4b5fd',
                   }}
                 >
-                  <p style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', marginBottom: '0.65rem' }}>
+                  <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.65rem' }}>
                     Simulate vehicle movement by stepping current coordinates 25% closer to waypoints:
                   </p>
 
@@ -692,8 +701,11 @@ function DriverActiveTripConsole({
                         padding: '0.55rem',
                         minHeight: '40px',
                         fontSize: '0.78rem',
+                        fontWeight: '700',
                         justifyContent: 'center',
-                        borderColor: 'rgba(245, 158, 11, 0.35)',
+                        borderColor: '#fde68a',
+                        backgroundColor: '#fffbeb',
+                        color: '#b45309',
                       }}
                     >
                       Step 25% → Pickup
@@ -708,8 +720,11 @@ function DriverActiveTripConsole({
                         padding: '0.55rem',
                         minHeight: '40px',
                         fontSize: '0.78rem',
+                        fontWeight: '700',
                         justifyContent: 'center',
-                        borderColor: 'rgba(0, 201, 167, 0.35)',
+                        borderColor: '#a7f3d0',
+                        backgroundColor: '#ecfdf5',
+                        color: '#047857',
                       }}
                     >
                       Step 25% → Destination
@@ -722,7 +737,7 @@ function DriverActiveTripConsole({
             <div
               style={{
                 fontSize: '0.78rem',
-                color: 'var(--color-text-muted)',
+                color: 'var(--color-text-secondary)',
                 lineHeight: 1.4,
                 padding: '0.25rem 0',
               }}

@@ -844,20 +844,21 @@ function DriverDashboardPage() {
         id="driver-14-service-matrix-card"
         className="card-surface"
         style={{
-          padding: '1.25rem 1.5rem',
+          padding: '1.4rem 1.6rem',
           borderRadius: 'var(--radius-lg)',
-          border: '1.5px solid var(--color-brand-border)',
+          border: '1px solid #e2e8f0',
+          borderTop: '4px solid #0d9488',
           marginTop: '1.5rem',
-          marginBottom: '1.5rem',
+          marginBottom: '1.75rem',
           boxShadow: 'var(--shadow-sm)',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.15rem' }}>
           <div>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--color-brand-dark)', margin: 0 }}>
+            <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.1rem', fontWeight: '800', color: 'var(--color-text-primary)', margin: 0 }}>
               Multi-Service Fleet Authorization Matrix (All 14 Services)
             </h3>
-            <p style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', margin: '0.2rem 0 0 0' }}>
+            <p style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', margin: '0.25rem 0 0 0' }}>
               Service-specific onboarding review and operational clearance status for your driver partner account.
             </p>
           </div>
@@ -865,21 +866,21 @@ function DriverDashboardPage() {
             <Link
               to="/driver/register"
               className="btn-secondary"
-              style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', minHeight: '34px' }}
+              style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem', minHeight: '36px', fontWeight: '700' }}
             >
               + Register Another Service
             </Link>
             <Link
               to="/driver/register?tab=status"
-              className="btn-secondary"
-              style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', minHeight: '34px' }}
+              className="btn-ghost"
+              style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem', minHeight: '36px', fontWeight: '600' }}
             >
               Audit Documents
             </Link>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.75rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(245px, 1fr))', gap: '0.8rem' }}>
           {ALL_14_SERVICES_LIST.map((srv) => {
             const isDriverRegisteredForThis =
               profile?.vehicleCategory === srv.cat ||
@@ -901,17 +902,17 @@ function DriverDashboardPage() {
                 : status === 'UNDER_REVIEW'
                 ? '#fffbeb'
                 : status === 'NOT_REGISTERED'
-                ? 'var(--color-bg-subtle)'
+                ? '#f1f5f9'
                 : '#fef2f2';
 
             const badgeColor =
               status === 'APPROVED'
-                ? '#059669'
+                ? '#047857'
                 : status === 'UNDER_REVIEW'
                 ? '#b45309'
                 : status === 'NOT_REGISTERED'
-                ? 'var(--color-text-muted)'
-                : '#dc2626';
+                ? '#475569'
+                : '#b91c1c';
 
             const badgeBorder =
               status === 'APPROVED'
@@ -919,30 +920,46 @@ function DriverDashboardPage() {
                 : status === 'UNDER_REVIEW'
                 ? '#fde68a'
                 : status === 'NOT_REGISTERED'
-                ? 'var(--color-brand-border)'
+                ? '#cbd5e1'
                 : '#fecaca';
 
             return (
               <div
                 key={srv.id}
+                className="card-interactive"
                 style={{
-                  padding: '0.75rem 0.85rem',
+                  padding: '0.85rem 0.95rem',
                   borderRadius: 'var(--radius-md)',
-                  backgroundColor: '#ffffff',
-                  border: isDriverRegisteredForThis ? '1.5px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
+                  backgroundColor: isDriverRegisteredForThis ? '#f0fdfa' : '#ffffff',
+                  border: isDriverRegisteredForThis ? '1.5px solid #5eead4' : '1px solid #e2e8f0',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: '0.5rem',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-                  <span style={{ fontSize: '1.25rem', flexShrink: 0 }}>{srv.icon}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '10px',
+                      backgroundColor: isDriverRegisteredForThis ? '#ccfbf1' : '#f8fafc',
+                      border: `1px solid ${isDriverRegisteredForThis ? '#99f6e4' : '#e2e8f0'}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '1.15rem',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {srv.icon}
+                  </div>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: '700', fontSize: '0.85rem', color: 'var(--color-text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {srv.name}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
                       {srv.sector}
                     </div>
                   </div>
@@ -951,10 +968,10 @@ function DriverDashboardPage() {
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
                   <span
                     style={{
-                      fontSize: '0.68rem',
+                      fontSize: '0.66rem',
                       fontWeight: '800',
                       padding: '0.2rem 0.5rem',
-                      borderRadius: 'var(--radius-sm)',
+                      borderRadius: 'var(--radius-full)',
                       backgroundColor: badgeBg,
                       color: badgeColor,
                       border: `1px solid ${badgeBorder}`,
@@ -965,10 +982,10 @@ function DriverDashboardPage() {
                     {status.replace('_', ' ')}
                   </span>
                   {status === 'NOT_REGISTERED' && (
-                    <div style={{ marginTop: '0.2rem' }}>
+                    <div style={{ marginTop: '0.25rem' }}>
                       <Link
                         to={`/driver/register?service=${srv.id.toLowerCase()}`}
-                        style={{ fontSize: '0.72rem', color: 'var(--color-brand-primary)', fontWeight: '600', textDecoration: 'none' }}
+                        style={{ fontSize: '0.72rem', color: '#0f766e', fontWeight: '700', textDecoration: 'none' }}
                       >
                         + Add
                       </Link>

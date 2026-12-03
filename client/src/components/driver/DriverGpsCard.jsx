@@ -60,9 +60,9 @@ function DriverGpsCard({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       {/* Real-Device Geolocation Card */}
-      <div className="glass-card" style={{ padding: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.1rem', fontWeight: '700', margin: 0 }}>
+      <div className="glass-card" style={{ padding: '1.45rem', borderTop: '4px solid #0d9488' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.08rem', fontWeight: '700', margin: 0, color: 'var(--color-text-primary)' }}>
             🛰️ Real-Device GPS
           </h2>
           <span
@@ -70,34 +70,34 @@ function DriverGpsCard({
             style={{
               fontSize: '0.72rem',
               fontWeight: '700',
-              padding: '0.2rem 0.6rem',
+              padding: '0.22rem 0.65rem',
               borderRadius: 'var(--radius-full)',
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
               background:
                 gpsStatus === 'ACTIVE'
-                  ? 'rgba(0, 201, 167, 0.15)'
+                  ? '#ecfdf5'
                   : gpsStatus === 'ACQUIRING' || gpsStatus === 'TIMEOUT'
-                  ? 'rgba(255, 170, 0, 0.15)'
+                  ? '#fffbeb'
                   : gpsStatus === 'DENIED' || gpsStatus === 'UNSUPPORTED'
-                  ? 'rgba(255, 80, 80, 0.15)'
-                  : 'rgba(255, 255, 255, 0.08)',
+                  ? '#fef2f2'
+                  : '#f1f5f9',
               color:
                 gpsStatus === 'ACTIVE'
-                  ? '#00c9a7'
+                  ? '#047857'
                   : gpsStatus === 'ACQUIRING' || gpsStatus === 'TIMEOUT'
-                  ? '#ffaa00'
+                  ? '#b45309'
                   : gpsStatus === 'DENIED' || gpsStatus === 'UNSUPPORTED'
-                  ? '#ff5050'
-                  : 'var(--color-text-muted)',
+                  ? '#b91c1c'
+                  : '#475569',
               border: `1px solid ${
                 gpsStatus === 'ACTIVE'
-                  ? 'rgba(0, 201, 167, 0.35)'
+                  ? '#a7f3d0'
                   : gpsStatus === 'ACQUIRING' || gpsStatus === 'TIMEOUT'
-                  ? 'rgba(255, 170, 0, 0.35)'
+                  ? '#fde68a'
                   : gpsStatus === 'DENIED' || gpsStatus === 'UNSUPPORTED'
-                  ? 'rgba(255, 80, 80, 0.35)'
-                  : 'rgba(255, 255, 255, 0.15)'
+                  ? '#fecaca'
+                  : '#cbd5e1'
               }`,
             }}
           >
@@ -130,11 +130,12 @@ function DriverGpsCard({
             role="alert"
             style={{
               padding: '0.75rem 0.9rem',
-              background: 'rgba(255, 80, 80, 0.12)',
-              border: '1px solid rgba(255, 80, 80, 0.35)',
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
               borderRadius: 'var(--radius-sm)',
-              color: '#ff8080',
+              color: '#b91c1c',
               fontSize: '0.82rem',
+              fontWeight: '600',
               lineHeight: 1.4,
               marginBottom: '0.9rem',
             }}
@@ -149,11 +150,12 @@ function DriverGpsCard({
             role="status"
             style={{
               padding: '0.65rem 0.85rem',
-              background: 'rgba(255, 170, 0, 0.12)',
-              border: '1px solid rgba(255, 170, 0, 0.35)',
+              background: '#fffbeb',
+              border: '1px solid #fde68a',
               borderRadius: 'var(--radius-sm)',
-              color: '#ffaa00',
+              color: '#b45309',
               fontSize: '0.8rem',
+              fontWeight: '600',
               marginBottom: '0.9rem',
             }}
           >
@@ -165,19 +167,19 @@ function DriverGpsCard({
         <div
           id="driver-current-coordinates"
           style={{
-            padding: '0.85rem 1rem',
-            background: 'rgba(255, 255, 255, 0.03)',
+            padding: '0.9rem 1rem',
+            background: '#f8fafc',
             borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--color-brand-border)',
+            border: '1px solid #e2e8f0',
             marginBottom: '1rem',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Current Coordinates
             </span>
             {gpsAccuracy != null && (
-              <span id="driver-gps-accuracy" style={{ fontSize: '0.72rem', color: '#00c9a7', fontWeight: '600' }}>
+              <span id="driver-gps-accuracy" style={{ fontSize: '0.72rem', color: '#0f766e', fontWeight: '700' }}>
                 Accuracy: ±{Math.round(gpsAccuracy)}m
               </span>
             )}
@@ -188,7 +190,7 @@ function DriverGpsCard({
               : 'Coordinates not set (Unavailable for matching)'}
           </div>
           {lastGpsFixTime && (
-            <div style={{ fontSize: '0.7rem', color: 'var(--color-text-faint)', marginTop: '0.25rem' }}>
+            <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
               Last hardware GPS fix: {new Date(lastGpsFixTime).toLocaleTimeString()}
             </div>
           )}
@@ -207,23 +209,24 @@ function DriverGpsCard({
             minHeight: '44px',
             fontSize: '0.88rem',
             fontWeight: '700',
-            borderColor: isWatchingGps ? '#ff5050' : 'var(--color-brand-secondary)',
-            color: isWatchingGps ? '#ff8080' : 'var(--color-brand-secondary)',
+            backgroundColor: isWatchingGps ? '#fef2f2' : '#f0fdfa',
+            borderColor: isWatchingGps ? '#fca5a5' : '#5eead4',
+            color: isWatchingGps ? '#b91c1c' : '#0f766e',
             transition: 'all 0.2s ease',
           }}
         >
           {isWatchingGps ? '⏹ Stop Device GPS' : '▶ Start Device GPS'}
         </button>
 
-        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-faint)', marginTop: '0.5rem', textAlign: 'center' }}>
+        <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: '0.55rem', textAlign: 'center' }}>
           Requires explicit driver authorization. Geolocation requires HTTPS or localhost.
         </div>
       </div>
 
       {/* Driver Presence & Heartbeat Status Card */}
-      <div className="glass-card" style={{ padding: '1.25rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <div style={{ fontSize: '0.86rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+      <div className="glass-card" style={{ padding: '1.35rem', borderTop: '4px solid #2563eb' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div style={{ fontSize: '0.92rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--color-text-primary)' }}>
             <span>💓 Presence & Health</span>
           </div>
           <span
@@ -231,24 +234,33 @@ function DriverGpsCard({
             style={{
               fontSize: '0.72rem',
               fontWeight: '700',
-              padding: '0.15rem 0.55rem',
+              padding: '0.2rem 0.6rem',
               borderRadius: 'var(--radius-full)',
               background:
                 presenceState === 'ONLINE'
-                  ? 'rgba(0, 201, 167, 0.15)'
+                  ? '#ecfdf5'
                   : presenceState === 'RECONNECTING'
-                  ? 'rgba(255, 170, 0, 0.15)'
+                  ? '#fffbeb'
                   : presenceState === 'STALE'
-                  ? 'rgba(255, 80, 80, 0.15)'
-                  : 'rgba(255, 255, 255, 0.08)',
+                  ? '#fef2f2'
+                  : '#f1f5f9',
               color:
                 presenceState === 'ONLINE'
-                  ? '#00c9a7'
+                  ? '#047857'
                   : presenceState === 'RECONNECTING'
-                  ? '#ffaa00'
+                  ? '#b45309'
                   : presenceState === 'STALE'
-                  ? '#ff5050'
-                  : 'var(--color-text-muted)',
+                  ? '#b91c1c'
+                  : '#475569',
+              border: `1px solid ${
+                presenceState === 'ONLINE'
+                  ? '#a7f3d0'
+                  : presenceState === 'RECONNECTING'
+                  ? '#fde68a'
+                  : presenceState === 'STALE'
+                  ? '#fecaca'
+                  : '#cbd5e1'
+              }`,
             }}
           >
             {presenceState === 'ONLINE'
@@ -280,8 +292,8 @@ function DriverGpsCard({
           className="glass-card"
           style={{
             padding: '1.25rem',
-            border: '1px dashed rgba(108, 99, 255, 0.35)',
-            background: 'rgba(108, 99, 255, 0.03)',
+            border: '1px dashed #c4b5fd',
+            background: '#faf5ff',
           }}
         >
         <button
@@ -300,23 +312,23 @@ function DriverGpsCard({
           }}
         >
           <div>
-            <div style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--color-brand-primary)' }}>
+            <div style={{ fontSize: '0.86rem', fontWeight: '700', color: '#6d28d9' }}>
               🛠️ Dev GPS Simulation (QA)
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: '0.15rem' }}>
+            <div style={{ fontSize: '0.73rem', color: 'var(--color-text-muted)', marginTop: '0.15rem' }}>
               Testing tools for local evaluation without physical driving
             </div>
           </div>
-          <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', paddingLeft: '0.5rem' }}>
+          <span style={{ fontSize: '0.8rem', fontWeight: '600', color: '#6d28d9', paddingLeft: '0.5rem' }}>
             {showDevPanel ? '▲ Hide' : '▼ Expand'}
           </span>
         </button>
 
         {showDevPanel && (
-          <div style={{ marginTop: '1rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '0.9rem' }}>
+          <div style={{ marginTop: '1rem', borderTop: '1px solid #e9d5ff', paddingTop: '0.9rem' }}>
             {/* Quick Landmark Presets */}
             <div style={{ marginBottom: '1rem' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--color-text-muted)', marginBottom: '0.4rem' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-text-secondary)', marginBottom: '0.45rem' }}>
                 Preset Hotspots:
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
@@ -326,12 +338,13 @@ function DriverGpsCard({
                     type="button"
                     onClick={() => onApplyPresetLocation(p)}
                     style={{
-                      background: 'rgba(108, 99, 255, 0.08)',
-                      border: '1px solid rgba(108, 99, 255, 0.25)',
+                      background: '#ffffff',
+                      border: '1px solid #ddd6fe',
                       borderRadius: 'var(--radius-sm)',
-                      padding: '0.35rem 0.6rem',
+                      padding: '0.35rem 0.65rem',
                       fontSize: '0.74rem',
-                      color: 'var(--color-text-primary)',
+                      fontWeight: '600',
+                      color: '#5b21b6',
                       cursor: 'pointer',
                       minHeight: '36px',
                     }}
@@ -346,7 +359,7 @@ function DriverGpsCard({
             <form onSubmit={onUpdateLocation}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.75rem' }}>
                 <div>
-                  <label htmlFor="driver-lat-input" style={{ display: 'block', fontSize: '0.72rem', color: 'var(--color-text-muted)', marginBottom: '0.2rem' }}>
+                  <label htmlFor="driver-lat-input" style={{ display: 'block', fontSize: '0.72rem', fontWeight: '600', color: 'var(--color-text-secondary)', marginBottom: '0.2rem' }}>
                     Latitude
                   </label>
                   <input
@@ -358,8 +371,8 @@ function DriverGpsCard({
                     style={{
                       width: '100%',
                       padding: '0.5rem 0.65rem',
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      border: '1px solid var(--color-brand-border)',
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
                       borderRadius: 'var(--radius-sm)',
                       color: 'var(--color-text-primary)',
                       fontSize: '0.84rem',
@@ -368,7 +381,7 @@ function DriverGpsCard({
                   />
                 </div>
                 <div>
-                  <label htmlFor="driver-lon-input" style={{ display: 'block', fontSize: '0.72rem', color: 'var(--color-text-muted)', marginBottom: '0.2rem' }}>
+                  <label htmlFor="driver-lon-input" style={{ display: 'block', fontSize: '0.72rem', fontWeight: '600', color: 'var(--color-text-secondary)', marginBottom: '0.2rem' }}>
                     Longitude
                   </label>
                   <input
@@ -380,8 +393,8 @@ function DriverGpsCard({
                     style={{
                       width: '100%',
                       padding: '0.5rem 0.65rem',
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      border: '1px solid var(--color-brand-border)',
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
                       borderRadius: 'var(--radius-sm)',
                       color: 'var(--color-text-primary)',
                       fontSize: '0.84rem',
@@ -395,7 +408,7 @@ function DriverGpsCard({
                 type="submit"
                 disabled={updatingLocation}
                 className="btn-ghost"
-                style={{ width: '100%', justifyContent: 'center', padding: '0.55rem', fontSize: '0.82rem', minHeight: '40px' }}
+                style={{ width: '100%', justifyContent: 'center', padding: '0.55rem', fontSize: '0.82rem', fontWeight: '700', minHeight: '40px', backgroundColor: '#ffffff' }}
               >
                 {updatingLocation ? 'Saving Coordinates…' : 'Save Simulated Coordinates'}
               </button>

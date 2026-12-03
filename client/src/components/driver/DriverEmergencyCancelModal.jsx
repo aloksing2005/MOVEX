@@ -109,9 +109,10 @@ function DriverEmergencyCancelModal({
           maxWidth: '520px',
           padding: '1.75rem',
           borderRadius: 'var(--radius-lg)',
-          border: '1.5px solid rgba(255, 80, 80, 0.4)',
-          background: 'var(--color-bg-card, #121324)',
-          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(255, 80, 80, 0.15)',
+          border: '1.5px solid #fecaca',
+          borderTop: '4px solid #dc2626',
+          background: '#ffffff',
+          boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
           animation: 'slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
@@ -122,8 +123,8 @@ function DriverEmergencyCancelModal({
               width: '44px',
               height: '44px',
               borderRadius: 'var(--radius-full)',
-              background: 'rgba(255, 80, 80, 0.15)',
-              border: '1px solid rgba(255, 80, 80, 0.35)',
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -173,9 +174,10 @@ function DriverEmergencyCancelModal({
             style={{
               padding: '0.75rem 1rem',
               borderRadius: 'var(--radius-sm)',
-              background: 'rgba(255, 80, 80, 0.15)',
-              border: '1px solid rgba(255, 80, 80, 0.4)',
-              color: '#ff8080',
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#b91c1c',
+              fontWeight: '600',
               fontSize: '0.85rem',
               marginBottom: '1.25rem',
               display: 'flex',
@@ -212,8 +214,8 @@ function DriverEmergencyCancelModal({
               style={{
                 width: '100%',
                 padding: '0.7rem 0.85rem',
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid var(--color-brand-border)',
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
                 borderRadius: 'var(--radius-sm)',
                 color: 'var(--color-text-primary)',
                 fontSize: '0.88rem',
@@ -222,7 +224,7 @@ function DriverEmergencyCancelModal({
               }}
             >
               {EMERGENCY_REASONS.map((reason) => (
-                <option key={reason} value={reason} style={{ background: '#1a1b2e', color: '#fff' }}>
+                <option key={reason} value={reason} style={{ background: '#ffffff', color: '#0f172a' }}>
                   {reason}
                 </option>
               ))}
@@ -236,7 +238,7 @@ function DriverEmergencyCancelModal({
                 display: 'block',
                 fontSize: '0.82rem',
                 fontWeight: '600',
-                color: 'var(--color-text-muted)',
+                color: 'var(--color-text-secondary)',
                 marginBottom: '0.4rem',
               }}
             >
@@ -253,8 +255,8 @@ function DriverEmergencyCancelModal({
               style={{
                 width: '100%',
                 padding: '0.65rem 0.85rem',
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid var(--color-brand-border)',
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
                 borderRadius: 'var(--radius-sm)',
                 color: 'var(--color-text-primary)',
                 fontSize: '0.85rem',
