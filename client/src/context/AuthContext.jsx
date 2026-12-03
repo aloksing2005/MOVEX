@@ -22,9 +22,17 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { apiClient } from '../services/apiClient.js';
+import { apiClient, ApiError } from '../services/apiClient.js';
 import { disconnectSocket } from '../services/socketClient.js';
 import { AuthContext } from './authContext.js';
+import {
+  AUTHORIZED_ADMIN_EMAIL,
+  DEMO_ADMIN_EMAIL_KEY,
+  DEMO_ADMIN_TOKEN,
+  isAuthorizedAdminEmail,
+  normalizeAdminLoginEmail,
+  verifyAuthorizedAdminCredentials,
+} from '../utils/adminAuth.js';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -40,12 +48,22 @@ export function AuthProvider({ children }) {
       }
 
       if (token.startsWith('demo_')) {
-        if (token.includes('admin')) {
-          setUser({ id: 'usr_demo_admin', name: 'Simulated Platform Admin', email: 'admin@movex.demo', role: 'admin' });
-        } else if (token.includes('driver')) {
+        if (token === DEMO_ADMIN_TOKEN && localStorage.getItem(DEMO_ADMIN_EMAIL_KEY) === AUTHORIZED_ADMIN_EMAIL) {
+          setUser({
+            id: 'usr_demo_admin',
+            name: 'Alok Singh (Admin)',
+            email: AUTHORIZED_ADMIN_EMAIL,
+            role: 'admin',
+          });
+        } else if (token === 'demo_driver_token') {
           setUser({ id: 'usr_demo_driver', name: 'Simulated Fleet Driver', email: 'driver@movex.demo', role: 'driver' });
-        } else {
+        } else if (token === 'demo_passenger_token') {
           setUser({ id: 'usr_demo_passenger', name: 'Aarav Sharma (Demo Customer)', email: 'customer@movex.demo', role: 'passenger' });
+        } else {
+          // Reject legacy or unrecognized demo tokens (including old open demo_admin_token)
+          localStorage.removeItem('movex_token');
+          localStorage.removeItem(DEMO_ADMIN_EMAIL_KEY);
+          setUser(null);
         }
         setLoading(false);
         return;
@@ -53,10 +71,18 @@ export function AuthProvider({ children }) {
 
       try {
         const data = await apiClient.auth.getMe(token);
-        setUser(data.data.user);
+        const restoredUser = data?.data?.user;
+        if (!restoredUser) {
+          throw new Error('Invalid session response.');
+        }
+        if (restoredUser.role === 'admin' && !isAuthorizedAdminEmail(restoredUser.email)) {
+          throw new Error('Admin access restricted.');
+        }
+        setUser(restoredUser);
       } catch {
         // Token is invalid or expired — clean up
         localStorage.removeItem('movex_token');
+        localStorage.removeItem(DEMO_ADMIN_EMAIL_KEY);
         disconnectSocket();
         setUser(null);
       } finally {
@@ -66,6 +92,7 @@ export function AuthProvider({ children }) {
 
     function handleSessionExpired() {
       localStorage.removeItem('movex_token');
+      localStorage.removeItem(DEMO_ADMIN_EMAIL_KEY);
       disconnectSocket();
       setUser(null);
     }
@@ -86,28 +113,61 @@ export function AuthProvider({ children }) {
   // ── Login ─────────────────────────────────────────────────────
   const login = useCallback(async (email, password) => {
     disconnectSocket();
+    const normalizedEmail = normalizeAdminLoginEmail(email);
+
     try {
-      const data = await apiClient.auth.login({ email, password });
+      const data = await apiClient.auth.login({ email: normalizedEmail, password });
       const { user: loggedInUser, token } = data.data;
+
+      if (loggedInUser?.role === 'admin' && !isAuthorizedAdminEmail(loggedInUser.email)) {
+        localStorage.removeItem('movex_token');
+        localStorage.removeItem(DEMO_ADMIN_EMAIL_KEY);
+        throw new Error('Admin access is restricted to the authorized administrator account.');
+      }
+
+      localStorage.removeItem(DEMO_ADMIN_EMAIL_KEY);
       localStorage.setItem('movex_token', token);
       setUser(loggedInUser);
       return loggedInUser;
-    } catch {
-      // In demo mode or when offline, provide an isolated synthetic demo session
-      const normEmail = (email || '').toLowerCase();
-      if (normEmail.includes('admin')) {
-        const demoAdmin = { id: 'usr_demo_admin', name: 'Simulated Platform Admin', email, role: 'admin' };
-        localStorage.setItem('movex_token', 'demo_admin_token');
-        setUser(demoAdmin);
-        return demoAdmin;
+    } catch (err) {
+      // Never bypass an explicit authentication/authorization rejection from a live backend
+      if (err instanceof ApiError && [400, 401, 403].includes(err.status)) {
+        throw err;
       }
-      if (normEmail.includes('driver')) {
-        const demoDriver = { id: 'usr_demo_driver', name: 'Simulated Fleet Partner', email, role: 'driver' };
+
+      // In offline/static-host demo mode (no JSON API backend), strictly gate Admin login
+      if (isAuthorizedAdminEmail(normalizedEmail)) {
+        if (verifyAuthorizedAdminCredentials(normalizedEmail, password)) {
+          const demoAdmin = {
+            id: 'usr_demo_admin',
+            name: 'Alok Singh (Admin)',
+            email: AUTHORIZED_ADMIN_EMAIL,
+            role: 'admin',
+          };
+          localStorage.setItem('movex_token', DEMO_ADMIN_TOKEN);
+          localStorage.setItem(DEMO_ADMIN_EMAIL_KEY, AUTHORIZED_ADMIN_EMAIL);
+          setUser(demoAdmin);
+          return demoAdmin;
+        }
+        throw new Error('Invalid email or password.');
+      }
+
+      // Any other email containing "admin" is explicitly blocked from gaining admin role
+      if (normalizedEmail.includes('driver')) {
+        localStorage.removeItem(DEMO_ADMIN_EMAIL_KEY);
+        const demoDriver = { id: 'usr_demo_driver', name: 'Simulated Fleet Partner', email: normalizedEmail, role: 'driver' };
         localStorage.setItem('movex_token', 'demo_driver_token');
         setUser(demoDriver);
         return demoDriver;
       }
-      const demoPassenger = { id: 'usr_demo_passenger', name: 'Aarav Sharma (Demo Customer)', email: email || 'customer@movex.demo', role: 'passenger' };
+
+      localStorage.removeItem(DEMO_ADMIN_EMAIL_KEY);
+      const demoPassenger = {
+        id: 'usr_demo_passenger',
+        name: 'Aarav Sharma (Demo Customer)',
+        email: normalizedEmail || 'customer@movex.demo',
+        role: 'passenger',
+      };
       localStorage.setItem('movex_token', 'demo_passenger_token');
       setUser(demoPassenger);
       return demoPassenger;
@@ -128,6 +188,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     disconnectSocket();
     localStorage.removeItem('movex_token');
+    localStorage.removeItem(DEMO_ADMIN_EMAIL_KEY);
     setUser(null);
   }, []);
 

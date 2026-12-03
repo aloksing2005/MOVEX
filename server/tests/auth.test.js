@@ -443,3 +443,81 @@ describe('3. Auth Middleware & Route Security Guards', () => {
     assert.ok(adminPassed);
   });
 });
+
+describe('4. Authorized Admin Email Restriction & Shorthand Normalization', () => {
+  test('4.1 Normalizes aloksingh10082005@gmail shorthand and allows authorized admin login', async () => {
+    const origFindOne = User.findOne;
+    const mockAdminId = new mongoose.Types.ObjectId();
+    let queriedEmail = null;
+
+    const mockAdmin = {
+      _id: mockAdminId,
+      name: 'Alok Singh',
+      email: 'aloksingh10082005@gmail.com',
+      phone: '9876543210',
+      role: 'admin',
+      isActive: true,
+      comparePassword: () => Promise.resolve(true),
+      toSafeObject: () => ({
+        id: mockAdminId,
+        name: 'Alok Singh',
+        email: 'aloksingh10082005@gmail.com',
+        phone: '9876543210',
+        role: 'admin',
+        isActive: true,
+      }),
+    };
+
+    User.findOne = (query) => {
+      queriedEmail = query.email;
+      return {
+        select: () => Promise.resolve(mockAdmin),
+      };
+    };
+
+    try {
+      const res = await authService.loginUser({
+        email: 'aloksingh10082005@gmail',
+        password: 'TestPassword123',
+      });
+      assert.strictEqual(queriedEmail, 'aloksingh10082005@gmail.com');
+      assert.strictEqual(res.user.role, 'admin');
+      assert.strictEqual(res.user.email, 'aloksingh10082005@gmail.com');
+    } finally {
+      User.findOne = origFindOne;
+    }
+  });
+
+  test('4.2 Rejects unauthorized admin accounts with ERR_ADMIN_EMAIL_RESTRICTED (HTTP 403)', async () => {
+    const origFindOne = User.findOne;
+    const mockUnauthorizedAdmin = {
+      _id: new mongoose.Types.ObjectId(),
+      name: 'Unauthorized Admin',
+      email: 'otheradmin@movex.test',
+      phone: '9876543210',
+      role: 'admin',
+      isActive: true,
+      comparePassword: () => Promise.resolve(true),
+    };
+
+    User.findOne = () => ({
+      select: () => Promise.resolve(mockUnauthorizedAdmin),
+    });
+
+    try {
+      await assert.rejects(
+        async () =>
+          authService.loginUser({
+            email: 'otheradmin@movex.test',
+            password: 'TestPassword123',
+          }),
+        (err) =>
+          err instanceof AppError &&
+          err.statusCode === 403 &&
+          err.code === 'ERR_ADMIN_EMAIL_RESTRICTED'
+      );
+    } finally {
+      User.findOne = origFindOne;
+    }
+  });
+});

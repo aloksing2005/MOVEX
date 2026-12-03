@@ -114,13 +114,32 @@ export async function registerUser({ name, email, phone, password, confirmPasswo
  * @param {{ email, password }} credentials
  * @returns {{ user: object, token: string }}
  */
+const DEFAULT_AUTHORIZED_ADMIN_EMAIL = 'aloksingh10082005@gmail.com';
+const AUTHORIZED_ADMIN_EMAIL_ALIAS = 'aloksingh10082005@gmail';
+
+/**
+ * Normalizes login email (mapping the founder's @gmail shorthand to @gmail.com).
+ *
+ * @param {string} rawEmail
+ * @returns {string}
+ */
+function normalizeLoginEmail(rawEmail) {
+  const normalized = String(rawEmail || '').trim().toLowerCase();
+  if (normalized === AUTHORIZED_ADMIN_EMAIL_ALIAS) {
+    return DEFAULT_AUTHORIZED_ADMIN_EMAIL;
+  }
+  return normalized;
+}
+
 export async function loginUser({ email, password }) {
   if (!email || !password) {
     throw new AppError('Email and password are required.', 400);
   }
 
+  const normalizedEmail = normalizeLoginEmail(email);
+
   // Explicitly select the password field (excluded by default)
-  const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+password');
+  const user = await User.findOne({ email: normalizedEmail }).select('+password');
 
   // Use a generic error message — do not reveal whether email or password is wrong
   const authError = new AppError('Invalid email or password.', 401);
@@ -132,6 +151,22 @@ export async function loginUser({ email, password }) {
 
   if (!user.isActive) {
     throw new AppError('Your account has been deactivated. Please contact support.', 403);
+  }
+
+  // Restrict Admin login to the sole authorized administrator email
+  if (user.role === 'admin') {
+    const allowedAdminEmail = (
+      process.env.ADMIN_EMAIL || DEFAULT_AUTHORIZED_ADMIN_EMAIL
+    )
+      .toLowerCase()
+      .trim();
+    if (String(user.email || '').toLowerCase().trim() !== allowedAdminEmail) {
+      throw new AppError(
+        'Admin access is restricted to the authorized administrator account.',
+        403,
+        'ERR_ADMIN_EMAIL_RESTRICTED',
+      );
+    }
   }
 
   // Mandatory Driver Approval & Verification Gate

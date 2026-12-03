@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import { normalizeAdminLoginEmail } from '../utils/adminAuth.js';
 
 function LoginPage() {
   const { login } = useAuth();
@@ -34,8 +35,9 @@ function LoginPage() {
 
   function validate() {
     const newErrors = {};
-    if (!form.email.trim()) newErrors.email = 'Email is required.';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
+    const normalizedEmail = normalizeAdminLoginEmail(form.email);
+    if (!normalizedEmail) newErrors.email = 'Email is required.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail))
       newErrors.email = 'Please enter a valid email address.';
     if (!form.password) newErrors.password = 'Password is required.';
     return newErrors;
@@ -53,8 +55,11 @@ function LoginPage() {
     setApiError('');
 
     try {
-      const loggedUser = await login(form.email, form.password);
-      if (loggedUser?.role === 'driver') {
+      const normalizedEmail = normalizeAdminLoginEmail(form.email);
+      const loggedUser = await login(normalizedEmail, form.password);
+      if (loggedUser?.role === 'admin') {
+        navigate('/admin/dashboard', { replace: true });
+      } else if (loggedUser?.role === 'driver') {
         navigate('/driver/dashboard', { replace: true });
       } else {
         const fromLoc = location.state?.from;
@@ -156,10 +161,11 @@ function LoginPage() {
             role="alert"
             style={{
               padding: '0.8rem 1rem',
-              background: 'rgba(255, 80, 80, 0.1)',
-              border: '1px solid rgba(255, 80, 80, 0.3)',
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
               borderRadius: 'var(--radius-md)',
-              color: '#ff8080',
+              color: '#b91c1c',
+              fontWeight: '600',
               fontSize: '0.875rem',
               marginBottom: '1.25rem',
               lineHeight: 1.5,
@@ -286,8 +292,8 @@ function inputStyle(hasError) {
   return {
     width: '100%',
     padding: '0.75rem 1rem',
-    background: 'rgba(255, 255, 255, 0.05)',
-    border: `1px solid ${hasError ? 'rgba(255, 80, 80, 0.5)' : 'var(--color-brand-border)'}`,
+    background: '#f8fafc',
+    border: `1px solid ${hasError ? '#ef4444' : '#cbd5e1'}`,
     borderRadius: 'var(--radius-md)',
     color: 'var(--color-text-primary)',
     fontSize: '0.95rem',
@@ -301,7 +307,8 @@ function inputStyle(hasError) {
 const errorTextStyle = {
   marginTop: '0.3rem',
   fontSize: '0.78rem',
-  color: '#ff8080',
+  fontWeight: '600',
+  color: '#b91c1c',
 };
 
 export default LoginPage;
