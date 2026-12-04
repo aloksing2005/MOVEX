@@ -16,6 +16,9 @@
 import { Router } from 'express';
 import {
   estimateRide,
+  geocodeLocations,
+  reverseGeocodeLocation,
+  getNearbyLocations,
   createRide,
   getMyRides,
   getRide,
@@ -37,7 +40,10 @@ import {
 
 const router = Router();
 
-// ── Public Fare Estimation & Service Catalog ─────────────────
+// ── Public Fare Estimation, Geocoding & Service Catalog ──────
+router.get('/geocode', fareEstimateRateLimiter, geocodeLocations);
+router.get('/reverse-geocode', fareEstimateRateLimiter, reverseGeocodeLocation);
+router.get('/nearby', fareEstimateRateLimiter, getNearbyLocations);
 router.post('/estimate', fareEstimateRateLimiter, estimateRide);
 router.get('/services', getServiceCatalogList);
 router.get('/services/:serviceId', getServiceCatalogDetail);

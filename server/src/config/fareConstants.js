@@ -194,6 +194,7 @@ export const SHIFTING_TYPE_LIST = Object.values(SHIFTING_TYPES);
 export const RIDE_LIMITS = Object.freeze({
   MIN_DISTANCE_KM: 0.5,
   MAX_DISTANCE_KM: 150,
+  INTERCITY_MAX_DISTANCE_KM: 2500,
   ROAD_DETOUR_FACTOR: 1.25, // Multiplier for straight-line Haversine to simulate road curvature
   DEFAULT_PROTOTYPE_DISTANCE_KM: 6.5, // Standard sample distance when text addresses have no coordinates
 });

@@ -69,8 +69,12 @@ const ALL_14_SERVICE_TARIFFS = {
   INTERCITY_LOGISTICS: { name: 'MOVEX Intercity Logistics', baseFare: 6500, baseDistanceKm: 100, perKmRate: 50, minimumFare: 6500, avgSpeedKmh: 45 },
 };
 
-function build14ServiceEstimateMap(distanceKm = 5.2, backendEstimates = {}) {
-  const dist = Math.max(0.5, Number(distanceKm) || 5.2);
+function build14ServiceEstimateMap(distanceKm, backendEstimates = {}) {
+  const numericDist = Number(distanceKm);
+  if (!Number.isFinite(numericDist) || numericDist <= 0) {
+    return {};
+  }
+  const dist = Math.max(0.5, numericDist);
   const result = { ...(backendEstimates || {}) };
 
   for (const [id, cfg] of Object.entries(ALL_14_SERVICE_TARIFFS)) {
@@ -268,6 +272,7 @@ function BookRidePage() {
   const [estimates, setEstimates] = useState(null);
   const [estimating, setEstimating] = useState(false);
   const [estimateError, setEstimateError] = useState('');
+  const [selectedRouteIndex, setSelectedRouteIndex] = useState(0);
 
   // Submission state
   const [submitting, setSubmitting] = useState(false);
@@ -597,34 +602,53 @@ function BookRidePage() {
           serviceType,
           serviceMode,
           serviceAreaType: serviceMode,
+          routeIndex: selectedRouteIndex,
         };
 
         const res = await apiClient.rides.estimate(payload);
-        const distKm = res.data?.estimatedDistance || 5.2;
-        const mergedEstimates = build14ServiceEstimateMap(distKm, res.data?.estimates);
-        setEstimates({
-          ...res.data,
-          estimates: mergedEstimates,
-          selected: mergedEstimates[category] || res.data?.selected,
-        });
-      } catch {
-        // Fallback estimate for controlled simulation demo mode
-        const fallbackDistance =
-          category === 'INTERCITY_CAB' ? 195 :
-          category === 'INTERCITY_LOGISTICS' ? 240 : 5.2;
-        const mergedEstimates = build14ServiceEstimateMap(fallbackDistance, {});
-        const selectedEst = mergedEstimates[category] || mergedEstimates.AUTO;
+        const data = res.data || {};
 
+        if (!pickupCoords && typeof data.pickup?.latitude === 'number' && typeof data.pickup?.longitude === 'number') {
+          setPickupCoords({ lat: data.pickup.latitude, lon: data.pickup.longitude });
+        }
+        if (!destCoords && typeof data.destination?.latitude === 'number' && typeof data.destination?.longitude === 'number') {
+          setDestCoords({ lat: data.destination.latitude, lon: data.destination.longitude });
+        }
+
+        if (data.routeUnavailable || !Number.isFinite(Number(data.estimatedDistance)) || Number(data.estimatedDistance) <= 0) {
+          setEstimates({
+            ...data,
+            routeUnavailable: true,
+            estimatedDistance: data.isSameLocation ? 0 : null,
+            estimatedDuration: data.isSameLocation ? 0 : null,
+            estimates: {},
+            selected: null,
+          });
+          setEstimateError('');
+        } else {
+          const distKm = Number(data.estimatedDistance);
+          const mergedEstimates = build14ServiceEstimateMap(distKm, data.estimates);
+          setEstimates({
+            ...data,
+            routeUnavailable: false,
+            estimates: mergedEstimates,
+            selected: mergedEstimates[category] || data.selected,
+          });
+        }
+      } catch (err) {
+        const unavailableNote = err?.message || 'Route distance unavailable. Routing service could not be reached.';
         setEstimates({
-          estimates: mergedEstimates,
-          selected: selectedEst,
-          totalFare: selectedEst.estimatedFare,
-          estimatedDistance: fallbackDistance,
-          estimatedDuration: selectedEst.estimatedDuration,
-          isSimulatedEstimate: true,
-          isPrototypeDistance: true,
+          routeUnavailable: true,
+          routeStatus: 'ROUTING_API_ERROR',
+          estimates: {},
+          selected: null,
+          estimatedDistance: null,
+          estimatedDuration: null,
+          geometry: null,
+          alternativeRoutes: [],
+          note: unavailableNote,
         });
-        setEstimateError('');
+        setEstimateError('Route distance unavailable. Unable to verify road distance for these locations.');
       } finally {
         setEstimating(false);
       }
@@ -642,6 +666,7 @@ function BookRidePage() {
     pickupLandmark,
     destLandmark,
     pickupInstructions,
+    selectedRouteIndex,
   ]);
 
   // ── Submit Ride Request (With duplicate-submission guard) ─────────
@@ -674,6 +699,17 @@ function BookRidePage() {
         setSubmitError('Scheduled pickup time must be in the future.');
         return;
       }
+    }
+
+    // Route availability guard: block submission if road distance could not be verified
+    if (
+      !estimates ||
+      estimates.routeUnavailable ||
+      !Number.isFinite(Number(estimates.estimatedDistance)) ||
+      Number(estimates.estimatedDistance) <= 0
+    ) {
+      setSubmitError('Route distance unavailable. Please select valid pickup and destination coordinates on the road network before continuing.');
+      return;
     }
 
     // 50 km Truck Parcel Limit Guard
@@ -773,11 +809,15 @@ function BookRidePage() {
           destination: payload.destination,
           estimatedFare:
             estimates?.selected?.fare ||
+            estimates?.selected?.estimatedFare ||
+            estimates?.estimates?.[category]?.estimatedFare ||
             estimates?.estimates?.[category]?.fare ||
-            estimates?.totalFare ||
-            120,
-          estimatedDistance: estimates?.estimatedDistance || 5.2,
-          estimatedDuration: estimates?.estimatedDuration || 18,
+            estimates?.totalFare,
+          estimatedDistance: estimates.estimatedDistance,
+          estimatedDuration:
+            estimates?.estimatedDuration ||
+            estimates?.selected?.estimatedDuration ||
+            estimates?.estimates?.[category]?.estimatedDuration,
           createdAt: new Date().toISOString(),
           bookingType,
           scheduledPickupTime: payload.scheduledPickupTime || null,
@@ -1164,11 +1204,13 @@ function BookRidePage() {
               setDestLandmark={setDestLandmark}
               pickupInstructions={pickupInstructions}
               setPickupInstructions={setPickupInstructions}
-              serviceMode={serviceMode}
-              setServiceMode={setServiceMode}
               estimates={estimates}
               estimating={estimating}
+              estimateError={estimateError}
+              selectedRouteIndex={selectedRouteIndex}
+              setSelectedRouteIndex={setSelectedRouteIndex}
               routeGeometry={estimates?.geometry || null}
+              alternativeRoutes={estimates?.alternativeRoutes || []}
               onNext={() => setCurrentStep(2)}
             />
           )}

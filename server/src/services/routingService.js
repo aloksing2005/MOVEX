@@ -19,8 +19,8 @@ import { calculateHaversineDistance } from './fareService.js';
 import { RIDE_LIMITS } from '../config/fareConstants.js';
 import { config } from '../config/env.js';
 
-export const DEFAULT_ROUTING_TIMEOUT_MS = 2500;
-export const MAX_ROUTING_TIMEOUT_MS = 2500;
+export const DEFAULT_ROUTING_TIMEOUT_MS = 5000;
+export const MAX_ROUTING_TIMEOUT_MS = 8000;
 
 /**
  * Validates and normalizes an OSRM base URL.
@@ -159,12 +159,57 @@ export function calculateFallbackRoute(pickup, destination) {
  * @param {Function} [options.fetchFn] - Custom fetch function for dependency injection / testing
  * @returns {Promise<object>}
  */
+function parseOsrmGeometry(rawGeometry) {
+  if (
+    !rawGeometry ||
+    rawGeometry.type !== 'LineString' ||
+    !Array.isArray(rawGeometry.coordinates)
+  ) {
+    return null;
+  }
+
+  const validPoints = rawGeometry.coordinates
+    .filter(
+      (pt) =>
+        Array.isArray(pt) &&
+        pt.length >= 2 &&
+        typeof pt[0] === 'number' &&
+        typeof pt[1] === 'number' &&
+        !isNaN(pt[0]) &&
+        !isNaN(pt[1]) &&
+        pt[1] >= -90 &&
+        pt[1] <= 90 &&
+        pt[0] >= -180 &&
+        pt[0] <= 180,
+    )
+    .map(([lon, lat]) => [lat, lon]);
+
+  return validPoints.length >= 2 ? validPoints : null;
+}
+
+function summarizeOsrmRoute(route, index) {
+  const legs = Array.isArray(route?.legs) ? route.legs : [];
+  const legNames = legs
+    .map((l) => (typeof l?.summary === 'string' ? l.summary.trim() : ''))
+    .filter(Boolean);
+  if (legNames.length > 0) {
+    return index === 0
+      ? `Recommended via ${legNames.join(', ')}`
+      : `Alternative via ${legNames.join(', ')}`;
+  }
+  return index === 0 ? 'Recommended road route' : `Alternative route ${index + 1}`;
+}
+
 export async function calculateRoadRoute(pickup, destination, options = {}) {
   const fetchFn = options.fetchFn || globalThis.fetch;
   const timeoutMs = Math.min(
     Number(options.timeoutMs) || DEFAULT_ROUTING_TIMEOUT_MS,
     MAX_ROUTING_TIMEOUT_MS,
   );
+  const maxDistanceKm =
+    Number(options.maxDistanceKm) > 0
+      ? Number(options.maxDistanceKm)
+      : RIDE_LIMITS.INTERCITY_MAX_DISTANCE_KM;
 
   // 1. Validate input coordinates
   const pCoords = extractCoordinates(pickup);
@@ -174,7 +219,29 @@ export async function calculateRoadRoute(pickup, destination, options = {}) {
     return {
       success: false,
       reason: 'INVALID_COORDINATES',
+      provider: 'OSRM (OpenStreetMap)',
       ...calculateFallbackRoute(pickup, destination),
+    };
+  }
+
+  // 1b. Guard identical origin & destination coordinates
+  if (
+    Math.abs(pCoords.lat - dCoords.lat) < 1e-5 &&
+    Math.abs(pCoords.lon - dCoords.lon) < 1e-5
+  ) {
+    return {
+      success: false,
+      reason: 'SAME_ORIGIN_DESTINATION',
+      message: 'Pickup and destination refer to the same location.',
+      provider: 'OSRM (OpenStreetMap)',
+      distanceKm: 0,
+      durationMinutes: 0,
+      geometry: null,
+      alternativeRoutes: [],
+      source: 'SAME_LOCATION',
+      isSameLocation: true,
+      isPrototypeDistance: false,
+      fallback: false,
     };
   }
 
@@ -186,13 +253,13 @@ export async function calculateRoadRoute(pickup, destination, options = {}) {
     return {
       success: false,
       reason: urlValidation.reason,
+      provider: 'OSRM (OpenStreetMap)',
       ...calculateFallbackRoute(pickup, destination),
     };
   }
 
-  // 3. Construct OSRM v1 driving route query URL
-  // Format: {baseUrl}/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=full&geometries=geojson
-  const url = `${urlValidation.url}/route/v1/driving/${pCoords.lon},${pCoords.lat};${dCoords.lon},${dCoords.lat}?overview=full&geometries=geojson`;
+  // 3. Construct OSRM v1 driving route query URL with alternative routes
+  const url = `${urlValidation.url}/route/v1/driving/${pCoords.lon},${pCoords.lat};${dCoords.lon},${dCoords.lat}?overview=full&geometries=geojson&alternatives=true`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -215,6 +282,7 @@ export async function calculateRoadRoute(pickup, destination, options = {}) {
         success: false,
         reason: 'HTTP_ERROR',
         statusCode: response?.status ?? 0,
+        provider: 'OSRM (OpenStreetMap)',
         ...calculateFallbackRoute(pickup, destination),
       };
     }
@@ -227,6 +295,7 @@ export async function calculateRoadRoute(pickup, destination, options = {}) {
       return {
         success: false,
         reason: 'INVALID_JSON',
+        provider: 'OSRM (OpenStreetMap)',
         ...calculateFallbackRoute(pickup, destination),
       };
     }
@@ -236,74 +305,72 @@ export async function calculateRoadRoute(pickup, destination, options = {}) {
       return {
         success: false,
         reason: data?.code ? `OSRM_${data.code}` : 'NO_ROUTE_FOUND',
+        provider: 'OSRM (OpenStreetMap)',
         ...calculateFallbackRoute(pickup, destination),
       };
     }
 
-    const primaryRoute = data.routes[0];
-    const rawDistanceMeters = primaryRoute.distance;
-    const rawDurationSeconds = primaryRoute.duration;
+    const parsedRoutes = [];
+    for (let i = 0; i < data.routes.length; i++) {
+      const candidate = data.routes[i];
+      const rawDistanceMeters = candidate?.distance;
+      const rawDurationSeconds = candidate?.duration;
 
-    if (
-      typeof rawDistanceMeters !== 'number' ||
-      isNaN(rawDistanceMeters) ||
-      rawDistanceMeters < 0 ||
-      typeof rawDurationSeconds !== 'number' ||
-      isNaN(rawDurationSeconds) ||
-      rawDurationSeconds < 0
-    ) {
+      if (
+        typeof rawDistanceMeters !== 'number' ||
+        isNaN(rawDistanceMeters) ||
+        rawDistanceMeters < 0 ||
+        typeof rawDurationSeconds !== 'number' ||
+        isNaN(rawDurationSeconds) ||
+        rawDurationSeconds < 0
+      ) {
+        continue;
+      }
+
+      const rawKm = rawDistanceMeters / 1000;
+      const boundedKm = Math.max(
+        RIDE_LIMITS.MIN_DISTANCE_KM,
+        Math.min(maxDistanceKm, Math.round(rawKm * 10) / 10),
+      );
+      const durationMin = Math.max(1, Math.round(rawDurationSeconds / 60));
+      const geometry = parseOsrmGeometry(candidate.geometry);
+
+      parsedRoutes.push({
+        routeIndex: parsedRoutes.length,
+        distanceKm: boundedKm,
+        rawDistanceKm: Math.round(rawKm * 100) / 100,
+        durationMinutes: durationMin,
+        summary: summarizeOsrmRoute(candidate, parsedRoutes.length),
+        geometry,
+      });
+    }
+
+    if (parsedRoutes.length === 0) {
       return {
         success: false,
         reason: 'MALFORMED_ROUTE_METRICS',
+        provider: 'OSRM (OpenStreetMap)',
         ...calculateFallbackRoute(pickup, destination),
       };
     }
 
-    // 7. Convert meters to kilometers (rounded to 1 decimal place, bounded)
-    const rawKm = rawDistanceMeters / 1000;
-    const boundedKm = Math.max(
-      RIDE_LIMITS.MIN_DISTANCE_KM,
-      Math.min(RIDE_LIMITS.MAX_DISTANCE_KM, Math.round(rawKm * 10) / 10),
-    );
-
-    // 8. Convert seconds to minutes (minimum 1 minute)
-    const durationMin = Math.max(1, Math.round(rawDurationSeconds / 60));
-
-    // 9. Extract and transform GeoJSON coordinates [lon, lat] -> Leaflet [lat, lon]
-    let geometry = null;
-    if (
-      primaryRoute.geometry &&
-      primaryRoute.geometry.type === 'LineString' &&
-      Array.isArray(primaryRoute.geometry.coordinates)
-    ) {
-      const validPoints = primaryRoute.geometry.coordinates
-        .filter(
-          (pt) =>
-            Array.isArray(pt) &&
-            pt.length >= 2 &&
-            typeof pt[0] === 'number' &&
-            typeof pt[1] === 'number' &&
-            !isNaN(pt[0]) &&
-            !isNaN(pt[1]) &&
-            pt[1] >= -90 &&
-            pt[1] <= 90 &&
-            pt[0] >= -180 &&
-            pt[0] <= 180,
-        )
-        .map(([lon, lat]) => [lat, lon]);
-
-      // A usable polyline preview requires at least two distinct valid points
-      if (validPoints.length >= 2) {
-        geometry = validPoints;
-      }
-    }
+    const requestedIndex = Number.isInteger(Number(options.routeIndex))
+      ? Number(options.routeIndex)
+      : 0;
+    const selectedRouteIndex = Math.max(0, Math.min(parsedRoutes.length - 1, requestedIndex));
+    const selectedRoute = parsedRoutes[selectedRouteIndex];
 
     return {
       success: true,
-      distanceKm: boundedKm,
-      durationMinutes: durationMin,
-      geometry,
+      distanceKm: selectedRoute.distanceKm,
+      durationMinutes: selectedRoute.durationMinutes,
+      geometry: selectedRoute.geometry,
+      routeSummary: selectedRoute.summary,
+      selectedRouteIndex,
+      alternativeRoutes: parsedRoutes,
+      provider: 'OSRM (OpenStreetMap)',
       source: 'OSRM',
+      isSameLocation: false,
       isPrototypeDistance: false,
       fallback: false,
     };
@@ -314,6 +381,7 @@ export async function calculateRoadRoute(pickup, destination, options = {}) {
       success: false,
       reason: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR',
       error: err?.message || 'Unknown network error',
+      provider: 'OSRM (OpenStreetMap)',
       ...calculateFallbackRoute(pickup, destination),
     };
   }

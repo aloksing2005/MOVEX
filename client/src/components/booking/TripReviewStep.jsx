@@ -518,13 +518,20 @@ function TripReviewStep({
 
             <div>
               <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: '700' }}>
-                Est. Distance & Time
+                Est. Road Distance &amp; Time
               </div>
-              <div style={{ fontWeight: '700', fontSize: '0.95rem', color: 'var(--color-text-primary)', marginTop: '0.2rem' }}>
-                {estimates?.estimatedDistance} km
+              <div id="trip-review-distance" style={{ fontWeight: '700', fontSize: '0.95rem', color: 'var(--color-text-primary)', marginTop: '0.2rem' }}>
+                {estimates?.routeUnavailable || estimates?.estimatedDistance == null
+                  ? 'Route distance unavailable'
+                  : `${estimates.estimatedDistance} km (estimated)`}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)' }}>
-                ~{selectedVehicle?.estimatedDuration} mins travel time
+              <div id="trip-review-duration" style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)' }}>
+                {estimates?.routeUnavailable
+                  ? 'Travel time unavailable'
+                  : `~${estimates?.estimatedDuration ?? selectedVehicle?.estimatedDuration ?? '—'} mins travel time`}
+              </div>
+              <div style={{ fontSize: '0.7rem', color: 'var(--color-text-faint)', marginTop: '0.15rem' }}>
+                Confirmed travelled distance is finalized upon trip completion
               </div>
             </div>
           </div>

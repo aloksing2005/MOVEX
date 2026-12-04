@@ -46,7 +46,19 @@ export async function estimateParcelRate(req, res, next) {
       distanceKm,
       vehicleCategory,
       serviceType: 'PARCEL',
+      routingOptions:
+        config.routingServiceUrl && distanceKm === undefined
+          ? { strictRoadRouting: true, timeoutMs: 6000 }
+          : undefined,
     });
+
+    if (estimates.routeUnavailable || estimates.estimatedDistance == null) {
+      throw new AppError(
+        'Route distance unavailable for the specified pickup and delivery locations.',
+        422,
+        'ERR_ROUTE_UNAVAILABLE',
+      );
+    }
 
     const routeDistanceKm = estimates.estimatedDistance;
 

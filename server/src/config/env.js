@@ -317,7 +317,18 @@ export const config = {
   },
 
   // ── Routing & External Services ───────────────────────────────
-  routingServiceUrl: (process.env.ROUTING_SERVICE_URL || '').trim(),
+  routingServiceUrl: (
+    process.env.ROUTING_SERVICE_URL ||
+    (nodeEnv === 'test' || Boolean(process.env.NODE_TEST_CONTEXT)
+      ? ''
+      : 'https://router.project-osrm.org')
+  ).trim(),
+  geocodingServiceUrl: (
+    process.env.GEOCODING_SERVICE_URL ||
+    (nodeEnv === 'test' || Boolean(process.env.NODE_TEST_CONTEXT)
+      ? ''
+      : 'https://nominatim.openstreetmap.org')
+  ).trim(),
 
   // ── Future integrations ───────────────────────────────────────
   // mapsApiKey: process.env.MAPS_API_KEY,

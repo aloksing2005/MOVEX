@@ -104,7 +104,29 @@ export function resolveDistance(pickup, destination, manualDistanceKm, options =
     !isNaN(destination.latitude) &&
     !isNaN(destination.longitude);
 
+  const strictRoadRouting = options.strictRoadRouting === true;
+  const rawBaseUrl = options.baseUrl ?? config.routingServiceUrl;
+  const isRoutingConfigured = Boolean(
+    rawBaseUrl && typeof rawBaseUrl === 'string' && rawBaseUrl.trim(),
+  );
+  const isRoutingEnabled = options.useRouting !== false && isRoutingConfigured;
+
   if (!hasPickupCoords || !hasDestCoords) {
+    if (strictRoadRouting) {
+      return {
+        distanceKm: null,
+        durationMinutes: null,
+        isPrototypeDistance: false,
+        routeUnavailable: true,
+        routeStatus: 'COORDINATES_REQUIRED',
+        source: 'ROUTE_UNAVAILABLE',
+        distanceType: 'ROUTE_UNAVAILABLE',
+        fallback: false,
+        geometry: null,
+        alternativeRoutes: [],
+      };
+    }
+
     return {
       distanceKm: RIDE_LIMITS.DEFAULT_PROTOTYPE_DISTANCE_KM,
       isPrototypeDistance: true,
@@ -113,6 +135,24 @@ export function resolveDistance(pickup, destination, manualDistanceKm, options =
       fallback: true,
       geometry: null,
     };
+  }
+
+  const buildUnavailableResult = (reason, isSameLocation = false) => ({
+    distanceKm: isSameLocation ? 0 : null,
+    durationMinutes: isSameLocation ? 0 : null,
+    isPrototypeDistance: false,
+    isSameLocation,
+    routeUnavailable: true,
+    routeStatus: reason || 'ROUTING_UNAVAILABLE',
+    source: isSameLocation ? 'SAME_LOCATION' : 'ROUTE_UNAVAILABLE',
+    distanceType: isSameLocation ? 'SAME_LOCATION' : 'ROUTE_UNAVAILABLE',
+    fallback: false,
+    geometry: null,
+    alternativeRoutes: [],
+  });
+
+  if (strictRoadRouting && !isRoutingEnabled) {
+    return buildUnavailableResult('ROUTING_NOT_CONFIGURED', false);
   }
 
   const d = calculateHaversineDistance(
@@ -136,12 +176,6 @@ export function resolveDistance(pickup, destination, manualDistanceKm, options =
     geometry: null,
   };
 
-  const rawBaseUrl = options.baseUrl ?? config.routingServiceUrl;
-  const isRoutingConfigured = Boolean(
-    rawBaseUrl && typeof rawBaseUrl === 'string' && rawBaseUrl.trim(),
-  );
-  const isRoutingEnabled = options.useRouting !== false && isRoutingConfigured;
-
   if (!isRoutingEnabled) {
     return fallbackResult;
   }
@@ -155,8 +189,16 @@ export function resolveDistance(pickup, destination, manualDistanceKm, options =
           baseUrl: rawBaseUrl,
           timeoutMs: options.timeoutMs,
           fetchFn: options.fetchFn,
+          routeIndex: options.routeIndex,
+          maxDistanceKm: options.maxDistanceKm,
         },
       );
+
+      if (roadRoute?.isSameLocation) {
+        return strictRoadRouting
+          ? buildUnavailableResult('SAME_ORIGIN_DESTINATION', true)
+          : fallbackResult;
+      }
 
       if (
         roadRoute &&
@@ -169,17 +211,30 @@ export function resolveDistance(pickup, destination, manualDistanceKm, options =
           distanceKm: roadRoute.distanceKm,
           durationMinutes: roadRoute.durationMinutes,
           geometry: roadRoute.geometry || null,
+          alternativeRoutes: roadRoute.alternativeRoutes || [],
+          selectedRouteIndex: roadRoute.selectedRouteIndex ?? 0,
+          routeSummary: roadRoute.routeSummary || '',
+          provider: roadRoute.provider || 'OSRM (OpenStreetMap)',
           isPrototypeDistance: false,
+          routeUnavailable: false,
           source: 'OSRM',
           distanceType: 'ROAD_ROUTING',
           fallback: false,
         };
       }
-      return fallbackResult;
+      return strictRoadRouting
+        ? buildUnavailableResult(roadRoute?.reason || 'NO_ROUTE_FOUND', false)
+        : fallbackResult;
     } catch {
-      return fallbackResult;
+      return strictRoadRouting
+        ? buildUnavailableResult('ROUTING_ERROR', false)
+        : fallbackResult;
     }
   })();
+
+  if (strictRoadRouting) {
+    return promise;
+  }
 
   Object.assign(promise, fallbackResult);
   return promise;
@@ -454,8 +509,50 @@ export function getFareEstimates({
 
   const buildEstimateResponse = (resolved) => {
     const resolvedDistance = resolved.distanceKm;
-    const isPrototypeDistance = resolved.isPrototypeDistance;
+    const isPrototypeDistance = Boolean(resolved.isPrototypeDistance);
     const distanceType = resolved.distanceType;
+
+    if (resolved.routeUnavailable) {
+      return {
+        serviceType: resolvedServiceType,
+        pickup: {
+          address: pickup.address.trim(),
+          landmark: pickup.landmark ? pickup.landmark.trim() : null,
+          locality: pickup.locality ? pickup.locality.trim() : null,
+          instructions: pickup.instructions ? pickup.instructions.trim() : null,
+          latitude: pickup.latitude ?? null,
+          longitude: pickup.longitude ?? null,
+        },
+        destination: {
+          address: destination.address.trim(),
+          landmark: destination.landmark ? destination.landmark.trim() : null,
+          locality: destination.locality ? destination.locality.trim() : null,
+          instructions: destination.instructions ? destination.instructions.trim() : null,
+          latitude: destination.latitude ?? null,
+          longitude: destination.longitude ?? null,
+        },
+        serviceAreaType: resolvedServiceMode,
+        serviceMode: resolvedServiceMode,
+        bookingType: resolvedBookingType,
+        scheduledPickupTime: scheduledPickupTime || null,
+        estimatedDistance: resolved.isSameLocation ? 0 : null,
+        estimatedDuration: resolved.isSameLocation ? 0 : null,
+        routeUnavailable: true,
+        isSameLocation: Boolean(resolved.isSameLocation),
+        routeStatus: resolved.routeStatus || 'ROUTE_UNAVAILABLE',
+        isPrototypeDistance: false,
+        distanceType: distanceType || 'ROUTE_UNAVAILABLE',
+        distanceLabel: 'Route distance unavailable',
+        routingProvider: resolved.provider || 'OSRM (OpenStreetMap)',
+        note: resolved.isSameLocation
+          ? 'Route distance unavailable: pickup and destination refer to the same location.'
+          : 'Route distance unavailable. Unable to retrieve a verified road route between these locations.',
+        estimates: {},
+        alternativeRoutes: [],
+        geometry: null,
+        selected: null,
+      };
+    }
 
     // Enforce truck parcel distance limit if vehicle was explicitly requested
     if (
@@ -491,7 +588,7 @@ export function getFareEstimates({
     const note = isPrototypeDistance
       ? 'Estimated distance based on prototype benchmark (6.5 km) because coordinates were not supplied. Not a verified road route distance.'
       : resolved.source === 'OSRM'
-      ? 'Distance calculated via verified road network routing.'
+      ? 'Estimated distance calculated via verified OSRM road network routing. Confirmed travelled distance is finalized upon trip completion.'
       : 'Distance calculated via coordinate geometry with urban route curvature factor.';
 
     const result = {
@@ -517,8 +614,23 @@ export function getFareEstimates({
       bookingType: resolvedBookingType,
       scheduledPickupTime: scheduledPickupTime || null,
       estimatedDistance: resolvedDistance,
+      estimatedDuration:
+        typeof resolved.durationMinutes === 'number' ? resolved.durationMinutes : undefined,
+      routeUnavailable: false,
       isPrototypeDistance,
       distanceType,
+      distanceLabel:
+        resolved.source === 'OSRM'
+          ? 'Estimated road distance'
+          : resolved.source === 'MANUAL'
+          ? 'Manual distance override'
+          : 'Estimated coordinate distance',
+      routingProvider: resolved.provider || (resolved.source === 'OSRM' ? 'OSRM (OpenStreetMap)' : null),
+      routeSummary: resolved.routeSummary || null,
+      selectedRouteIndex: resolved.selectedRouteIndex ?? 0,
+      alternativeRoutes: Array.isArray(resolved.alternativeRoutes)
+        ? resolved.alternativeRoutes
+        : [],
       note,
       estimates,
     };

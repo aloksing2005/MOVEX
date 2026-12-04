@@ -352,8 +352,59 @@ export const apiClient = {
   // ── Rides (Phase 3) ──────────────────────────────────────────
   rides: {
     /**
+     * GET /api/rides/geocode
+     * Supports optional `(query, limit)` OR `(query, { limit, nearLat, nearLon, signal })`.
+     * @param {string} query
+     * @param {number|{ limit?: number, nearLat?: number, nearLon?: number, signal?: AbortSignal }} [optionsOrLimit=5]
+     */
+    geocode: (query, optionsOrLimit = 5) => {
+      const opts =
+        typeof optionsOrLimit === 'number'
+          ? { limit: optionsOrLimit }
+          : optionsOrLimit || {};
+      const limit = opts.limit ?? 5;
+      const params = new URLSearchParams({
+        q: String(query || ''),
+        limit: String(limit),
+      });
+      if (typeof opts.nearLat === 'number' && Number.isFinite(opts.nearLat)) {
+        params.set('nearLat', String(opts.nearLat));
+      }
+      if (typeof opts.nearLon === 'number' && Number.isFinite(opts.nearLon)) {
+        params.set('nearLon', String(opts.nearLon));
+      }
+      return request(`/rides/geocode?${params.toString()}`, opts.signal ? { signal: opts.signal } : {});
+    },
+
+    /**
+     * GET /api/rides/reverse-geocode
+     * @param {number} lat
+     * @param {number} lon
+     * @param {{ signal?: AbortSignal }} [options]
+     */
+    reverseGeocode: (lat, lon, options = {}) =>
+      request(
+        `/rides/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`,
+        options?.signal ? { signal: options.signal } : {},
+      ),
+
+    /**
+     * GET /api/rides/nearby
+     * @param {number} lat
+     * @param {number} lon
+     * @param {{ limit?: number, signal?: AbortSignal }} [options]
+     */
+    nearby: (lat, lon, options = {}) => {
+      const limit = options?.limit ?? 6;
+      return request(
+        `/rides/nearby?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&limit=${encodeURIComponent(limit)}`,
+        options?.signal ? { signal: options.signal } : {},
+      );
+    },
+
+    /**
      * POST /api/rides/estimate
-     * @param {{ pickup: object, destination: object, distanceKm?: number, vehicleCategory?: string, serviceAreaType?: string, serviceMode?: string }} body
+     * @param {{ pickup: object, destination: object, distanceKm?: number, vehicleCategory?: string, serviceAreaType?: string, serviceMode?: string, routeIndex?: number }} body
      */
     estimate: (body) =>
       request('/rides/estimate', { method: 'POST', body: JSON.stringify(body) }),

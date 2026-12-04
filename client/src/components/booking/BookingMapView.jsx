@@ -169,6 +169,9 @@ function BookingMapView({
   pickupCoords = null,
   destCoords = null,
   routeGeometry = null,
+  alternativeRoutes = [],
+  selectedRouteIndex = 0,
+  routeUnavailable = false,
   estimates = null,
   isRouteStale = false,
   selectionMode = 'VIEW_ONLY',
@@ -190,10 +193,16 @@ function BookingMapView({
   const destMarkerRef = useRef(null);
   const driverMarkerRef = useRef(null);
   const roadPolylineRef = useRef(null);
+  const altPolylinesRef = useRef([]);
   const directPolylineRef = useRef(null);
   const approachPolylineRef = useRef(null);
   const prevStaleRef = useRef(isDriverStale);
-  const prevCoordsRef = useRef({ pickup: null, dest: null, driver: null });
+  const prevCoordsRef = useRef({ pickup: null, dest: null, driver: null, hasRoad: false });
+  const onSelectCoordsRef = useRef(onSelectCoords);
+
+  useEffect(() => {
+    onSelectCoordsRef.current = onSelectCoords;
+  }, [onSelectCoords]);
 
   // ── 1. Initialize Map & Tile Layer ───────────────────────────
   useEffect(() => {
@@ -238,6 +247,7 @@ function BookingMapView({
         destMarkerRef.current = null;
         driverMarkerRef.current = null;
         roadPolylineRef.current = null;
+        altPolylinesRef.current = [];
         directPolylineRef.current = null;
         approachPolylineRef.current = null;
       }
@@ -307,38 +317,68 @@ function BookingMapView({
     const normDriver = extractCoord(driverCoords);
     const hasDriverValid = normDriver !== null;
 
-    // A. Pickup Marker
+    const canDragPins = typeof onSelectCoordsRef.current === 'function' && !isDriverStale && !rideStatus;
+
+    // A. Pickup Marker (supports drag-to-adjust)
     if (hasPickupValid) {
       if (!pickupMarkerRef.current) {
         const marker = L.marker([normPickup.lat, normPickup.lon], {
           icon: PICKUP_ICON,
-          title: 'Pickup Location',
+          title: canDragPins ? 'Pickup Location (Drag to adjust)' : 'Pickup Location',
           alt: 'Pickup Location Pin',
+          draggable: canDragPins,
         });
-        marker.bindPopup('<strong>Pickup Location</strong><br />Green Pin (P)');
+        marker.bindPopup('<strong>Pickup Location</strong><br />Green Pin (P) &bull; Drag to adjust');
+        marker.on('dragend', (evt) => {
+          const pos = evt?.target?.getLatLng?.();
+          if (pos && typeof onSelectCoordsRef.current === 'function') {
+            onSelectCoordsRef.current(
+              { lat: Number(pos.lat.toFixed(5)), lon: Number(pos.lng.toFixed(5)) },
+              'DRAG_PICKUP',
+            );
+          }
+        });
         layerGroup.addLayer(marker);
         pickupMarkerRef.current = marker;
       } else {
         pickupMarkerRef.current.setLatLng([normPickup.lat, normPickup.lon]);
+        if (pickupMarkerRef.current.dragging) {
+          if (canDragPins) pickupMarkerRef.current.dragging.enable();
+          else pickupMarkerRef.current.dragging.disable();
+        }
       }
     } else if (pickupMarkerRef.current) {
       layerGroup.removeLayer(pickupMarkerRef.current);
       pickupMarkerRef.current = null;
     }
 
-    // B. Destination Marker
+    // B. Destination Marker (supports drag-to-adjust)
     if (hasDestValid) {
       if (!destMarkerRef.current) {
         const marker = L.marker([normDest.lat, normDest.lon], {
           icon: DEST_ICON,
-          title: 'Destination Location',
+          title: canDragPins ? 'Destination Location (Drag to adjust)' : 'Destination Location',
           alt: 'Destination Location Pin',
+          draggable: canDragPins,
         });
-        marker.bindPopup('<strong>Destination Location</strong><br />Red Pin (D)');
+        marker.bindPopup('<strong>Destination Location</strong><br />Red Pin (D) &bull; Drag to adjust');
+        marker.on('dragend', (evt) => {
+          const pos = evt?.target?.getLatLng?.();
+          if (pos && typeof onSelectCoordsRef.current === 'function') {
+            onSelectCoordsRef.current(
+              { lat: Number(pos.lat.toFixed(5)), lon: Number(pos.lng.toFixed(5)) },
+              'DRAG_DEST',
+            );
+          }
+        });
         layerGroup.addLayer(marker);
         destMarkerRef.current = marker;
       } else {
         destMarkerRef.current.setLatLng([normDest.lat, normDest.lon]);
+        if (destMarkerRef.current.dragging) {
+          if (canDragPins) destMarkerRef.current.dragging.enable();
+          else destMarkerRef.current.dragging.disable();
+        }
       }
     } else if (destMarkerRef.current) {
       layerGroup.removeLayer(destMarkerRef.current);
@@ -416,7 +456,7 @@ function BookingMapView({
       approachPolylineRef.current = null;
     }
 
-    // E. Road Route Polyline (Pickup -> Destination)
+    // E. Road Route Polyline & Alternative Routes (Pickup -> Destination)
     const rawGeometry = extractGeometry(routeGeometry, estimates);
     const stale = isGeometryStale({
       estimates,
@@ -425,19 +465,50 @@ function BookingMapView({
       selectionMode,
       isRouteStale,
     });
-    const validRoadGeometry = stale ? null : validateRoadGeometry(rawGeometry);
+    const isRouteBlocked = Boolean(routeUnavailable || estimates?.routeUnavailable);
+    const validRoadGeometry =
+      stale || isRouteBlocked ? null : validateRoadGeometry(rawGeometry);
     const hasRoadRoute = validRoadGeometry !== null && validRoadGeometry.length >= 2;
+
+    // Clear previous alternative route lines before re-rendering
+    for (const altPoly of altPolylinesRef.current) {
+      layerGroup.removeLayer(altPoly);
+    }
+    altPolylinesRef.current = [];
+
+    if (!stale && !isRouteBlocked && Array.isArray(alternativeRoutes) && alternativeRoutes.length > 1) {
+      alternativeRoutes.forEach((alt, idx) => {
+        if (idx === selectedRouteIndex) return;
+        const altValid = validateRoadGeometry(alt?.geometry);
+        if (altValid && altValid.length >= 2) {
+          const altLine = L.polyline(altValid, {
+            color: '#64748b',
+            weight: 3,
+            dashArray: '5, 6',
+            opacity: 0.6,
+            lineCap: 'round',
+            lineJoin: 'round',
+          });
+          altLine.bindTooltip(
+            `${alt.summary || `Alternative route ${idx + 1}`} (${alt.distanceKm} km, ${alt.durationMinutes} min)`,
+            { sticky: true },
+          );
+          layerGroup.addLayer(altLine);
+          altPolylinesRef.current.push(altLine);
+        }
+      });
+    }
 
     if (hasRoadRoute) {
       if (!roadPolylineRef.current) {
         const roadLine = L.polyline(validRoadGeometry, {
           color: '#2563eb',
-          weight: 4,
-          opacity: 0.9,
+          weight: 5,
+          opacity: 0.92,
           lineCap: 'round',
           lineJoin: 'round',
         });
-        roadLine.bindTooltip('Road Route Preview', { sticky: true });
+        roadLine.bindTooltip('OSRM Road Route', { sticky: true });
         layerGroup.addLayer(roadLine);
         roadPolylineRef.current = roadLine;
       } else {
@@ -448,8 +519,8 @@ function BookingMapView({
       roadPolylineRef.current = null;
     }
 
-    // F. Direct Line Fallback (Pickup -> Destination)
-    if (!hasRoadRoute && !approachPoints && hasPickupValid && hasDestValid) {
+    // F. Direct Line Fallback (shown ONLY while awaiting road route during pin edits, NEVER when routing failed)
+    if (!hasRoadRoute && !isRouteBlocked && !approachPoints && hasPickupValid && hasDestValid) {
       const directPoints = [
         [normPickup.lat, normPickup.lon],
         [normDest.lat, normDest.lon],
@@ -461,7 +532,7 @@ function BookingMapView({
           dashArray: '6, 8',
           opacity: 0.85,
         });
-        directLine.bindTooltip('Direct Distance Preview (Straight Line)', { sticky: true });
+        directLine.bindTooltip('Resolving road route…', { sticky: true });
         layerGroup.addLayer(directLine);
         directPolylineRef.current = directLine;
       } else {
@@ -484,6 +555,7 @@ function BookingMapView({
       hasDestValid !== Boolean(prevDest) ||
       (hasDestValid && (normDest.lat !== prevDest?.lat || normDest.lon !== prevDest?.lon));
     const driverFirstArrival = hasDriverValid && !prevDriver;
+    const roadRouteArrived = hasRoadRoute && !prevCoordsRef.current.hasRoad;
 
     const boundingPoints = [];
     if (hasRoadRoute && validRoadGeometry.length >= 2) {
@@ -496,13 +568,14 @@ function BookingMapView({
       boundingPoints.push([normDriver.lat, normDriver.lon]);
     }
 
-    const needsBoundsFit = pickupChanged || destChanged || driverFirstArrival;
+    const needsBoundsFit = pickupChanged || destChanged || driverFirstArrival || roadRouteArrived;
 
     if (needsBoundsFit && boundingPoints.length >= 2) {
       prevCoordsRef.current = {
         pickup: hasPickupValid ? { lat: normPickup.lat, lon: normPickup.lon } : null,
         dest: hasDestValid ? { lat: normDest.lat, lon: normDest.lon } : null,
         driver: hasDriverValid ? { lat: normDriver.lat, lon: normDriver.lon } : null,
+        hasRoad: hasRoadRoute,
       };
       const bounds = L.latLngBounds(boundingPoints);
       map.fitBounds(bounds, {
@@ -515,6 +588,7 @@ function BookingMapView({
         pickup: hasPickupValid ? { lat: normPickup.lat, lon: normPickup.lon } : null,
         dest: hasDestValid ? { lat: normDest.lat, lon: normDest.lon } : null,
         driver: hasDriverValid ? { lat: normDriver.lat, lon: normDriver.lon } : null,
+        hasRoad: hasRoadRoute,
       };
       map.setView(boundingPoints[0], 14, { animate: true });
     } else if (hasDriverValid) {
@@ -531,6 +605,9 @@ function BookingMapView({
     rideStatus,
     driverTooltipHtml,
     routeGeometry,
+    alternativeRoutes,
+    selectedRouteIndex,
+    routeUnavailable,
     estimates,
     isRouteStale,
     selectionMode,
@@ -551,7 +628,8 @@ function BookingMapView({
     selectionMode,
     isRouteStale,
   });
-  const validRoadGeometry = stale ? null : validateRoadGeometry(rawGeometry);
+  const isRouteBlocked = Boolean(routeUnavailable || estimates?.routeUnavailable);
+  const validRoadGeometry = stale || isRouteBlocked ? null : validateRoadGeometry(rawGeometry);
   const hasRoadRoute = validRoadGeometry !== null && validRoadGeometry.length >= 2;
   const hasBoth = extractCoord(pickupCoords) !== null && extractCoord(destCoords) !== null;
 
@@ -649,6 +727,38 @@ function BookingMapView({
               : 'Awaiting Driver GPS'}
           </span>
         </div>
+      ) : isRouteBlocked ? (
+        <div
+          id="map-route-unavailable-badge"
+          style={{
+            position: 'absolute',
+            top: '10px',
+            right: '10px',
+            zIndex: 500,
+            backgroundColor: '#fef2f2',
+            border: '1.5px solid #fca5a5',
+            borderRadius: 'var(--radius-full, 9999px)',
+            padding: '0.25rem 0.75rem',
+            fontSize: '0.72rem',
+            fontWeight: '700',
+            color: '#991b1b',
+            boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.08))',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            pointerEvents: 'none',
+          }}
+        >
+          <span
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: '#dc2626',
+            }}
+          />
+          <span>Route distance unavailable</span>
+        </div>
       ) : hasRoadRoute ? (
         <div
           id="map-route-preview-badge"
@@ -680,7 +790,11 @@ function BookingMapView({
               backgroundColor: '#2563eb',
             }}
           />
-          <span>Road Route Preview</span>
+          <span>
+            {estimates?.estimatedDistance != null
+              ? `OSRM Road Route • ${estimates.estimatedDistance} km`
+              : 'OSRM Road Route'}
+          </span>
         </div>
       ) : hasBoth ? (
         <div
@@ -713,7 +827,7 @@ function BookingMapView({
               backgroundColor: '#2563eb',
             }}
           />
-          <span>Direct Distance Preview</span>
+          <span>Resolving Road Route…</span>
         </div>
       ) : null}
 

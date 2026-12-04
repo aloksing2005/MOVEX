@@ -29,6 +29,12 @@ import {
 import { AppError } from '../utils/AppError.js';
 import { config } from '../config/env.js';
 import { validateRideRegulatoryGates } from '../services/regulatorySafetyService.js';
+import {
+  searchIndianLocations,
+  geocodeBestMatch,
+  reverseGeocodeCoordinate,
+  findNearbyLocations,
+} from '../services/geocodingService.js';
 
 /**
  * Validates and resolves top-level vs nested location references,
@@ -113,6 +119,82 @@ function resolveLocationReferences({
 }
 
 /**
+ * GET /api/rides/geocode?q=...&limit=5
+ * Public — Indian address, locality, landmark, and PIN code search powered by Nominatim.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function geocodeLocations(req, res, next) {
+  try {
+    const query = String(req.query?.q || '').trim();
+    const limit = Number(req.query?.limit) || 5;
+    const nearLat = req.query?.nearLat !== undefined ? Number(req.query.nearLat) : undefined;
+    const nearLon = req.query?.nearLon !== undefined ? Number(req.query.nearLon) : undefined;
+
+    const result = await searchIndianLocations(query, {
+      limit,
+      ...(Number.isFinite(nearLat) && Number.isFinite(nearLon) ? { nearLat, nearLon } : {}),
+    });
+    res.status(200).json({
+      success: result.success,
+      reason: result.reason,
+      provider: result.provider,
+      data: {
+        results: result.results,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/rides/nearby?lat=...&lon=...&limit=6
+ * Public — returns real nearby OpenStreetMap Nominatim places/landmarks around coordinates.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getNearbyLocations(req, res, next) {
+  try {
+    const { lat, lon, limit } = req.query || {};
+    const result = await findNearbyLocations(lat, lon, { limit: Number(limit) || 6 });
+    res.status(200).json({
+      success: result.success,
+      reason: result.reason,
+      provider: result.provider,
+      data: {
+        results: result.results,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/rides/reverse-geocode?lat=...&lon=...
+ * Public — resolves pinned map coordinates to a human-readable Indian street/locality address.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function reverseGeocodeLocation(req, res, next) {
+  try {
+    const { lat, lon } = req.query || {};
+    const result = await reverseGeocodeCoordinate(lat, lon);
+    res.status(200).json({
+      success: result.success,
+      reason: result.reason,
+      provider: result.provider,
+      data: {
+        location: result.location,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
  * POST /api/rides/estimate
  * Public — generates deterministic fare and duration estimates across vehicle categories.
  *
@@ -163,6 +245,7 @@ export async function estimateRide(req, res, next) {
       isOneWay,
       isNightTime,
       fragile,
+      routeIndex,
     } = req.body;
 
     const { resolvedPickup, resolvedDestination } = resolveLocationReferences({
@@ -172,6 +255,38 @@ export async function estimateRide(req, res, next) {
       pickupInstructions,
       destLandmark,
     });
+
+    // Resolve missing coordinates via configured Indian geocoding provider (if enabled)
+    let geocodingStatus = null;
+    if (distanceKm === undefined && config.geocodingServiceUrl) {
+      const hasPickupLatLon =
+        typeof resolvedPickup?.latitude === 'number' &&
+        typeof resolvedPickup?.longitude === 'number';
+      if (!hasPickupLatLon && resolvedPickup?.address) {
+        const pGeo = await geocodeBestMatch(resolvedPickup.address);
+        if (pGeo.success && pGeo.match) {
+          resolvedPickup.latitude = pGeo.match.lat;
+          resolvedPickup.longitude = pGeo.match.lon;
+        } else {
+          geocodingStatus = pGeo.reason || 'PICKUP_ADDRESS_UNRESOLVED';
+        }
+      }
+
+      const hasDestLatLon =
+        typeof resolvedDestination?.latitude === 'number' &&
+        typeof resolvedDestination?.longitude === 'number';
+      if (!geocodingStatus && !hasDestLatLon && resolvedDestination?.address) {
+        const dGeo = await geocodeBestMatch(resolvedDestination.address);
+        if (dGeo.success && dGeo.match) {
+          resolvedDestination.latitude = dGeo.match.lat;
+          resolvedDestination.longitude = dGeo.match.lon;
+        } else {
+          geocodingStatus = dGeo.reason || 'DEST_ADDRESS_UNRESOLVED';
+        }
+      }
+    }
+
+    const isLiveRoadRouting = Boolean(config.routingServiceUrl) && distanceKm === undefined;
 
     const estimates = await getFareEstimates({
       pickup: resolvedPickup,
@@ -183,9 +298,23 @@ export async function estimateRide(req, res, next) {
       serviceAreaType,
       bookingType,
       scheduledPickupTime,
+      routingOptions: isLiveRoadRouting
+        ? {
+            strictRoadRouting: true,
+            routeIndex: routeIndex !== undefined ? Number(routeIndex) : 0,
+            timeoutMs: 6000,
+          }
+        : undefined,
     });
 
-    if (serviceId) {
+    if (geocodingStatus && estimates.routeUnavailable) {
+      estimates.routeStatus = geocodingStatus;
+      estimates.geocodingError = true;
+      estimates.note =
+        'Route distance unavailable: unable to locate a verified Indian address for pickup or destination.';
+    }
+
+    if (serviceId && !estimates.routeUnavailable && estimates.estimatedDistance != null) {
       const specializedFare = calculateServiceFare(serviceId, {
         distanceKm: estimates.estimatedDistance,
         durationMinutes: estimates.estimatedDuration,
@@ -202,7 +331,9 @@ export async function estimateRide(req, res, next) {
 
     res.status(200).json({
       success: true,
-      message: 'Fare estimate calculated',
+      message: estimates.routeUnavailable
+        ? 'Route distance unavailable'
+        : 'Fare estimate calculated',
       data: estimates,
     });
   } catch (error) {

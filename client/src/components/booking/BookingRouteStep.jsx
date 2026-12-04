@@ -10,44 +10,539 @@
  * - Accessible validation feedback
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import BookingMapView from './BookingMapView.jsx';
+import { apiClient } from '../../services/apiClient.js';
+import {
+  GPS_FALLBACK_LABEL,
+  PIN_FALLBACK_LABEL,
+  formatProximityDistance,
+  hasValidCoordinates,
+  splitHighlightSegments,
+} from '../../utils/locationSearch.js';
 
 const QUICK_LOCATIONS = [
-  { name: 'Indore Railway Station', lat: 22.7196, lon: 75.8648 },
-  { name: 'Rajwada Palace, Indore', lat: 22.7186, lon: 75.8577 },
-  { name: 'Vijay Nagar Square, Indore', lat: 22.7533, lon: 75.8937 },
-  { name: 'Bhanwarkuan Square, Indore', lat: 22.6926, lon: 75.8676 },
-  { name: 'Palasia Square, Indore', lat: 22.7244, lon: 75.8839 },
-  { name: 'Chappan Dukan, Indore', lat: 22.7240, lon: 75.8770 },
+  {
+    name: 'Indore Railway Station',
+    secondaryAddress: 'Chhoti Gwaltoli, Indore, Madhya Pradesh, 452001',
+    lat: 22.7196,
+    lon: 75.8648,
+  },
+  {
+    name: 'Rajwada Palace, Indore',
+    secondaryAddress: 'Sarafa Street, Indore City, Indore, Madhya Pradesh, 452001',
+    lat: 22.7186,
+    lon: 75.8577,
+  },
+  {
+    name: 'Vijay Nagar Square, Indore',
+    secondaryAddress: 'AB Road, Vijay Nagar, Indore, Madhya Pradesh, 452010',
+    lat: 22.7509,
+    lon: 75.8959,
+  },
+  {
+    name: 'Pithampur Industrial Area, Dhar',
+    secondaryAddress: 'Pithampur Tahsil, Dhar, Madhya Pradesh, 454775',
+    lat: 22.6106,
+    lon: 75.6790,
+  },
+  {
+    name: 'Palasia Square, Indore',
+    secondaryAddress: 'New Palasia, Indore, Madhya Pradesh, 452001',
+    lat: 22.7244,
+    lon: 75.8839,
+  },
+  {
+    name: 'Bhanwarkuan Square, Indore',
+    secondaryAddress: 'AB Road, Bhanwarkuan, Indore, Madhya Pradesh, 452014',
+    lat: 22.6926,
+    lon: 75.8676,
+  },
 ];
 
-const SERVICE_MODES = [
-  {
-    id: 'CITY',
-    name: 'City',
-    tag: 'Urban',
-    icon: '🏙️',
-    description: 'For city-area rides.',
-    guidance: 'Urban Service Area: Street addresses, metro stations, tech parks, and commercial hubs.',
-  },
-  {
-    id: 'SMALL_TOWN',
-    name: 'Small Town',
-    tag: 'Towns',
-    icon: '🏘️',
-    description: 'For rides within small towns and nearby areas.',
-    guidance: 'Small Town Service Area: Taluk centers, local markets, bus depots, and connecting roads.',
-  },
-  {
-    id: 'RURAL',
-    name: 'Rural Area',
-    tag: 'Villages',
-    icon: '🌾',
-    description: 'For rural-area pickup and destination requests.',
-    guidance: 'Rural Mobility Area: Village clusters, gram panchayat bhavans, local schools, and landmark-based routes.',
-  },
-];
+function LocationPinIcon({ active = false }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={active ? '#0d9488' : '#334155'}
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+      <circle cx="12" cy="10" r="3" />
+    </svg>
+  );
+}
+
+function HighlightedText({ text, query }) {
+  const segments = splitHighlightSegments(text, query);
+  return (
+    <>
+      {segments.map((seg, i) =>
+        seg.match ? (
+          <mark
+            key={i}
+            style={{
+              backgroundColor: '#ccfbf1',
+              color: '#0f766e',
+              fontWeight: '800',
+              borderRadius: '2px',
+              padding: '0 1px',
+            }}
+          >
+            {seg.text}
+          </mark>
+        ) : (
+          <span key={i}>{seg.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+/**
+ * Reusable Uber-style autocomplete suggestion list + selected-location nearby tools.
+ * Handles loading, empty-result, API error, keyboard active highlight, and nearby adjustment.
+ */
+function LocationFieldExtras({
+  fieldId,
+  query,
+  coords,
+  fullAddress,
+  suggestions,
+  searching,
+  searchAttempted,
+  searchError,
+  highlightedIndex,
+  onSelectSuggestion,
+  nearbyOpen,
+  nearbyLoading,
+  nearbyError,
+  nearbyPlaces,
+  onToggleNearby,
+  onSelectNearby,
+  onAdjustOnMap,
+  presets,
+  onSelectPreset,
+}) {
+  const showDropdown =
+    !coords &&
+    query.trim().length >= 3 &&
+    (searching || suggestions.length > 0 || searchAttempted || Boolean(searchError));
+
+  return (
+    <div style={{ paddingLeft: '2.5rem' }}>
+      {/* Secondary Complete Address for Selected Location */}
+      {coords && fullAddress && (
+        <div
+          id={`${fieldId}-secondary-address`}
+          style={{
+            marginTop: '0.35rem',
+            fontSize: '0.76rem',
+            color: 'var(--color-text-secondary)',
+            lineHeight: '1.35',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '0.35rem',
+          }}
+        >
+          <span style={{ color: '#059669', fontWeight: '700', flexShrink: 0 }}>✓</span>
+          <span>{fullAddress}</span>
+        </div>
+      )}
+
+      {/* Nearby Adjustment Actions (Adjust on map / Choose nearby location) */}
+      {coords && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.45rem',
+            marginTop: '0.45rem',
+            alignItems: 'center',
+          }}
+        >
+          <button
+            type="button"
+            id={`btn-adjust-${fieldId}-map`}
+            onClick={onAdjustOnMap}
+            style={{
+              padding: '0.28rem 0.65rem',
+              fontSize: '0.74rem',
+              fontWeight: '600',
+              borderRadius: '9999px',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              color: '#0f172a',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+            }}
+          >
+            <span>🎯</span>
+            <span>Adjust on map</span>
+          </button>
+
+          <button
+            type="button"
+            id={`btn-nearby-${fieldId}`}
+            onClick={onToggleNearby}
+            aria-expanded={nearbyOpen}
+            style={{
+              padding: '0.28rem 0.65rem',
+              fontSize: '0.74rem',
+              fontWeight: '600',
+              borderRadius: '9999px',
+              border: nearbyOpen ? '1px solid #0d9488' : '1px solid #cbd5e1',
+              backgroundColor: nearbyOpen ? '#f0fdfa' : '#ffffff',
+              color: nearbyOpen ? '#0f766e' : '#0f172a',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+            }}
+          >
+            <span>📍</span>
+            <span>{nearbyOpen ? 'Hide nearby places' : 'Choose nearby location'}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Nearby Places Drawer */}
+      {coords && nearbyOpen && (
+        <div
+          id={`${fieldId}-nearby-list`}
+          role="region"
+          aria-label={`Nearby locations for ${fieldId}`}
+          style={{
+            marginTop: '0.45rem',
+            backgroundColor: '#ffffff',
+            border: '1px solid var(--color-brand-border-strong)',
+            borderRadius: '12px',
+            boxShadow: 'var(--shadow-md)',
+            overflow: 'hidden',
+            maxHeight: '220px',
+            overflowY: 'auto',
+          }}
+        >
+          <div
+            style={{
+              padding: '0.45rem 0.75rem',
+              backgroundColor: '#f8fafc',
+              borderBottom: '1px solid #e2e8f0',
+              fontSize: '0.72rem',
+              fontWeight: '700',
+              color: 'var(--color-text-secondary)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.03em',
+            }}
+          >
+            Nearby Places &amp; Landmarks
+          </div>
+
+          {nearbyLoading ? (
+            <div style={{ padding: '0.65rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
+              ⏳ Finding nearby landmarks and addresses…
+            </div>
+          ) : nearbyError ? (
+            <div style={{ padding: '0.65rem 0.75rem', fontSize: '0.78rem', color: '#dc2626' }}>
+              ⚠️ {nearbyError}
+            </div>
+          ) : nearbyPlaces.length === 0 ? (
+            <div style={{ padding: '0.65rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
+              No additional nearby places returned. Use <strong>Adjust on map</strong> to drag the pin directly.
+            </div>
+          ) : (
+            nearbyPlaces.map((item, idx) => {
+              const valid = hasValidCoordinates(item);
+              const prox = formatProximityDistance(item.distanceKm);
+              return (
+                <button
+                  key={`nearby-${fieldId}-${item.lat}-${item.lon}-${idx}`}
+                  type="button"
+                  disabled={!valid}
+                  onClick={() => valid && onSelectNearby(item)}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '0.55rem 0.75rem',
+                    border: 'none',
+                    borderBottom: idx < nearbyPlaces.length - 1 ? '1px solid #f1f5f9' : 'none',
+                    backgroundColor: '#ffffff',
+                    cursor: valid ? 'pointer' : 'not-allowed',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.6rem',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '9999px',
+                      backgroundColor: '#f0fdfa',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      marginTop: '2px',
+                    }}
+                  >
+                    <LocationPinIcon active />
+                  </span>
+                  <span style={{ minWidth: 0, flex: 1 }}>
+                    <span
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
+                        alignItems: 'baseline',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '0.84rem',
+                          fontWeight: '700',
+                          color: 'var(--color-text-primary)',
+                        }}
+                      >
+                        {item.label || item.displayName}
+                      </span>
+                      {prox && (
+                        <span
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: '600',
+                            color: '#0f766e',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {prox}
+                        </span>
+                      )}
+                    </span>
+                    {(item.secondaryAddress || item.displayName) && (
+                      <span
+                        style={{
+                          display: 'block',
+                          fontSize: '0.73rem',
+                          color: 'var(--color-text-muted)',
+                          marginTop: '0.1rem',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {item.secondaryAddress || item.displayName}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Uber-Style Autocomplete Dropdown */}
+      {showDropdown && (
+        <div
+          id={`${fieldId}-suggestions-list`}
+          role="listbox"
+          aria-label={`${fieldId} address suggestions`}
+          style={{
+            marginTop: '0.35rem',
+            backgroundColor: '#ffffff',
+            border: '1px solid var(--color-brand-border-strong)',
+            borderRadius: '14px',
+            boxShadow: '0 12px 28px -6px rgba(15, 23, 42, 0.16)',
+            overflowY: 'auto',
+            maxHeight: '240px',
+            width: '100%',
+            zIndex: 30,
+            position: 'relative',
+          }}
+        >
+          {searching && suggestions.length === 0 ? (
+            <div
+              role="status"
+              style={{
+                padding: '0.75rem 0.9rem',
+                fontSize: '0.8rem',
+                color: 'var(--color-text-muted)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+              }}
+            >
+              <span>⏳</span>
+              <span>Searching Indian places, landmarks &amp; PIN codes…</span>
+            </div>
+          ) : searchError ? (
+            <div
+              role="alert"
+              style={{
+                padding: '0.75rem 0.9rem',
+                fontSize: '0.8rem',
+                color: '#dc2626',
+                backgroundColor: '#fef2f2',
+              }}
+            >
+              ⚠️ {searchError}
+            </div>
+          ) : suggestions.length === 0 ? (
+            <div
+              style={{
+                padding: '0.75rem 0.9rem',
+                fontSize: '0.8rem',
+                color: 'var(--color-text-muted)',
+              }}
+            >
+              No matching places found for <strong>&ldquo;{query.trim()}&rdquo;</strong>. Try adding
+              city name (e.g. Indore, Pithampur) or a 6-digit PIN code.
+            </div>
+          ) : (
+            suggestions.map((item, idx) => {
+              const valid = hasValidCoordinates(item);
+              const isHighlighted = idx === highlightedIndex;
+              const prox = formatProximityDistance(item.distanceKm);
+              return (
+                <button
+                  key={`${fieldId}-${item.lat}-${item.lon}-${idx}`}
+                  type="button"
+                  role="option"
+                  aria-selected={isHighlighted}
+                  disabled={!valid}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    if (valid) onSelectSuggestion(item);
+                  }}
+                  onClick={() => valid && onSelectSuggestion(item)}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '0.65rem 0.85rem',
+                    border: 'none',
+                    borderBottom: idx < suggestions.length - 1 ? '1px solid #f1f5f9' : 'none',
+                    backgroundColor: isHighlighted ? '#f0fdfa' : '#ffffff',
+                    cursor: valid ? 'pointer' : 'not-allowed',
+                    opacity: valid ? 1 : 0.55,
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.65rem',
+                    transition: 'background-color 0.12s ease',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '9999px',
+                      backgroundColor: isHighlighted ? '#ccfbf1' : '#f1f5f9',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      marginTop: '1px',
+                    }}
+                  >
+                    <LocationPinIcon active={isHighlighted} />
+                  </span>
+                  <span style={{ minWidth: 0, flex: 1 }}>
+                    <span
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        gap: '0.5rem',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '0.875rem',
+                          fontWeight: '700',
+                          color: 'var(--color-text-primary)',
+                        }}
+                      >
+                        <HighlightedText text={item.label || item.displayName} query={query} />
+                      </span>
+                      {prox && (
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: '600',
+                            color: '#0f766e',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {prox}
+                        </span>
+                      )}
+                    </span>
+                    {(item.secondaryAddress || item.displayName) && (
+                      <span
+                        style={{
+                          display: 'block',
+                          fontSize: '0.75rem',
+                          color: 'var(--color-text-muted)',
+                          marginTop: '0.15rem',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {item.secondaryAddress || item.displayName}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Quick Regional Presets */}
+      <div
+        style={{
+          display: 'flex',
+          gap: '0.35rem',
+          flexWrap: 'wrap',
+          marginTop: '0.45rem',
+          alignItems: 'center',
+        }}
+      >
+        <span style={{ fontSize: '0.72rem', color: 'var(--color-text-faint)', alignSelf: 'center' }}>
+          Presets:
+        </span>
+        {presets.map((loc) => (
+          <button
+            key={loc.name}
+            type="button"
+            onClick={() => onSelectPreset(loc)}
+            style={{
+              padding: '0.2rem 0.55rem',
+              fontSize: '0.72rem',
+              borderRadius: 'var(--radius-full)',
+              border: '1px solid var(--color-brand-border)',
+              backgroundColor: 'var(--color-bg-subtle)',
+              color: 'var(--color-text-secondary)',
+              cursor: 'pointer',
+            }}
+          >
+            {loc.name.split(',')[0].split(' ').slice(0, 2).join(' ')}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function BookingRouteStep({
   serviceType = 'RIDE',
@@ -78,12 +573,14 @@ function BookingRouteStep({
   setDestLandmark,
   pickupInstructions,
   setPickupInstructions,
-  serviceMode,
-  setServiceMode,
   onNext,
   estimates = null,
   estimating = false,
+  estimateError = '',
+  selectedRouteIndex = 0,
+  setSelectedRouteIndex = null,
   routeGeometry = null,
+  alternativeRoutes = [],
 }) {
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoMessage, setGeoMessage] = useState({ text: '', type: '' });
@@ -93,29 +590,298 @@ function BookingRouteStep({
   const [stepError, setStepError] = useState('');
   const [mapSelectionMode, setMapSelectionMode] = useState('VIEW_ONLY'); // 'VIEW_ONLY' | 'SELECT_PICKUP' | 'SELECT_DEST'
   const [pinNotice, setPinNotice] = useState(null);
+  const [pickupFullAddress, setPickupFullAddress] = useState('');
+  const [destFullAddress, setDestFullAddress] = useState('');
 
-  // ── Map Click-to-Pin Handler (Phase 9.4) ────────────────────────
-  function handleMapSelectCoords(coords, mode) {
-    if (mode === 'SELECT_PICKUP') {
+  const [pickupSuggestions, setPickupSuggestions] = useState([]);
+  const [destSuggestions, setDestSuggestions] = useState([]);
+  const [pickupSearching, setPickupSearching] = useState(false);
+  const [destSearching, setDestSearching] = useState(false);
+  const [pickupSearchAttempted, setPickupSearchAttempted] = useState(false);
+  const [destSearchAttempted, setDestSearchAttempted] = useState(false);
+  const [pickupSearchError, setPickupSearchError] = useState('');
+  const [destSearchError, setDestSearchError] = useState('');
+  const [pickupHighlightIdx, setPickupHighlightIdx] = useState(-1);
+  const [destHighlightIdx, setDestHighlightIdx] = useState(-1);
+
+  const [nearbyField, setNearbyField] = useState(null); // 'pickup' | 'dest' | null
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyError, setNearbyError] = useState('');
+  const [nearbyPlaces, setNearbyPlaces] = useState([]);
+
+  const [resolvingContinue, setResolvingContinue] = useState(false);
+
+  const mapSectionRef = useRef(null);
+  const geocodeCacheRef = useRef(new Map());
+
+  // Debounced, abortable Nominatim Indian address search for Pickup (biased around active coords)
+  useEffect(() => {
+    const q = pickupAddress.trim();
+    if (pickupCoords || q.length < 3) {
+      return undefined;
+    }
+
+    const focusLat = destCoords?.lat ?? 22.7196;
+    const focusLon = destCoords?.lon ?? 75.8577;
+    const cacheKey = `pickup:${q.toLowerCase()}:${focusLat.toFixed(2)}:${focusLon.toFixed(2)}`;
+    const cached = geocodeCacheRef.current.get(cacheKey);
+    if (cached) {
+      setPickupSuggestions(cached);
+      setPickupSearchAttempted(true);
+      setPickupSearchError('');
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setPickupSearching(true);
+      setPickupSearchError('');
+      try {
+        const res = await apiClient.rides.geocode(q, {
+          limit: 5,
+          nearLat: focusLat,
+          nearLon: focusLon,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          const results = Array.isArray(res?.data?.results)
+            ? res.data.results.filter(hasValidCoordinates)
+            : [];
+          if (results.length > 0) {
+            geocodeCacheRef.current.set(cacheKey, results);
+          }
+          setPickupSuggestions(results);
+          setPickupSearchAttempted(true);
+          setPickupHighlightIdx(results.length > 0 ? 0 : -1);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted && err?.name !== 'AbortError') {
+          setPickupSuggestions([]);
+          setPickupSearchError('Location search is temporarily unavailable. Check connection or pin on the map.');
+        }
+      } finally {
+        if (!controller.signal.aborted) setPickupSearching(false);
+      }
+    }, 350);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [pickupAddress, pickupCoords, destCoords]);
+
+  // Debounced, abortable Nominatim Indian address search for Destination (biased around pickup/GPS)
+  useEffect(() => {
+    const q = destAddress.trim();
+    if (destCoords || q.length < 3) {
+      return undefined;
+    }
+
+    const focusLat = pickupCoords?.lat ?? 22.7196;
+    const focusLon = pickupCoords?.lon ?? 75.8577;
+    const cacheKey = `dest:${q.toLowerCase()}:${focusLat.toFixed(2)}:${focusLon.toFixed(2)}`;
+    const cached = geocodeCacheRef.current.get(cacheKey);
+    if (cached) {
+      setDestSuggestions(cached);
+      setDestSearchAttempted(true);
+      setDestSearchError('');
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setDestSearching(true);
+      setDestSearchError('');
+      try {
+        const res = await apiClient.rides.geocode(q, {
+          limit: 5,
+          nearLat: focusLat,
+          nearLon: focusLon,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          const results = Array.isArray(res?.data?.results)
+            ? res.data.results.filter(hasValidCoordinates)
+            : [];
+          if (results.length > 0) {
+            geocodeCacheRef.current.set(cacheKey, results);
+          }
+          setDestSuggestions(results);
+          setDestSearchAttempted(true);
+          setDestHighlightIdx(results.length > 0 ? 0 : -1);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted && err?.name !== 'AbortError') {
+          setDestSuggestions([]);
+          setDestSearchError('Location search is temporarily unavailable. Check connection or pin on the map.');
+        }
+      } finally {
+        if (!controller.signal.aborted) setDestSearching(false);
+      }
+    }, 350);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [destAddress, destCoords, pickupCoords]);
+
+  function handleSelectSuggestion(field, item) {
+    if (!hasValidCoordinates(item)) return;
+    if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
+    const label = item.label || item.displayName;
+    const secondary = item.secondaryAddress || item.displayName || '';
+    const coords = { lat: Number(item.lat), lon: Number(item.lon) };
+
+    if (field === 'pickup') {
+      setPickupAddress(label);
+      setPickupFullAddress(secondary);
       setPickupCoords(coords);
-      setPickupAddress(`Pinned Pickup (${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)})`);
-      setPinNotice({
-        type: 'pickup',
-        text: `Pickup coordinates pinned at [${coords.lat}, ${coords.lon}]. Address field updated — please refine street name/building if needed.`,
-      });
-      setStepError('');
-    } else if (mode === 'SELECT_DEST') {
+      setPickupSuggestions([]);
+      setPickupSearchAttempted(false);
+      setPickupSearchError('');
+      setPickupHighlightIdx(-1);
+    } else {
+      setDestAddress(label);
+      setDestFullAddress(secondary);
       setDestCoords(coords);
-      setDestAddress(`Pinned Destination (${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)})`);
-      setPinNotice({
-        type: 'dest',
-        text: `Destination coordinates pinned at [${coords.lat}, ${coords.lon}]. Address field updated — please refine street name/building if needed.`,
-      });
-      setStepError('');
+      setDestSuggestions([]);
+      setDestSearchAttempted(false);
+      setDestSearchError('');
+      setDestHighlightIdx(-1);
+    }
+    setNearbyField(null);
+    setStepError('');
+  }
+
+  function handleSuggestionKeyDown(field, e) {
+    const list = field === 'pickup' ? pickupSuggestions : destSuggestions;
+    const idx = field === 'pickup' ? pickupHighlightIdx : destHighlightIdx;
+    const setIdx = field === 'pickup' ? setPickupHighlightIdx : setDestHighlightIdx;
+    if (list.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIdx((idx + 1) % list.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIdx((idx - 1 + list.length) % list.length);
+    } else if (e.key === 'Enter' && idx >= 0 && list[idx]) {
+      e.preventDefault();
+      handleSelectSuggestion(field, list[idx]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      if (field === 'pickup') setPickupSuggestions([]);
+      else setDestSuggestions([]);
+      setIdx(-1);
     }
   }
 
-  // ── Browser Geolocation ─────────────────────────────────────────
+  function handleAdjustOnMap(field) {
+    setMapSelectionMode(field === 'pickup' ? 'SELECT_PICKUP' : 'SELECT_DEST');
+    setNearbyField(null);
+    mapSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function handleToggleNearby(field) {
+    if (nearbyField === field) {
+      setNearbyField(null);
+      return;
+    }
+    const targetCoords = field === 'pickup' ? pickupCoords : destCoords;
+    if (!targetCoords) return;
+
+    setNearbyField(field);
+    setNearbyLoading(true);
+    setNearbyError('');
+    setNearbyPlaces([]);
+
+    try {
+      const res = await apiClient.rides.nearby(targetCoords.lat, targetCoords.lon, { limit: 6 });
+      const items = Array.isArray(res?.data?.results)
+        ? res.data.results.filter(hasValidCoordinates)
+        : [];
+      setNearbyPlaces(items);
+    } catch {
+      setNearbyError('Unable to load nearby landmarks right now. Adjust pin directly on the map.');
+    } finally {
+      setNearbyLoading(false);
+    }
+  }
+
+  // ── Map Click-to-Pin & Drag-to-Adjust Handler ───────────────────
+  async function handleMapSelectCoords(coords, mode) {
+    if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
+    const isPickup = mode === 'SELECT_PICKUP' || mode === 'DRAG_PICKUP';
+    const isDest = mode === 'SELECT_DEST' || mode === 'DRAG_DEST';
+    setNearbyField(null);
+
+    if (isPickup) {
+      setPickupCoords(coords);
+      setPickupSuggestions([]);
+      setPickupFullAddress('Resolving street address for pinned location…');
+      setPinNotice({
+        type: 'pickup',
+        text: 'Pickup pin updated. Resolving street address…',
+      });
+      setStepError('');
+      try {
+        const rev = await apiClient.rides.reverseGeocode(coords.lat, coords.lon);
+        const loc = rev?.data?.location;
+        if (loc?.label) {
+          setPickupAddress(loc.label);
+          setPickupFullAddress(loc.secondaryAddress || loc.displayName || '');
+          setPinNotice({
+            type: 'pickup',
+            text: `Pickup pinned at ${loc.label}.`,
+          });
+        } else {
+          setPickupAddress(PIN_FALLBACK_LABEL);
+          setPickupFullAddress('Pin placed on map; type or choose nearby place to refine');
+          setPinNotice({
+            type: 'pickup',
+            text: PIN_FALLBACK_LABEL,
+          });
+        }
+      } catch {
+        setPickupAddress(PIN_FALLBACK_LABEL);
+        setPickupFullAddress('Pin placed on map; street address lookup unavailable');
+      }
+    } else if (isDest) {
+      setDestCoords(coords);
+      setDestSuggestions([]);
+      setDestFullAddress('Resolving street address for pinned location…');
+      setPinNotice({
+        type: 'dest',
+        text: 'Destination pin updated. Resolving street address…',
+      });
+      setStepError('');
+      try {
+        const rev = await apiClient.rides.reverseGeocode(coords.lat, coords.lon);
+        const loc = rev?.data?.location;
+        if (loc?.label) {
+          setDestAddress(loc.label);
+          setDestFullAddress(loc.secondaryAddress || loc.displayName || '');
+          setPinNotice({
+            type: 'dest',
+            text: `Destination pinned at ${loc.label}.`,
+          });
+        } else {
+          setDestAddress(PIN_FALLBACK_LABEL);
+          setDestFullAddress('Pin placed on map; type or choose nearby place to refine');
+          setPinNotice({
+            type: 'dest',
+            text: PIN_FALLBACK_LABEL,
+          });
+        }
+      } catch {
+        setDestAddress(PIN_FALLBACK_LABEL);
+        setDestFullAddress('Pin placed on map; street address lookup unavailable');
+      }
+    }
+  }
+
+  // ── Browser Geolocation with Reverse Geocoding ──────────────────
   function handleUseCurrentLocation() {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setGeoMessage({
@@ -126,16 +892,50 @@ function BookingRouteStep({
     }
 
     setGeoLoading(true);
-    setGeoMessage({ text: 'Locating current position…', type: 'info' });
+    setGeoMessage({ text: 'Detecting your current location & resolving street address…', type: 'info' });
     setStepError('');
+    setNearbyField(null);
 
     navigator.geolocation.getCurrentPosition(
-      (position) => {
+      async (position) => {
         const { latitude, longitude } = position.coords;
-        setPickupCoords({ lat: latitude, lon: longitude });
-        setPickupAddress(`Current Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`);
-        setGeoLoading(false);
-        setGeoMessage({ text: 'Pickup set to your current GPS position.', type: 'success' });
+        const coords = {
+          lat: Number(latitude.toFixed(6)),
+          lon: Number(longitude.toFixed(6)),
+        };
+        if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
+        setPickupCoords(coords);
+        setPickupSuggestions([]);
+        setPickupFullAddress('Resolving detected street address…');
+
+        try {
+          const rev = await apiClient.rides.reverseGeocode(coords.lat, coords.lon);
+          const loc = rev?.data?.location;
+          if (loc?.label) {
+            setPickupAddress(loc.label);
+            setPickupFullAddress(loc.secondaryAddress || loc.displayName || '');
+            setGeoMessage({
+              text: `Pickup set to ${loc.label}.`,
+              type: 'success',
+            });
+          } else {
+            setPickupAddress(GPS_FALLBACK_LABEL);
+            setPickupFullAddress('GPS coordinates locked; adjust pin or choose nearby location');
+            setGeoMessage({
+              text: GPS_FALLBACK_LABEL,
+              type: 'info',
+            });
+          }
+        } catch {
+          setPickupAddress(GPS_FALLBACK_LABEL);
+          setPickupFullAddress('GPS coordinates locked; address lookup temporarily unavailable');
+          setGeoMessage({
+            text: GPS_FALLBACK_LABEL,
+            type: 'info',
+          });
+        } finally {
+          setGeoLoading(false);
+        }
       },
       (error) => {
         setGeoLoading(false);
@@ -155,35 +955,57 @@ function BookingRouteStep({
 
   // ── Swap pickup and destination ─────────────────────────────────
   function handleSwap() {
+    if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
     const tempAddr = pickupAddress;
+    const tempFull = pickupFullAddress;
     const tempCoords = pickupCoords;
     const tempLandmark = pickupLandmark;
 
     setPickupAddress(destAddress);
+    setPickupFullAddress(destFullAddress);
     setPickupCoords(destCoords);
     setPickupLandmark(destLandmark);
 
     setDestAddress(tempAddr);
+    setDestFullAddress(tempFull);
     setDestCoords(tempCoords);
     setDestLandmark(tempLandmark);
+
+    setPickupSuggestions([]);
+    setDestSuggestions([]);
+    setPickupSearchAttempted(false);
+    setDestSearchAttempted(false);
+    setNearbyField(null);
     setStepError('');
   }
 
   // ── Preset Selection ────────────────────────────────────────────
   function handleSelectPreset(type, loc) {
+    if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
     if (type === 'pickup') {
       setPickupAddress(loc.name);
+      setPickupFullAddress(loc.secondaryAddress || '');
       setPickupCoords({ lat: loc.lat, lon: loc.lon });
+      setPickupSuggestions([]);
+      setPickupSearchAttempted(false);
+      setPickupSearchError('');
     } else {
       setDestAddress(loc.name);
+      setDestFullAddress(loc.secondaryAddress || '');
       setDestCoords({ lat: loc.lat, lon: loc.lon });
+      setDestSuggestions([]);
+      setDestSearchAttempted(false);
+      setDestSearchError('');
     }
+    setNearbyField(null);
     setStepError('');
   }
 
   // ── Proceed to Step 2 ───────────────────────────────────────────
-  function handleContinue(e) {
+  async function handleContinue(e) {
     e.preventDefault();
+    if (resolvingContinue) return;
+
     if (!pickupAddress.trim()) {
       setStepError('Please enter a pickup location (at least 3 characters).');
       return;
@@ -198,6 +1020,59 @@ function BookingRouteStep({
     }
     if (destAddress.trim().length < 3 || destAddress.trim().length > 200) {
       setStepError('Destination address must be between 3 and 200 characters.');
+      return;
+    }
+
+    let resolvedPickupCoords = pickupCoords;
+    let resolvedDestCoords = destCoords;
+
+    if (!resolvedPickupCoords || !resolvedDestCoords) {
+      setResolvingContinue(true);
+      try {
+        if (!resolvedPickupCoords) {
+          const pRes = await apiClient.rides.geocode(pickupAddress.trim(), 1);
+          const hit = pRes?.data?.results?.[0];
+          if (hit) {
+            resolvedPickupCoords = { lat: hit.lat, lon: hit.lon };
+            setPickupCoords(resolvedPickupCoords);
+            setPickupSuggestions([]);
+          }
+        }
+        if (!resolvedDestCoords) {
+          const dRes = await apiClient.rides.geocode(destAddress.trim(), 1);
+          const hit = dRes?.data?.results?.[0];
+          if (hit) {
+            resolvedDestCoords = { lat: hit.lat, lon: hit.lon };
+            setDestCoords(resolvedDestCoords);
+            setDestSuggestions([]);
+          }
+        }
+      } catch {
+        // Handled explicitly below when coordinates remain missing
+      } finally {
+        setResolvingContinue(false);
+      }
+    }
+
+    if (!resolvedPickupCoords) {
+      setStepError('Could not verify pickup address in India. Please select a location suggestion or pin it on the map.');
+      return;
+    }
+    if (!resolvedDestCoords) {
+      setStepError('Could not verify destination address in India. Please select a location suggestion or pin it on the map.');
+      return;
+    }
+
+    if (
+      Math.abs(resolvedPickupCoords.lat - resolvedDestCoords.lat) < 1e-5 &&
+      Math.abs(resolvedPickupCoords.lon - resolvedDestCoords.lon) < 1e-5
+    ) {
+      setStepError('Pickup and destination refer to the same location. Please choose a different destination.');
+      return;
+    }
+
+    if (estimates?.routeUnavailable || estimateError) {
+      setStepError('Route distance unavailable for these locations. Please adjust pickup or destination pins.');
       return;
     }
 
@@ -276,7 +1151,7 @@ function BookingRouteStep({
           Step 1: Set Your Route
         </h2>
         <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-          Specify your pickup point, destination, and service area classification.
+          Specify your pickup point and destination.
         </p>
       </div>
 
@@ -701,19 +1576,27 @@ function BookingRouteStep({
               <input
                 id="pickup-input"
                 type="text"
+                autoComplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={!pickupCoords && pickupSuggestions.length > 0}
+                aria-controls="pickup-suggestions-list"
                 value={pickupAddress}
+                onFocus={(e) => e.target.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })}
+                onKeyDown={(e) => handleSuggestionKeyDown('pickup', e)}
                 onChange={(e) => {
                   setPickupAddress(e.target.value);
+                  setPickupFullAddress('');
                   setPickupCoords(null);
+                  setPickupSuggestions([]);
+                  setPickupSearchAttempted(false);
+                  setPickupSearchError('');
+                  setPickupHighlightIdx(-1);
+                  setNearbyField(null);
+                  if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
                   setStepError('');
                 }}
-                placeholder={
-                  serviceMode === 'RURAL'
-                    ? 'e.g. Ramgarh Village or Primary Health Center'
-                    : serviceMode === 'SMALL_TOWN'
-                    ? 'e.g. Town Main Market, Old Bus Stand, or Court Road'
-                    : 'e.g. Indore Railway Station or Rajwada'
-                }
+                placeholder="e.g. Indore Railway Station, Rajwada or PIN code"
                 style={{
                   width: '100%',
                   minHeight: '48px',
@@ -732,7 +1615,14 @@ function BookingRouteStep({
                     aria-label="Clear pickup location"
                     onClick={() => {
                       setPickupAddress('');
+                      setPickupFullAddress('');
                       setPickupCoords(null);
+                      setPickupSuggestions([]);
+                      setPickupSearchAttempted(false);
+                      setPickupSearchError('');
+                      setPickupHighlightIdx(-1);
+                      setNearbyField(null);
+                      if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
                     }}
                     style={{
                       width: '28px',
@@ -779,28 +1669,27 @@ function BookingRouteStep({
               </div>
             </div>
 
-            {/* Pickup Presets */}
-            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.4rem', paddingLeft: '2.5rem' }}>
-              <span style={{ fontSize: '0.72rem', color: 'var(--color-text-faint)', alignSelf: 'center' }}>Presets:</span>
-              {QUICK_LOCATIONS.slice(0, 3).map((loc) => (
-                <button
-                  key={loc.name}
-                  type="button"
-                  onClick={() => handleSelectPreset('pickup', loc)}
-                  style={{
-                    padding: '0.2rem 0.55rem',
-                    fontSize: '0.72rem',
-                    borderRadius: 'var(--radius-full)',
-                    border: '1px solid var(--color-brand-border)',
-                    backgroundColor: 'var(--color-bg-subtle)',
-                    color: 'var(--color-text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {loc.name.split(' ')[0]}
-                </button>
-              ))}
-            </div>
+            <LocationFieldExtras
+              fieldId="pickup"
+              query={pickupAddress}
+              coords={pickupCoords}
+              fullAddress={pickupFullAddress}
+              suggestions={pickupSuggestions}
+              searching={pickupSearching}
+              searchAttempted={pickupSearchAttempted}
+              searchError={pickupSearchError}
+              highlightedIndex={pickupHighlightIdx}
+              onSelectSuggestion={(item) => handleSelectSuggestion('pickup', item)}
+              nearbyOpen={nearbyField === 'pickup'}
+              nearbyLoading={nearbyLoading}
+              nearbyError={nearbyError}
+              nearbyPlaces={nearbyPlaces}
+              onToggleNearby={() => handleToggleNearby('pickup')}
+              onSelectNearby={(item) => handleSelectSuggestion('pickup', item)}
+              onAdjustOnMap={() => handleAdjustOnMap('pickup')}
+              presets={QUICK_LOCATIONS.slice(0, 4)}
+              onSelectPreset={(loc) => handleSelectPreset('pickup', loc)}
+            />
           </div>
 
           {/* Swap Control */}
@@ -850,19 +1739,27 @@ function BookingRouteStep({
               <input
                 id="dest-input"
                 type="text"
+                autoComplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={!destCoords && destSuggestions.length > 0}
+                aria-controls="dest-suggestions-list"
                 value={destAddress}
+                onFocus={(e) => e.target.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })}
+                onKeyDown={(e) => handleSuggestionKeyDown('dest', e)}
                 onChange={(e) => {
                   setDestAddress(e.target.value);
+                  setDestFullAddress('');
                   setDestCoords(null);
+                  setDestSuggestions([]);
+                  setDestSearchAttempted(false);
+                  setDestSearchError('');
+                  setDestHighlightIdx(-1);
+                  setNearbyField(null);
+                  if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
                   setStepError('');
                 }}
-                placeholder={
-                  serviceMode === 'RURAL'
-                    ? 'e.g. District Hospital or Highway Toll Junction'
-                    : serviceMode === 'SMALL_TOWN'
-                    ? 'e.g. Railway Colony or Tehsil Office'
-                    : 'e.g. Vijay Nagar Square or Palasia'
-                }
+                placeholder="e.g. Vijay Nagar Square, Palasia or Pithampur"
                 style={{
                   width: '100%',
                   minHeight: '48px',
@@ -880,7 +1777,14 @@ function BookingRouteStep({
                   aria-label="Clear destination"
                   onClick={() => {
                     setDestAddress('');
+                    setDestFullAddress('');
                     setDestCoords(null);
+                    setDestSuggestions([]);
+                    setDestSearchAttempted(false);
+                    setDestSearchError('');
+                    setDestHighlightIdx(-1);
+                    setNearbyField(null);
+                    if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
                   }}
                   style={{
                     position: 'absolute',
@@ -903,28 +1807,27 @@ function BookingRouteStep({
               )}
             </div>
 
-            {/* Destination Presets */}
-            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.4rem', paddingLeft: '2.5rem' }}>
-              <span style={{ fontSize: '0.72rem', color: 'var(--color-text-faint)', alignSelf: 'center' }}>Presets:</span>
-              {QUICK_LOCATIONS.slice(3, 6).map((loc) => (
-                <button
-                  key={loc.name}
-                  type="button"
-                  onClick={() => handleSelectPreset('dest', loc)}
-                  style={{
-                    padding: '0.2rem 0.55rem',
-                    fontSize: '0.72rem',
-                    borderRadius: 'var(--radius-full)',
-                    border: '1px solid var(--color-brand-border)',
-                    backgroundColor: 'var(--color-bg-subtle)',
-                    color: 'var(--color-text-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {loc.name.split(' ')[0]}
-                </button>
-              ))}
-            </div>
+            <LocationFieldExtras
+              fieldId="dest"
+              query={destAddress}
+              coords={destCoords}
+              fullAddress={destFullAddress}
+              suggestions={destSuggestions}
+              searching={destSearching}
+              searchAttempted={destSearchAttempted}
+              searchError={destSearchError}
+              highlightedIndex={destHighlightIdx}
+              onSelectSuggestion={(item) => handleSelectSuggestion('dest', item)}
+              nearbyOpen={nearbyField === 'dest'}
+              nearbyLoading={nearbyLoading}
+              nearbyError={nearbyError}
+              nearbyPlaces={nearbyPlaces}
+              onToggleNearby={() => handleToggleNearby('dest')}
+              onSelectNearby={(item) => handleSelectSuggestion('dest', item)}
+              onAdjustOnMap={() => handleAdjustOnMap('dest')}
+              presets={QUICK_LOCATIONS.slice(2, 6)}
+              onSelectPreset={(loc) => handleSelectPreset('dest', loc)}
+            />
           </div>
         </div>
 
@@ -947,7 +1850,7 @@ function BookingRouteStep({
         )}
 
         {/* Interactive Route Preview & Click-to-Pin Map (Phase 9.4) */}
-        <div style={{ marginBottom: '1.5rem' }}>
+        <div ref={mapSectionRef} style={{ marginBottom: '1.5rem' }}>
           <div
             style={{
               display: 'flex',
@@ -1107,6 +2010,9 @@ function BookingRouteStep({
             pickupCoords={pickupCoords}
             destCoords={destCoords}
             routeGeometry={routeGeometry || estimates?.geometry || null}
+            alternativeRoutes={alternativeRoutes}
+            selectedRouteIndex={selectedRouteIndex}
+            routeUnavailable={Boolean(estimates?.routeUnavailable || estimateError)}
             estimates={estimates}
             isRouteStale={Boolean(
               estimating ||
@@ -1116,90 +2022,119 @@ function BookingRouteStep({
             )}
             selectionMode={mapSelectionMode}
             onSelectCoords={handleMapSelectCoords}
-            height="280px"
+            height="responsive"
           />
-        </div>
 
-        {/* Service Mode Selector */}
-        <div style={{ marginBottom: '1.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--color-text-secondary)' }}>
-              Service Area Classification
-            </span>
-            <span style={{ fontSize: '0.72rem', color: 'var(--color-brand-primary)', fontWeight: '600' }}>
-              Inclusive Mobility Mode
-            </span>
-          </div>
+          {/* Live Road Route Distance, Travel Time & Alternative Routes Summary */}
+          {estimating && pickupAddress.trim() && destAddress.trim() && (
+            <div
+              id="route-distance-loading"
+              role="status"
+              style={{
+                marginTop: '0.75rem',
+                padding: '0.65rem 0.85rem',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                fontSize: '0.8rem',
+                color: '#1e40af',
+                fontWeight: '600',
+              }}
+            >
+              ⏳ Calculating road route distance and travel time via OSRM…
+            </div>
+          )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.65rem' }}>
-            {SERVICE_MODES.map((sm) => {
-              const isSelected = serviceMode === sm.id;
-              return (
-                <button
-                  key={sm.id}
-                  type="button"
-                  id={`service-mode-${sm.id.toLowerCase().replace('_', '-')}`}
-                  onClick={() => setServiceMode(sm.id)}
-                  style={{
-                    padding: '0.85rem 0.65rem',
-                    backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
-                    border: isSelected ? '2px solid var(--color-brand-primary)' : '1px solid var(--color-brand-border)',
-                    borderRadius: 'var(--radius-md)',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    color: 'var(--color-text-primary)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.25rem',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '1.25rem' }}>{sm.icon}</span>
-                    <span
-                      style={{
-                        fontSize: '0.65rem',
-                        fontWeight: '700',
-                        textTransform: 'uppercase',
-                        padding: '0.1rem 0.35rem',
-                        borderRadius: 'var(--radius-sm)',
-                        backgroundColor: isSelected ? '#dbeafe' : 'var(--color-bg-subtle)',
-                        color: isSelected ? 'var(--color-brand-primary)' : 'var(--color-text-faint)',
-                      }}
-                    >
-                      {sm.tag}
+          {!estimating && (estimates?.routeUnavailable || estimateError) && (
+            <div
+              id="route-distance-unavailable"
+              role="alert"
+              style={{
+                marginTop: '0.75rem',
+                padding: '0.75rem 0.9rem',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: '#fef2f2',
+                border: '1px solid #fecaca',
+                fontSize: '0.82rem',
+                color: '#991b1b',
+              }}
+            >
+              <strong>Route distance unavailable</strong> —{' '}
+              {estimateError || estimates?.note || 'Unable to resolve a road-network route between the selected locations.'}
+            </div>
+          )}
+
+          {!estimating && estimates && !estimates.routeUnavailable && estimates.estimatedDistance != null && (
+            <div
+              id="route-distance-summary-card"
+              style={{
+                marginTop: '0.75rem',
+                padding: '0.85rem 1rem',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: '#f8fafc',
+                border: '1px solid var(--color-brand-border-strong)',
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                <div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--color-text-muted)' }}>
+                    {estimates.distanceLabel || 'Estimated road distance'} ({estimates.routingProvider || 'OSRM'})
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.85rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                    <span id="route-summary-km" style={{ fontFamily: 'var(--font-heading)', fontSize: '1.15rem', fontWeight: '800', color: 'var(--color-brand-dark)' }}>
+                      {estimates.estimatedDistance} km
                     </span>
+                    {estimates.estimatedDuration != null && (
+                      <span id="route-summary-duration" style={{ fontSize: '0.9rem', fontWeight: '700', color: 'var(--color-brand-primary)' }}>
+                        ~{estimates.estimatedDuration} mins est. travel time
+                      </span>
+                    )}
                   </div>
-                  <div style={{ fontWeight: '700', fontSize: '0.88rem', marginTop: '0.15rem' }}>
-                    {sm.name}
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', lineHeight: '1.3' }}>
-                    {sm.description}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                </div>
+                {estimates.routeSummary && (
+                  <span style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--color-text-secondary)', backgroundColor: '#ffffff', padding: '0.25rem 0.6rem', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-brand-border)' }}>
+                    🛣️ {estimates.routeSummary}
+                  </span>
+                )}
+              </div>
 
-          {/* Context-sensitive Guidance Box */}
-          <div
-            id="service-mode-guidance-box"
-            style={{
-              marginTop: '0.75rem',
-              padding: '0.65rem 0.85rem',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              fontSize: '0.8rem',
-              color: 'var(--color-brand-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-            }}
-          >
-            <span>ℹ️</span>
-            <span>{SERVICE_MODES.find((sm) => sm.id === serviceMode)?.guidance}</span>
-          </div>
+              <div style={{ marginTop: '0.4rem', fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
+                Drag P or D pins on the map to adjust coordinates. Confirmed travelled distance is finalized upon trip completion.
+              </div>
+
+              {Array.isArray(alternativeRoutes) && alternativeRoutes.length > 1 && typeof setSelectedRouteIndex === 'function' && (
+                <div style={{ marginTop: '0.65rem', paddingTop: '0.6rem', borderTop: '1px solid var(--color-brand-border)' }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--color-text-secondary)', marginBottom: '0.35rem' }}>
+                    Available Road Routes ({alternativeRoutes.length}):
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                    {alternativeRoutes.map((routeOpt, idx) => {
+                      const active = idx === selectedRouteIndex;
+                      return (
+                        <button
+                          key={`alt-route-${idx}`}
+                          type="button"
+                          onClick={() => setSelectedRouteIndex(idx)}
+                          style={{
+                            padding: '0.35rem 0.7rem',
+                            fontSize: '0.75rem',
+                            fontWeight: active ? '700' : '600',
+                            borderRadius: 'var(--radius-md)',
+                            border: active ? '1.5px solid #2563eb' : '1px solid var(--color-brand-border-strong)',
+                            backgroundColor: active ? '#eff6ff' : '#ffffff',
+                            color: active ? '#1e40af' : 'var(--color-text-secondary)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Route {idx + 1}: {routeOpt.distanceKm} km • {routeOpt.durationMinutes} min
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Optional Local Landmark References (Expandable) */}
@@ -1921,9 +2856,10 @@ function BookingRouteStep({
           type="submit"
           id="btn-next-to-vehicles"
           className="btn-primary"
+          disabled={resolvingContinue}
           style={{ width: '100%', minHeight: '48px', fontSize: '1rem', fontWeight: '700' }}
         >
-          <span>Next: Choose Vehicle & View Fares</span>
+          <span>{resolvingContinue ? 'Verifying Road Route…' : 'Next: Choose Vehicle & View Fares'}</span>
           <span>→</span>
         </button>
       </form>

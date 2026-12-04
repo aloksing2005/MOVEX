@@ -222,35 +222,15 @@ function VehicleSelectorStep({
     availableVehicles.find((v) => v.id === category || v.serviceId === category) ||
     availableVehicles[0] ||
     VEHICLES[0];
-  const simulatedFallbackFare =
-    category === 'AUTO' ? 65 :
-    category === 'CAR_CAB' || category === 'CAB' ? 145 :
-    category === 'BIKE' || category === 'BIKE_TAXI' ? 45 :
-    category === 'SCOOTER' || category === 'SCOOTER_TAXI' ? 40 :
-    category === 'E_RICKSHAW' ? 30 :
-    category === 'INTERCITY_CAB' ? 1950 :
-    category === 'CARPOOL' || category === 'CARPOOLING' ? 95 :
-    category === 'PARCEL_BIKE' || category === 'BIKE_PARCEL' ? 55 :
-    category === 'PARCEL_SCOOTER' || category === 'SCOOTER_PARCEL' ? 50 :
-    category === 'PARCEL_E_CART' || category === 'E_RICKSHAW_GOODS' ? 160 :
-    category === 'MINI_TRUCK' ? 580 :
-    category === 'PICKUP_TRUCK' ? 920 :
-    category === 'GOODS_TRUCK' ? 2400 :
-    category === 'INTERCITY_LOGISTICS' ? 7800 : 120;
-
-  const selectedEstimate =
-    estimates?.estimates?.[category] ||
-    estimates?.estimates?.[selectedVehicle.id] ||
-    estimates?.selected ||
-    {
-      fare: simulatedFallbackFare,
-      baseFare: 40,
-      distanceFare: Math.max(0, simulatedFallbackFare - 40),
-      estimatedDistance: 5.4,
-      estimatedDuration: 18,
-      currency: 'INR',
-      isSimulatedDemo: true,
-    };
+  const isRouteUnavailable = Boolean(estimates?.routeUnavailable || estimateError);
+  const selectedEstimate = isRouteUnavailable
+    ? null
+    : estimates?.estimates?.[category] ||
+      estimates?.estimates?.[selectedVehicle.id] ||
+      estimates?.selected ||
+      null;
+  const displayDurationMinutes =
+    estimates?.estimatedDuration ?? selectedEstimate?.estimatedDuration ?? null;
   const isSelectedTruckOverLimit =
     serviceType === 'PARCEL' &&
     category === 'MINI_TRUCK' &&
@@ -355,9 +335,10 @@ function VehicleSelectorStep({
         </button>
       </div>
 
-      {/* Error / Loading notices */}
-      {estimateError && (
+      {/* Error / Route Unavailable / Loading notices */}
+      {(estimateError || estimates?.routeUnavailable) && (
         <div
+          id="vehicle-route-unavailable-banner"
           role="alert"
           style={{
             padding: '0.85rem 1rem',
@@ -374,9 +355,10 @@ function VehicleSelectorStep({
         >
           <span style={{ fontSize: '1.1rem' }}>⚠️</span>
           <div>
-            <strong>Unable to calculate fare estimate:</strong> {estimateError}
+            <strong>Route distance unavailable:</strong>{' '}
+            {estimateError || estimates?.note || 'Unable to compute a road-network route between pickup and destination.'}
             <div style={{ marginTop: '0.35rem', fontSize: '0.78rem' }}>
-              Please check your route locations or retry.
+              Return to Step 1 to select valid pickup and destination locations on the road network.
             </div>
           </div>
         </div>
@@ -644,7 +626,17 @@ function VehicleSelectorStep({
               {selectedVehicle.name} Fare Breakdown
             </h3>
             <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-              Total Est. Distance: <strong>{estimates?.estimatedDistance} km</strong>
+              Est. Road Distance:{' '}
+              <strong>
+                {estimates?.estimatedDistance != null
+                  ? `${estimates.estimatedDistance} km`
+                  : 'Route distance unavailable'}
+              </strong>
+              {displayDurationMinutes != null && (
+                <>
+                  {' '}• Est. Travel Time: <strong>~{displayDurationMinutes} mins</strong>
+                </>
+              )}
             </span>
           </div>
 
@@ -669,7 +661,14 @@ function VehicleSelectorStep({
           >
             <span style={{ fontSize: '1rem' }}>{estimates?.isPrototypeDistance ? '⚠️' : '✓'}</span>
             <div>
-              {estimates?.isPrototypeDistance ? (
+              {estimates?.distanceType === 'ROAD_ROUTING' ? (
+                <>
+                  <strong>Estimated Road Distance ({estimates?.routingProvider || 'OSRM'}):</strong>{' '}
+                  {estimates?.estimatedDistance} km calculated along actual driving roads
+                  {estimates?.routeSummary ? ` (${estimates.routeSummary})` : ''}. Confirmed travelled
+                  distance is recorded upon trip completion.
+                </>
+              ) : estimates?.isPrototypeDistance ? (
                 <>
                   <strong>Approximate Prototype Estimate:</strong> Coordinates were not provided for this route.
                   The distance is evaluated against the MOVEX prototype benchmark (~{estimates?.estimatedDistance} km)
@@ -677,8 +676,8 @@ function VehicleSelectorStep({
                 </>
               ) : (
                 <>
-                  <strong>Coordinate-Based Calculation:</strong> Route distance ({estimates?.estimatedDistance} km)
-                  was derived from verified GPS coordinates and road network factors.
+                  <strong>Estimated Coordinate Calculation:</strong> Route distance ({estimates?.estimatedDistance} km)
+                  was derived from coordinates. Confirmed travelled distance is recorded upon trip completion.
                 </>
               )}
             </div>
