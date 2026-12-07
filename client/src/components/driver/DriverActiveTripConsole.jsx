@@ -175,7 +175,7 @@ function DriverActiveTripConsole({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
           gap: '1.25rem',
           marginBottom: '1.15rem',
           padding: '1rem 1.25rem',
@@ -304,7 +304,7 @@ function DriverActiveTripConsole({
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem', marginBottom: '1rem' }}>
             {/* Sender Contact */}
             <div style={{ padding: '0.9rem', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid #fde68a' }}>
               <div style={{ fontSize: '0.72rem', color: '#0f766e', textTransform: 'uppercase', fontWeight: '800', marginBottom: '0.35rem' }}>

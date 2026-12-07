@@ -27,10 +27,10 @@ const router = Router();
 router.post('/estimate', fareEstimateRateLimiter, estimateFreightRate);
 
 // ── Protected Consignor Endpoints ──────────────────────────────
-router.post('/', protect, createFreight);
+router.post('/', protect, requireRole('passenger'), createFreight);
 router.get('/:id', protect, getFreight);
-router.patch('/:id/cancel', protect, cancelFreight);
-router.post('/:id/dispute', protect, createDispute);
+router.patch('/:id/cancel', protect, requireRole('passenger'), cancelFreight);
+router.post('/:id/dispute', protect, requireRole('passenger'), createDispute);
 
 // ── Protected Driver Endpoints ─────────────────────────────────
 router.post('/:id/accept', protect, requireRole('driver'), acceptFreight);

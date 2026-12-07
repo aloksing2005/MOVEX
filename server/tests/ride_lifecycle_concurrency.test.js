@@ -17,6 +17,7 @@ import assert from 'node:assert';
 import mongoose from 'mongoose';
 
 process.env.NODE_ENV = 'test';
+process.env.DEMO_MODE = 'true';
 process.env.JWT_SECRET = 'movex_test_jwt_secret_for_harness_32ch';
 
 let RIDE_STATUS;

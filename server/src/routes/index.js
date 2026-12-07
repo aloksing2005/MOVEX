@@ -7,6 +7,7 @@
 
 import { Router } from 'express';
 import healthRouter from './healthRoutes.js';
+import configRouter from './configRoutes.js';
 import authRouter from './authRoutes.js';
 import rideRouter from './rideRoutes.js';
 import driverRouter from './driverRoutes.js';
@@ -19,6 +20,7 @@ const apiRouter = Router();
 
 // ── Registered Routes ─────────────────────────────────────────
 apiRouter.use('/health', healthRouter);
+apiRouter.use('/config', configRouter);
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/services', serviceRouter);
 apiRouter.use('/rides', rideRouter);

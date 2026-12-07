@@ -12,8 +12,9 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import { usePublicConfig } from '../context/PublicConfigContext.jsx';
 import { apiClient } from '../services/apiClient.js';
 import {
   getSocket,
@@ -57,11 +58,55 @@ const ALL_14_SERVICES_LIST = [
   { id: 'INTERCITY_LOGISTICS', name: 'Intercity Logistics', icon: '🚛', sector: 'Commercial Freight', cat: 'INTERCITY_LOGISTICS' },
 ];
 
+const DRIVER_TABS = [
+  { id: 'dashboard', label: '🧭 Dashboard' },
+  { id: 'applications', label: '📋 Applications' },
+  { id: 'documents', label: '📄 Documents' },
+  { id: 'jobs', label: '🚕 Jobs & Demo Earnings' },
+  { id: 'profile', label: '👤 Profile' },
+];
+
 function DriverDashboardPage() {
-  const { user } = useAuth();
+  const { user, logout, updateProfile } = useAuth();
+  const { demoMode, commercial } = usePublicConfig();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeTab = DRIVER_TABS.some((t) => t.id === rawTab) ? rawTab : 'dashboard';
+
+  function selectDriverTab(tabId) {
+    setSearchParams({ tab: tabId }, { replace: true });
+  }
 
   // Driver operational state
   const [profile, setProfile] = useState(null);
+  const [onboardingApps, setOnboardingApps] = useState([]);
+  const [jobsData, setJobsData] = useState({
+    activeJobs: [],
+    completedJobs: [],
+    cancelledJobs: [],
+    earnings: {
+      isDemoOnly: true,
+      payoutsEnabled: false,
+      commercialDispatchEnabled: false,
+      currency: 'INR',
+      badge: 'DEMO ONLY',
+      notice: 'DEMO ONLY — Simulated trip estimates only. Real payouts and settlements are disabled.',
+      completedTripsCount: 0,
+      activeTripsCount: 0,
+      totalSimulatedEarningsInr: 0,
+    },
+  });
+  const [driverProfileDraft, setDriverProfileDraft] = useState({
+    name: null,
+    phone: null,
+  });
+  const [savingDriverProfile, setSavingDriverProfile] = useState(false);
+
+  const driverProfileForm = {
+    name: driverProfileDraft.name ?? user?.name ?? '',
+    phone: driverProfileDraft.phone ?? user?.phone ?? '',
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
@@ -152,6 +197,19 @@ function DriverDashboardPage() {
         if (res.data.profile?.currentLocation?.latitude != null) {
           setCustomLat(String(res.data.profile.currentLocation.latitude));
           setCustomLon(String(res.data.profile.currentLocation.longitude));
+        }
+
+        // Load onboarding applications & simulated jobs in parallel without blocking core profile
+        const [onbRes, jobsRes] = await Promise.allSettled([
+          apiClient.driver.getOnboarding(),
+          apiClient.driver.getJobs(),
+        ]);
+        if (!isCancelled && onbRes.status === 'fulfilled') {
+          const apps = onbRes.value?.data?.applications || (onbRes.value?.data?.application ? [onbRes.value.data.application] : []);
+          setOnboardingApps(apps);
+        }
+        if (!isCancelled && jobsRes.status === 'fulfilled' && jobsRes.value?.data) {
+          setJobsData(jobsRes.value.data);
         }
       } catch (err) {
         if (!isCancelled) {
@@ -723,6 +781,48 @@ function DriverDashboardPage() {
         onDismissError={() => setError('')}
       />
 
+      {/* Driver Role Navigation Tabs */}
+      <nav
+        aria-label="Driver Dashboard Sections"
+        style={{
+          display: 'flex',
+          gap: '0.45rem',
+          background: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: 'var(--radius-lg)',
+          padding: '0.45rem',
+          marginTop: '1.25rem',
+          marginBottom: '1.25rem',
+          overflowX: 'auto',
+          boxShadow: 'var(--shadow-sm)',
+        }}
+      >
+        {DRIVER_TABS.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`driver-tab-${tab.id}`}
+              type="button"
+              onClick={() => selectDriverTab(tab.id)}
+              style={{
+                padding: '0.62rem 1.05rem',
+                borderRadius: 'var(--radius-md)',
+                border: 'none',
+                background: isActive ? '#0f172a' : 'transparent',
+                color: isActive ? '#ffffff' : '#475569',
+                fontWeight: '700',
+                fontSize: '0.86rem',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Real-time Dispatch Reconnection Exhaustion Alert */}
       {socketExhausted && (
         <div
@@ -770,10 +870,10 @@ function DriverDashboardPage() {
       )}
 
       {/* Driver Metric & Stats Bar */}
-      <DriverStatsBar profile={profile} />
+      {activeTab === 'dashboard' && <DriverStatsBar profile={profile} />}
 
       {/* ── Unapproved Driver Onboarding Barrier ── */}
-      {profile?.onboardingStatus !== 'APPROVED' && (
+      {(activeTab === 'dashboard' || activeTab === 'applications') && profile?.onboardingStatus !== 'APPROVED' && (
         <div
           id="driver-onboarding-pending-banner"
           role="alert"
@@ -840,6 +940,7 @@ function DriverDashboardPage() {
       )}
 
       {/* ── 14-Service Onboarding & Multi-Service Approval Card ── */}
+      {(activeTab === 'applications' || activeTab === 'dashboard') && (
       <div
         id="driver-14-service-matrix-card"
         className="card-surface"
@@ -880,7 +981,7 @@ function DriverDashboardPage() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(245px, 1fr))', gap: '0.8rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 245px), 1fr))', gap: '0.8rem' }}>
           {ALL_14_SERVICES_LIST.map((srv) => {
             const isDriverRegisteredForThis =
               profile?.vehicleCategory === srv.cat ||
@@ -997,9 +1098,231 @@ function DriverDashboardPage() {
           })}
         </div>
       </div>
+      )}
+
+      {/* ── TAB: Documents Verification Status ── */}
+      {activeTab === 'documents' && (
+        <section id="driver-documents-section" aria-label="Document Verification Status" style={{ marginBottom: '1.75rem' }}>
+          <div className="glass-card" style={{ padding: '1.5rem', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderTop: '4px solid #2563eb', borderRadius: 'var(--radius-lg)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div>
+                <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.15rem', fontWeight: '800', margin: 0 }}>
+                  Document Verification Status
+                </h2>
+                <p style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                  Statutory documents submitted for your driver partner applications. Commercial dispatch requires full admin verification.
+                </p>
+              </div>
+              <Link to="/driver/register?tab=status" className="btn-secondary" style={{ textDecoration: 'none', fontSize: '0.82rem', fontWeight: '700' }}>
+                Upload / Renew Documents →
+              </Link>
+            </div>
+
+            {onboardingApps.length === 0 ? (
+              <div style={{ padding: '1.35rem', backgroundColor: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: 'var(--radius-md)' }}>
+                <div style={{ fontWeight: '700', color: 'var(--color-text-primary)', marginBottom: '0.35rem' }}>
+                  Onboarding Verification Status: {profile?.onboardingStatus || 'PENDING_REVIEW'}
+                </div>
+                <p style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', margin: '0 0 0.75rem 0' }}>
+                  No granular uploaded document records returned yet for this session. Manage your Driving License, Vehicle RC, Insurance, Permit, and Police Verification via the Driver Registration portal.
+                </p>
+                <Link to="/driver/register" className="btn-primary" style={{ textDecoration: 'none', fontSize: '0.82rem' }}>
+                  Open Document Upload Center →
+                </Link>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {onboardingApps.map((app) => {
+                  const docs = Object.entries(app.documents || {});
+                  return (
+                    <div key={app.id || app._id || app.applicationNumber} style={{ padding: '1.1rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-md)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                        <strong>{app.serviceCategory || 'DRIVER'} Application ({app.applicationNumber || app.id})</strong>
+                        <span style={{ fontSize: '0.74rem', fontWeight: '800', padding: '0.18rem 0.6rem', borderRadius: '999px', backgroundColor: app.status === 'APPROVED' ? '#ecfdf5' : '#fffbeb', color: app.status === 'APPROVED' ? '#047857' : '#b45309' }}>
+                          {app.status}
+                        </span>
+                      </div>
+                      {docs.length === 0 ? (
+                        <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>No documents uploaded yet for this service category.</div>
+                      ) : (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '0.65rem' }}>
+                          {docs.map(([docKey, docInfo]) => (
+                            <div key={docKey} style={{ padding: '0.75rem', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-sm)' }}>
+                              <div style={{ fontSize: '0.8rem', fontWeight: '700' }}>{docKey}</div>
+                              <div style={{ fontSize: '0.74rem', color: docInfo?.verificationStatus === 'VERIFIED' ? '#047857' : '#b45309', fontWeight: '700', marginTop: '0.2rem' }}>
+                                Status: {docInfo?.verificationStatus || 'PENDING'}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ── TAB: Jobs & DEMO ONLY Earnings ── */}
+      {(activeTab === 'jobs' || activeTab === 'dashboard') && (
+        <section id="driver-demo-earnings-section" aria-label="Demo Only Driver Earnings" style={{ marginBottom: '1.75rem' }}>
+          <div className="glass-card" style={{ padding: '1.35rem 1.5rem', backgroundColor: '#fffbeb', border: '1.5px solid #fde68a', borderLeft: '5px solid #d97706', borderRadius: 'var(--radius-lg)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
+              <div>
+                <div style={{ display: 'inline-block', fontSize: '0.72rem', fontWeight: '800', padding: '0.18rem 0.6rem', borderRadius: '999px', backgroundColor: '#d97706', color: '#ffffff', marginBottom: '0.35rem' }}>
+                  DEMO ONLY — NO REAL PAYOUTS
+                </div>
+                <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.1rem', fontWeight: '800', margin: 0, color: '#92400e' }}>
+                  Simulated Earnings Summary (DEMO ONLY)
+                </h2>
+              </div>
+              <div style={{ fontSize: '1.65rem', fontWeight: '900', color: '#92400e', fontFamily: 'var(--font-heading)' }}>
+                ₹{(jobsData.earnings?.totalSimulatedEarningsInr ?? 0).toLocaleString('en-IN')}
+              </div>
+            </div>
+            <p style={{ fontSize: '0.82rem', color: '#78350f', margin: 0, lineHeight: 1.5 }}>
+              {jobsData.earnings?.notice || 'DEMO ONLY — Simulated trip estimates only. Real payouts, commercial dispatch, and money movement are strictly disabled.'} Completed simulated trips: <strong>{jobsData.earnings?.completedTripsCount ?? 0}</strong> • Active simulation jobs: <strong>{jobsData.earnings?.activeTripsCount ?? 0}</strong>.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'jobs' && (
+        <section id="driver-jobs-history-section" aria-label="Driver Simulation Jobs" style={{ marginBottom: '1.75rem' }}>
+          <div className="glass-card" style={{ padding: '1.5rem', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderTop: '4px solid #0d9488', borderRadius: 'var(--radius-lg)' }}>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.15rem', fontWeight: '800', margin: '0 0 1rem 0' }}>
+              Active &amp; Completed Simulation Jobs
+            </h2>
+            {[...(jobsData.activeJobs || []), ...(jobsData.completedJobs || [])].length === 0 ? (
+              <div style={{ padding: '1.5rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: 'var(--radius-md)', border: '1px dashed #cbd5e1', color: 'var(--color-text-muted)' }}>
+                No simulation jobs completed or active yet. Approved drivers in simulation mode can accept incoming requests on the Dashboard tab.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {[...(jobsData.activeJobs || []), ...(jobsData.completedJobs || [])].map((job) => (
+                  <div key={job.id} style={{ padding: '1rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <div>
+                      <div style={{ fontSize: '0.75rem', fontWeight: '800', color: '#0f766e', marginBottom: '0.2rem' }}>
+                        {job.status} • {job.serviceId} • DEMO ONLY
+                      </div>
+                      <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'var(--color-text-primary)' }}>
+                        {job.pickupAddress} → {job.destinationAddress}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontWeight: '800', fontSize: '1rem', color: '#92400e' }}>₹{job.fareInr ?? 0}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>Simulated Estimate</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ── TAB: Driver Profile & Vehicle Info ── */}
+      {activeTab === 'profile' && (
+        <section id="driver-profile-section" aria-label="Driver Profile and Vehicle Information" style={{ marginBottom: '1.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1.25rem' }}>
+            <div className="glass-card" style={{ padding: '1.5rem', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderTop: '4px solid #0d9488', borderRadius: 'var(--radius-lg)' }}>
+              <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.15rem', fontWeight: '800', margin: '0 0 1rem 0' }}>
+                Driver Profile &amp; Vehicle Details
+              </h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.88rem', color: 'var(--color-text-secondary)', marginBottom: '1.2rem' }}>
+                <div><strong>Name:</strong> {user?.name || '—'}</div>
+                <div><strong>Email:</strong> {user?.email || '—'}</div>
+                <div><strong>Vehicle Category:</strong> {profile?.vehicleCategory || 'Not Assigned'}</div>
+                <div><strong>Vehicle Model:</strong> {profile?.vehicleModel || 'Pending Verification'}</div>
+                <div><strong>Vehicle Number:</strong> {profile?.vehicleNumber || 'Pending Verification'}</div>
+                <div><strong>Onboarding Standing:</strong> {profile?.onboardingStatus || 'PENDING_REVIEW'}</div>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSavingDriverProfile(true);
+                  setError('');
+                  setActionMessage('');
+                  try {
+                    await updateProfile({ name: driverProfileForm.name.trim(), phone: driverProfileForm.phone.trim() });
+                    setActionMessage('Driver profile contact details updated.');
+                  } catch (err) {
+                    setError(err.message || 'Could not update driver profile.');
+                  } finally {
+                    setSavingDriverProfile(false);
+                  }
+                }}
+                style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0' }}
+              >
+                <label style={{ fontSize: '0.78rem', fontWeight: '700' }}>
+                  Full Name
+                  <input
+                    type="text"
+                    value={driverProfileForm.name}
+                    onChange={(e) => setDriverProfileDraft((p) => ({ ...p, name: e.target.value }))}
+                    required
+                    minLength={2}
+                    style={{ width: '100%', marginTop: '0.25rem', padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-md)', border: '1px solid #cbd5e1' }}
+                  />
+                </label>
+                <label style={{ fontSize: '0.78rem', fontWeight: '700' }}>
+                  Mobile Number
+                  <input
+                    type="tel"
+                    value={driverProfileForm.phone}
+                    onChange={(e) => setDriverProfileDraft((p) => ({ ...p, phone: e.target.value }))}
+                    style={{ width: '100%', marginTop: '0.25rem', padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-md)', border: '1px solid #cbd5e1' }}
+                  />
+                </label>
+                <button type="submit" disabled={savingDriverProfile} className="btn-primary" style={{ alignSelf: 'flex-start', fontSize: '0.84rem', fontWeight: '700' }}>
+                  {savingDriverProfile ? 'Saving…' : 'Update Contact Details'}
+                </button>
+              </form>
+            </div>
+
+            <div className="glass-card" style={{ padding: '1.5rem', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderTop: '4px solid #dc2626', borderRadius: 'var(--radius-lg)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1rem' }}>
+              <div>
+                <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.1rem', fontWeight: '800', margin: '0 0 0.5rem 0' }}>
+                  Simulation &amp; Commercial Safeguards
+                </h2>
+                <p style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', lineHeight: 1.6 }}>
+                  {demoMode
+                    ? 'Availability toggles operate solely inside MOVEX simulation mode (DEMO_MODE=true). Commercial dispatch, live passenger billing, and monetary driver settlements remain locked until regulatory clearance.'
+                    : (commercial?.dispatchAuthorized
+                      ? 'Your driver partner account is verified and commercial dispatch authorization is active under statutory aggregator compliance.'
+                      : 'Your driver partner account is verified for onboarding. Commercial passenger dispatch, live billing, and monetary settlements remain locked until statutory aggregator licensing is verified.')}
+                </p>
+              </div>
+              <button
+                id="driver-logout-btn"
+                type="button"
+                onClick={() => {
+                  logout();
+                  navigate('/login', { replace: true });
+                }}
+                style={{
+                  padding: '0.65rem 1.1rem',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid #fecaca',
+                  backgroundColor: '#fef2f2',
+                  color: '#b91c1c',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  alignSelf: 'flex-start',
+                }}
+              >
+                Sign Out of Driver Console
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Dominant Active Trip Console (Elevated above background feeds when active) */}
-      {activeTrip && (
+      {(activeTab === 'dashboard' || activeTab === 'jobs') && activeTrip && (
         <DriverActiveTripConsole
           activeTrip={activeTrip}
           socketConnected={socketConnected}
@@ -1017,10 +1340,11 @@ function DriverDashboardPage() {
       )}
 
       {/* Dual Operational Grid: Geolocation Health + Matching Offers */}
+      {activeTab === 'dashboard' && (
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
           gap: '1.75rem',
           alignItems: 'start',
         }}
@@ -1060,6 +1384,7 @@ function DriverDashboardPage() {
           onRejectRide={handleRejectRide}
         />
       </div>
+      )}
 
       {/* Accessible In-App Emergency Cancellation Modal */}
       <DriverEmergencyCancelModal

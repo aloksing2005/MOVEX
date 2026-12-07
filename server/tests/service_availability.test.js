@@ -12,7 +12,7 @@
  *     AND independently via assertServiceBookingAllowed when DEMO_MODE is simulated false.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { config } from '../src/config/env.js';
@@ -29,6 +29,16 @@ import serviceRouter from '../src/routes/serviceRoutes.js';
 import { createRide, reserveCarpool } from '../src/controllers/rideController.js';
 import { createParcel } from '../src/controllers/parcelController.js';
 import { createFreight } from '../src/controllers/freightController.js';
+
+let initialDemoMode;
+before(() => {
+  initialDemoMode = config.demoMode;
+  config.demoMode = true;
+});
+
+after(() => {
+  config.demoMode = initialDemoMode;
+});
 
 function createMockRes() {
   return {

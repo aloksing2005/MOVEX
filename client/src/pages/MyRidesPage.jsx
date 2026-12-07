@@ -680,7 +680,7 @@ function MyRidesPage() {
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
                     gap: '0.85rem',
                     padding: '0.85rem 0',
                     borderTop: '1px solid var(--color-brand-border)',

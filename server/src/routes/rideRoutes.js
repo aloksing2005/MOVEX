@@ -32,7 +32,7 @@ import {
   reserveCarpool,
   cancelCarpool,
 } from '../controllers/rideController.js';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, requireRole } from '../middleware/authMiddleware.js';
 import {
   rideCreationRateLimiter,
   fareEstimateRateLimiter,
@@ -49,20 +49,20 @@ router.get('/services', getServiceCatalogList);
 router.get('/services/:serviceId', getServiceCatalogDetail);
 
 // ── Protected Passenger Endpoints ──────────────────────────────
-router.post('/', protect, rideCreationRateLimiter, createRide);
-router.get('/', protect, getMyRides);
+router.post('/', protect, requireRole('passenger'), rideCreationRateLimiter, createRide);
+router.get('/', protect, requireRole('passenger'), getMyRides);
 router.get('/:id', protect, getRide);
-router.patch('/:id/cancel', protect, cancelRide);
-router.post('/:id/match', protect, startMatching);
-router.patch('/:id/matching', protect, startMatching);
+router.patch('/:id/cancel', protect, requireRole('passenger'), cancelRide);
+router.post('/:id/match', protect, requireRole('passenger'), startMatching);
+router.patch('/:id/matching', protect, requireRole('passenger'), startMatching);
 
 // ── Phase 5 Recovery Endpoints ─────────────────────────────────
-router.get('/:id/recovery', protect, getRecovery);
-router.post('/:id/recover', protect, triggerRecovery);
-router.post('/:id/recover-otp', protect, recoverOtp);
+router.get('/:id/recovery', protect, requireRole('passenger'), getRecovery);
+router.post('/:id/recover', protect, requireRole('passenger'), triggerRecovery);
+router.post('/:id/recover-otp', protect, requireRole('passenger'), recoverOtp);
 
 // ── Wave 2 Carpooling Endpoints ────────────────────────────────
-router.post('/:id/carpool/reserve', protect, reserveCarpool);
-router.post('/:id/carpool/cancel', protect, cancelCarpool);
+router.post('/:id/carpool/reserve', protect, requireRole('passenger'), reserveCarpool);
+router.post('/:id/carpool/cancel', protect, requireRole('passenger'), cancelCarpool);
 
 export default router;

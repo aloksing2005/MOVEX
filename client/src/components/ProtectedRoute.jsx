@@ -42,20 +42,38 @@ function ProtectedRoute({ children, requiredRole = null }) {
       requiredRole === 'admin'
         ? 'Admin Dashboard access is restricted. Sign in with the authorized admin credentials.'
         : undefined;
-    return <Navigate to="/login" state={{ from: location, notice: adminNotice }} replace />;
+    const loginPath = requiredRole === 'admin' ? '/admin/login' : '/login';
+    return <Navigate to={loginPath} state={{ from: location, notice: adminNotice }} replace />;
   }
 
-  // Enforce strict admin identity check in addition to role check
+  // Enforce strict Super Admin identity + role check (HTTP 403 UI equivalent for non-admin sessions)
   if (requiredRole === 'admin' && (user?.role !== 'admin' || !isAuthorizedAdminEmail(user?.email))) {
+    const safeHome = user?.role === 'driver' ? '/driver/dashboard' : '/customer/dashboard';
     return (
-      <Navigate
-        to="/login"
-        state={{
-          from: location,
-          notice: 'Admin Dashboard access is restricted to the authorized administrator account. Please sign in with admin credentials.',
+      <div
+        id="admin-access-forbidden"
+        role="alert"
+        style={{
+          maxWidth: '520px',
+          margin: '4rem auto',
+          padding: '2rem',
+          textAlign: 'center',
+          backgroundColor: '#ffffff',
+          border: '1px solid #fecaca',
+          borderTop: '4px solid #dc2626',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--shadow-sm)',
         }}
-        replace
-      />
+      >
+        <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🔒</div>
+        <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.35rem', fontWeight: '800', color: '#991b1b', marginBottom: '0.5rem' }}>
+          403 Forbidden — Restricted Super Admin Area
+        </h1>
+        <p style={{ fontSize: '0.9rem', color: 'var(--color-text-secondary)', marginBottom: '1.25rem', lineHeight: 1.6 }}>
+          Admin Dashboard access is restricted strictly to the sole authorized MOVEX Super Administrator account verified on the backend.
+        </p>
+        <Navigate to={safeHome} replace />
+      </div>
     );
   }
 
@@ -66,7 +84,7 @@ function ProtectedRoute({ children, requiredRole = null }) {
         ? '/admin/dashboard'
         : user?.role === 'driver'
         ? '/driver/dashboard'
-        : '/rides/book';
+        : '/customer/dashboard';
     return <Navigate to={fallback} replace />;
   }
 

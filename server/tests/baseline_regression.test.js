@@ -12,6 +12,7 @@ import assert from 'node:assert';
 
 // Ensure test environment before any config modules are evaluated
 process.env.NODE_ENV = 'test';
+process.env.DEMO_MODE = 'true';
 
 // Dynamic imports to guarantee NODE_ENV is set prior to module evaluation
 let mongoose;

@@ -136,7 +136,7 @@ function LocationFieldExtras({
     (searching || suggestions.length > 0 || searchAttempted || Boolean(searchError));
 
   return (
-    <div style={{ paddingLeft: '2.5rem' }}>
+    <div className="location-field-extras-indent">
       {/* Secondary Complete Address for Selected Location */}
       {coords && fullAddress && (
         <div
@@ -1030,19 +1030,31 @@ function BookingRouteStep({
       setResolvingContinue(true);
       try {
         if (!resolvedPickupCoords) {
-          const pRes = await apiClient.rides.geocode(pickupAddress.trim(), 1);
+          const pRes = await apiClient.rides.geocode(pickupAddress.trim(), {
+            limit: 1,
+            nearLat: resolvedDestCoords?.lat ?? 22.7196,
+            nearLon: resolvedDestCoords?.lon ?? 75.8577,
+          });
           const hit = pRes?.data?.results?.[0];
-          if (hit) {
-            resolvedPickupCoords = { lat: hit.lat, lon: hit.lon };
+          if (hasValidCoordinates(hit)) {
+            resolvedPickupCoords = { lat: Number(hit.lat), lon: Number(hit.lon) };
+            setPickupAddress(hit.label || hit.displayName || pickupAddress.trim());
+            setPickupFullAddress(hit.secondaryAddress || hit.displayName || '');
             setPickupCoords(resolvedPickupCoords);
             setPickupSuggestions([]);
           }
         }
         if (!resolvedDestCoords) {
-          const dRes = await apiClient.rides.geocode(destAddress.trim(), 1);
+          const dRes = await apiClient.rides.geocode(destAddress.trim(), {
+            limit: 1,
+            nearLat: resolvedPickupCoords?.lat ?? 22.7196,
+            nearLon: resolvedPickupCoords?.lon ?? 75.8577,
+          });
           const hit = dRes?.data?.results?.[0];
-          if (hit) {
-            resolvedDestCoords = { lat: hit.lat, lon: hit.lon };
+          if (hasValidCoordinates(hit)) {
+            resolvedDestCoords = { lat: Number(hit.lat), lon: Number(hit.lon) };
+            setDestAddress(hit.label || hit.displayName || destAddress.trim());
+            setDestFullAddress(hit.secondaryAddress || hit.displayName || '');
             setDestCoords(resolvedDestCoords);
             setDestSuggestions([]);
           }
@@ -1299,7 +1311,7 @@ function BookingRouteStep({
           </div>
 
           {/* Passenger count selector for standard rides */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.5rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem 0.65rem', marginTop: '0.5rem' }}>
             <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>Passenger Count:</span>
             <div style={{ display: 'flex', gap: '0.35rem' }}>
               {[1, 2, 3, 4].map((count) => (
@@ -1355,7 +1367,7 @@ function BookingRouteStep({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem', marginBottom: '0.85rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.85rem', marginBottom: '0.85rem' }}>
             <div>
               <label htmlFor="carpool-corridor-input" style={{ display: 'block', fontSize: '0.75rem', color: '#166534', fontWeight: '700', marginBottom: '0.25rem' }}>
                 Daily Commuter Corridor / Route *
@@ -1538,13 +1550,13 @@ function BookingRouteStep({
           {/* Connecting Line */}
           <div
             aria-hidden="true"
+            className="route-connecting-line"
             style={{
               position: 'absolute',
               left: '1.25rem',
               top: '1.6rem',
               bottom: '1.6rem',
               width: '2px',
-              display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               pointerEvents: 'none',
@@ -1596,11 +1608,11 @@ function BookingRouteStep({
                   if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
                   setStepError('');
                 }}
+                className="route-input-pad-pickup"
                 placeholder="e.g. Indore Railway Station, Rajwada or PIN code"
                 style={{
                   width: '100%',
                   minHeight: '48px',
-                  padding: '0.75rem 5.5rem 0.75rem 2.5rem',
                   fontSize: '0.9375rem',
                   borderRadius: 'var(--radius-lg)',
                   border: '1px solid var(--color-brand-border-strong)',
@@ -1759,11 +1771,11 @@ function BookingRouteStep({
                   if (typeof setSelectedRouteIndex === 'function') setSelectedRouteIndex(0);
                   setStepError('');
                 }}
+                className="route-input-pad-dest"
                 placeholder="e.g. Vijay Nagar Square, Palasia or Pithampur"
                 style={{
                   width: '100%',
                   minHeight: '48px',
-                  padding: '0.75rem 2.5rem 0.75rem 2.5rem',
                   fontSize: '0.9375rem',
                   borderRadius: 'var(--radius-lg)',
                   border: '1px solid var(--color-brand-border-strong)',
@@ -2171,7 +2183,7 @@ function BookingRouteStep({
 
           {showOptionalLandmarks && (
             <div style={{ padding: '1rem', backgroundColor: '#ffffff' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
                 <div>
                   <label htmlFor="pickup-landmark-input" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
                     Pickup Landmark
@@ -2263,7 +2275,7 @@ function BookingRouteStep({
             </div>
 
             {/* Contacts Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
               {/* Sender Block */}
               <div style={{ padding: '0.85rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-brand-border)' }}>
                 <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-brand-primary)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
@@ -2540,7 +2552,7 @@ function BookingRouteStep({
             </div>
 
             {/* Shifting Configuration Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
               <div>
                 <label htmlFor="shifting-type-select" style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
                   House / Shifting Size *
@@ -2692,7 +2704,7 @@ function BookingRouteStep({
             </div>
 
             {/* Contacts Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
               <div style={{ padding: '0.85rem', backgroundColor: '#ffffff', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-brand-border)' }}>
                 <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--color-brand-primary)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
                   Pickup Person Contact *

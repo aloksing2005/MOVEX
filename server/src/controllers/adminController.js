@@ -15,6 +15,19 @@ import {
   getRegulatoryReadinessView,
   activateServiceWithEvidence,
   submitEvidenceForService,
+  getCustomersDirectory,
+  getAdminServicesOverview,
+  getAdminSystemConfig,
+  getAdminParcelsOverview,
+  getAdminFreightShiftingOverview,
+  getAdminTariffConfiguration,
+  getAdminTransactionReport,
+  getAdminCancellationsAndComplaints,
+  resolveAdminComplaintRecord,
+  getAdminSupportAndNotifications,
+  resolveAdminSupportTicketRecord,
+  dispatchAdminAdvisoryNotification,
+  recordAdminActivity,
 } from '../services/adminService.js';
 import DriverOnboarding from '../models/DriverOnboarding.js';
 import {
@@ -372,6 +385,20 @@ export async function reviewAdminOnboardingApplication(req, res, next) {
     const { id } = req.params;
     const application = await reviewApplication(id, req.user, req.body);
 
+    recordAdminActivity({
+      action:
+        application.status === 'APPROVED'
+          ? 'DRIVER_ONBOARDING_APPROVED'
+          : 'DRIVER_ONBOARDING_REJECTED',
+      actor: req.user,
+      targetType: 'DRIVER_ONBOARDING',
+      targetId: id,
+      details: {
+        status: application.status,
+        serviceCategory: application.serviceCategory,
+      },
+    });
+
     res.status(200).json({
       success: true,
       message: `Onboarding application ${application.status.toLowerCase()} successfully`,
@@ -392,6 +419,17 @@ export async function reviewAdminOnboardingService(req, res, next) {
   try {
     const { id } = req.params;
     const application = await reviewService(id, req.user, req.body);
+
+    recordAdminActivity({
+      action: 'DRIVER_SERVICE_REVIEWED',
+      actor: req.user,
+      targetType: 'DRIVER_ONBOARDING',
+      targetId: id,
+      details: {
+        serviceCategory: req.body?.serviceCategory,
+        decision: req.body?.action,
+      },
+    });
 
     res.status(200).json({
       success: true,
@@ -414,6 +452,14 @@ export async function requestAdminOnboardingDocuments(req, res, next) {
     const { id } = req.params;
     const application = await requestDocuments(id, req.user, req.body);
 
+    recordAdminActivity({
+      action: 'DRIVER_ONBOARDING_DOCUMENTS_REQUESTED',
+      actor: req.user,
+      targetType: 'DRIVER_ONBOARDING',
+      targetId: id,
+      details: { status: application.status },
+    });
+
     res.status(200).json({
       success: true,
       message: 'Additional documents requested successfully',
@@ -434,6 +480,14 @@ export async function suspendAdminOnboarding(req, res, next) {
   try {
     const { id } = req.params;
     const application = await suspendDriverOnboarding(id, req.user, req.body);
+
+    recordAdminActivity({
+      action: 'DRIVER_ONBOARDING_SUSPENDED',
+      actor: req.user,
+      targetType: 'DRIVER_ONBOARDING',
+      targetId: id,
+      details: { status: application.status },
+    });
 
     res.status(200).json({
       success: true,
@@ -718,6 +772,145 @@ export async function acceptAdminBlockerOwnership(req, res, next) {
       message: `Blocker ownership accepted by '${data.namedOwner}'`,
       data,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/admin/customers
+ * Protected — admin only. Retrieves passenger customer directory (secrets & private docs excluded).
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getAdminCustomers(req, res, next) {
+  try {
+    const { search, page, limit } = req.query;
+    const data = await getCustomersDirectory({ search, page, limit });
+    res.status(200).json({
+      success: true,
+      message: 'Customer directory retrieved successfully',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/admin/services
+ * Protected — admin only. Retrieves all 14 services management and demo-lock overview.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getAdminServices(_req, res, next) {
+  try {
+    const data = getAdminServicesOverview();
+    res.status(200).json({
+      success: true,
+      message: 'Admin services overview retrieved successfully',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * GET /api/admin/config
+ * Protected — admin only. Retrieves safe platform configuration & DEMO_MODE safeguard status.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getAdminConfig(_req, res, next) {
+  try {
+    const data = getAdminSystemConfig();
+    res.status(200).json({
+      success: true,
+      message: 'Admin system configuration retrieved successfully',
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAdminParcels(req, res, next) {
+  try {
+    const data = await getAdminParcelsOverview({ status: req.query.status });
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAdminFreightShifting(_req, res, next) {
+  try {
+    const data = await getAdminFreightShiftingOverview();
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAdminTariffs(_req, res, next) {
+  try {
+    const data = getAdminTariffConfiguration();
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAdminTransactionReports(_req, res, next) {
+  try {
+    const data = getAdminTransactionReport();
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAdminCancellationsComplaints(_req, res, next) {
+  try {
+    const data = getAdminCancellationsAndComplaints();
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function resolveAdminComplaintHandler(req, res, next) {
+  try {
+    const data = resolveAdminComplaintRecord(req.params.id, req.body, req.user);
+    res.status(200).json({ success: true, message: 'Complaint resolved successfully', data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getAdminSupport(_req, res, next) {
+  try {
+    const data = await getAdminSupportAndNotifications();
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function resolveAdminSupportTicketHandler(req, res, next) {
+  try {
+    const data = resolveAdminSupportTicketRecord(req.params.id, req.body, req.user);
+    res.status(200).json({ success: true, message: 'Support ticket resolved', data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function sendAdminNotification(req, res, next) {
+  try {
+    const data = dispatchAdminAdvisoryNotification(req.body, req.user);
+    res.status(201).json({ success: true, message: 'In-app advisory logged (DEMO ONLY)', data });
   } catch (error) {
     next(error);
   }

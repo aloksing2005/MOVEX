@@ -188,6 +188,7 @@ async function request(path, options = {}, token = null) {
     response = await fetch(url, {
       ...fetchOptions,
       headers,
+      credentials: 'include',
       signal,
     });
   } catch (err) {
@@ -295,6 +296,19 @@ export const apiClient = {
       request('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
 
     /**
+     * POST /api/auth/admin/login
+     * @param {{ email, password }} body
+     */
+    adminLogin: (body) =>
+      request('/auth/admin/login', { method: 'POST', body: JSON.stringify(body) }),
+
+    /**
+     * POST /api/auth/logout
+     */
+    logout: () =>
+      request('/auth/logout', { method: 'POST' }),
+
+    /**
      * POST /api/auth/forgot-password
      * @param {{ email: string }} body
      */
@@ -313,6 +327,22 @@ export const apiClient = {
      * @param {string} [token] - Explicit token (used during session restore)
      */
     getMe: (token) => request('/auth/me', {}, token),
+
+    /**
+     * PATCH /api/auth/me
+     * @param {{ name?: string, phone?: string }} body
+     */
+    updateProfile: (body) =>
+      request('/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+
+    requestDriverOtp: (phone) =>
+      request('/auth/driver-otp/request', { method: 'POST', body: JSON.stringify({ phone }) }),
+
+    verifyDriverOtp: (phone, otp) =>
+      request('/auth/driver-otp/verify', { method: 'POST', body: JSON.stringify({ phone, otp }) }),
 
     /**
      * POST /api/auth/driver-register
@@ -611,6 +641,11 @@ export const apiClient = {
     getProfile: () => request('/driver/profile'),
 
     /**
+     * GET /api/driver/jobs
+     */
+    getJobs: () => request('/driver/jobs'),
+
+    /**
      * PATCH /api/driver/availability
      * @param {boolean} isAvailable
      */
@@ -746,6 +781,55 @@ export const apiClient = {
     getMetrics: () => request('/admin/metrics'),
 
     /**
+     * GET /api/admin/customers
+     * @param {{ search?: string, page?: number, limit?: number }} [params]
+     */
+    getCustomers: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.search) q.set('search', params.search);
+      if (params.page) q.set('page', String(params.page));
+      if (params.limit) q.set('limit', String(params.limit));
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/admin/customers${qs}`);
+    },
+
+    /**
+     * GET /api/admin/services
+     */
+    getServices: () => request('/admin/services'),
+
+    /**
+     * GET /api/admin/config
+     */
+    getConfig: () => request('/admin/config'),
+
+    getTariffs: () => request('/admin/tariffs'),
+
+    getParcels: (params = {}) => {
+      const q = new URLSearchParams();
+      if (params.status) q.set('status', params.status);
+      const qs = q.toString() ? `?${q.toString()}` : '';
+      return request(`/admin/parcels${qs}`);
+    },
+
+    getFreightShifting: () => request('/admin/freight-shifting'),
+
+    getTransactionReports: () => request('/admin/reports/transactions'),
+
+    getCancellationsComplaints: () => request('/admin/cancellations-complaints'),
+
+    resolveComplaint: (id, body) =>
+      request(`/admin/complaints/${id}/resolve`, { method: 'POST', body: JSON.stringify(body) }),
+
+    getSupport: () => request('/admin/support'),
+
+    resolveSupportTicket: (id, body) =>
+      request(`/admin/support/${id}/resolve`, { method: 'POST', body: JSON.stringify(body) }),
+
+    sendNotification: (body) =>
+      request('/admin/notifications/broadcast', { method: 'POST', body: JSON.stringify(body) }),
+
+    /**
      * GET /api/admin/drivers/pending
      * @param {{ status?: string, page?: number, limit?: number }} [params]
      */
@@ -867,6 +951,11 @@ export const apiClient = {
       }),
 
     getSecurityGate: () => request('/admin/onboarding/security-gate'),
+  },
+
+  // ── Public Runtime Configuration ─────────────────────────────
+  config: {
+    getPublic: () => request('/config/public'),
   },
 
   // ── Unified 14-Service Public Catalogue (Read-Only) ──────────

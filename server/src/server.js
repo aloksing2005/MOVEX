@@ -15,7 +15,7 @@ import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
-import { config } from './config/env.js';
+import { config, validateStartupConfig } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import apiRouter from './routes/index.js';
 import { securityHeadersMiddleware } from './middleware/securityHeadersMiddleware.js';
@@ -251,6 +251,9 @@ registerShuttingDownGetter(getIsShuttingDown);
 
 // ── Database Connection + Socket.IO + Server Start ────────────
 async function startServer() {
+  if (config.nodeEnv !== 'test') {
+    validateStartupConfig(process.env);
+  }
   await connectDB();
 
   // Phase 7F.16: Reconcile driver presence state after boot/crash recovery before accepting traffic

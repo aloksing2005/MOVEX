@@ -6,10 +6,11 @@
  */
 
 import { Suspense } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import Footer from '../components/Footer.jsx';
 import ActiveTripBanner from '../components/ActiveTripBanner.jsx';
+import { useAuth } from '../hooks/useAuth.js';
 
 function PageFallback() {
   return (
@@ -33,6 +34,10 @@ function PageFallback() {
 }
 
 function MainLayout() {
+  const { isAuthenticated } = useAuth();
+  const location = useLocation();
+  const isPublicHomePage = !isAuthenticated && location.pathname === '/';
+
   return (
     <div
       id="movex-app-shell"
@@ -40,8 +45,8 @@ function MainLayout() {
         display: 'flex',
         flexDirection: 'column',
         minHeight: '100vh',
-        backgroundColor: 'var(--color-bg-canvas)',
-        color: 'var(--color-text-primary)',
+        backgroundColor: isPublicHomePage ? '#FFF9E8' : 'var(--color-bg-canvas)',
+        color: isPublicHomePage ? '#172033' : 'var(--color-text-primary)',
         width: '100%',
         overflowX: 'clip',
       }}

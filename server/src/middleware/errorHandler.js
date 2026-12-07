@@ -65,6 +65,7 @@ export function errorHandler(err, req, res, _next) {
     success: false,
     message,
     ...(err.code && typeof err.code === 'string' && { code: err.code, error: err.code }),
+    ...(err.field && typeof err.field === 'string' && { field: err.field }),
     ...(config.nodeEnv === 'development' && { stack: err.stack }),
   };
 

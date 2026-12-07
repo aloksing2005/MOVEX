@@ -518,10 +518,13 @@ export function getUnifiedServiceCatalog() {
     services: services.filter((s) => s.category === cat.id),
   }));
 
+  const commercialAuthorized = Boolean(config.commercial?.dispatchAuthorized) && !config.demoMode;
   return {
     demoMode: Boolean(config.demoMode),
-    commercialLaunchAuthorized: false,
-    approvedOperatingScope: 'A0_SYNTHETIC_DEMO_ONLY',
+    commercialLaunchAuthorized: commercialAuthorized,
+    commercialDispatchAuthorized: Boolean(config.commercial?.dispatchAuthorized),
+    aggregatorLicenseVerified: Boolean(config.commercial?.aggregatorLicenseVerified),
+    approvedOperatingScope: commercialAuthorized ? 'LICENSED_COMMERCIAL_OPERATIONS' : 'A0_SYNTHETIC_DEMO_ONLY',
     count: services.length,
     availabilityLabels: { ...AVAILABILITY_LABELS },
     categories,
@@ -540,10 +543,12 @@ export function getUnifiedServiceDetail(rawInput) {
   if (!canonicalId) return null;
   const base = buildPublicServiceRecord(canonicalId);
   const catalogEntry = SERVICE_CATALOG[canonicalId];
+  const commercialAuthorized = Boolean(config.commercial?.dispatchAuthorized) && !config.demoMode;
   return {
     ...base,
     demoMode: Boolean(config.demoMode),
-    commercialLaunchAuthorized: false,
+    commercialLaunchAuthorized: commercialAuthorized,
+    commercialDispatchAuthorized: Boolean(config.commercial?.dispatchAuthorized),
     readinessStatus: catalogEntry.readinessStatus,
     dispatchModel: catalogEntry.dispatch?.model || null,
     safetyDesign: {

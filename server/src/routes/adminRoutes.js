@@ -14,7 +14,7 @@
  */
 
 import { Router } from 'express';
-import { protect, requireRole } from '../middleware/authMiddleware.js';
+import { protect, requireRole, requireSuperAdmin } from '../middleware/authMiddleware.js';
 import { adminRateLimiter } from '../middleware/rateLimitMiddleware.js';
 import {
   getOverview,
@@ -26,6 +26,18 @@ import {
   getRegulatoryReadiness,
   activateService,
   submitEvidence,
+  getAdminCustomers,
+  getAdminServices,
+  getAdminConfig,
+  getAdminParcels,
+  getAdminFreightShifting,
+  getAdminTariffs,
+  getAdminTransactionReports,
+  getAdminCancellationsComplaints,
+  resolveAdminComplaintHandler,
+  getAdminSupport,
+  resolveAdminSupportTicketHandler,
+  sendAdminNotification,
   getAdminOnboardingList,
   getAdminOnboardingDetails,
   assignAdminOnboardingReviewer,
@@ -54,10 +66,22 @@ import {
 const router = Router();
 
 // Global admin authorization gate & abuse rate limiter
-router.use(protect, requireRole('admin'), adminRateLimiter);
+router.use(protect, requireRole('admin'), requireSuperAdmin, adminRateLimiter);
 
 router.get('/overview', getOverview);
 router.get('/metrics', getMetrics);
+router.get('/customers', getAdminCustomers);
+router.get('/services', getAdminServices);
+router.get('/tariffs', getAdminTariffs);
+router.get('/config', getAdminConfig);
+router.get('/parcels', getAdminParcels);
+router.get('/freight-shifting', getAdminFreightShifting);
+router.get('/reports/transactions', getAdminTransactionReports);
+router.get('/cancellations-complaints', getAdminCancellationsComplaints);
+router.post('/complaints/:id/resolve', resolveAdminComplaintHandler);
+router.get('/support', getAdminSupport);
+router.post('/support/:id/resolve', resolveAdminSupportTicketHandler);
+router.post('/notifications/broadcast', sendAdminNotification);
 router.get('/drivers/pending', getPendingDrivers);
 router.post('/drivers/:id/verify', verifyDriver);
 router.get('/rides', getRidesSummary);

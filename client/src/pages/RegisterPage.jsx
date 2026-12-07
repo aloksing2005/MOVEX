@@ -75,7 +75,7 @@ function RegisterPage() {
         password: form.password,
         confirmPassword: form.confirmPassword,
       });
-      navigate('/dashboard', { replace: true });
+      navigate('/customer/dashboard', { replace: true });
     } catch (err) {
       setApiError(err.message || 'Registration failed. Please try again.');
     } finally {
@@ -113,7 +113,7 @@ function RegisterPage() {
 
       <div
         className="glass-card"
-        style={{ width: '100%', maxWidth: '480px', padding: '2.5rem', position: 'relative', zIndex: 1 }}
+        style={{ width: '100%', maxWidth: '480px', padding: 'clamp(1.35rem, 4.5vw, 2.5rem)', position: 'relative', zIndex: 1 }}
       >
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>

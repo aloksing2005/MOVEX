@@ -140,7 +140,27 @@ export async function createOrGetDraftApplication(driverUserId, payload = {}) {
           phone: payload.driverDetails.phone || existingApp.driverDetails?.phone || driver.phone,
           email: payload.driverDetails.email || existingApp.driverDetails?.email || driver.email || '',
           city: payload.driverDetails.city || existingApp.driverDetails?.city || 'Indore, MP',
+          dateOfBirth: payload.driverDetails.dateOfBirth || existingApp.driverDetails?.dateOfBirth || '',
+          residentialAddress: payload.driverDetails.residentialAddress || existingApp.driverDetails?.residentialAddress || '',
+          emergencyContact: payload.driverDetails.emergencyContact || existingApp.driverDetails?.emergencyContact || '',
+          mobileOtpVerified: Boolean(
+            payload.driverDetails.mobileOtpVerified ?? existingApp.driverDetails?.mobileOtpVerified,
+          ),
+          mobileOtpVerifiedAt:
+            payload.driverDetails.mobileOtpVerifiedAt || existingApp.driverDetails?.mobileOtpVerifiedAt || null,
           experienceYears: Number(payload.driverDetails.experienceYears) || existingApp.driverDetails?.experienceYears || 1,
+        };
+      }
+      if (payload.drivingQualifications) {
+        existingApp.drivingQualifications = {
+          ...(existingApp.drivingQualifications || {}),
+          ...payload.drivingQualifications,
+        };
+      }
+      if (payload.vehicleDetails) {
+        existingApp.vehicleDetails = {
+          ...(existingApp.vehicleDetails || {}),
+          ...payload.vehicleDetails,
         };
       }
       // Merge service categories
@@ -162,6 +182,20 @@ export async function createOrGetDraftApplication(driverUserId, payload = {}) {
             notes: null,
           });
         }
+      }
+
+      if (payload.dpdpConsent?.accepted) {
+        existingApp.dpdpConsent = {
+          accepted: true,
+          consentTimestamp: payload.dpdpConsent.consentTimestamp || new Date(),
+          policyVersion: payload.dpdpConsent.policyVersion || 'DPDP-DRIVER-NOTICE-2026-v1',
+          optionalDocumentsConsent: Boolean(payload.dpdpConsent.optionalDocumentsConsent),
+          optionalDocumentsConsentTimestamp: payload.dpdpConsent.optionalDocumentsConsent
+            ? (payload.dpdpConsent.optionalDocumentsConsentTimestamp || new Date())
+            : null,
+          undertakingSafetyAccepted: Boolean(payload.dpdpConsent.undertakingSafetyAccepted),
+          undertakingNonCommercialAccepted: Boolean(payload.dpdpConsent.undertakingNonCommercialAccepted),
+        };
       }
 
       await existingApp.save();
@@ -203,6 +237,13 @@ export async function createOrGetDraftApplication(driverUserId, payload = {}) {
     });
   }
 
+  const initialStatus =
+    payload.initialStatus === ONBOARDING_STATUS.SUBMITTED
+      ? ONBOARDING_STATUS.SUBMITTED
+      : ONBOARDING_STATUS.DRAFT;
+  const submittedTimestamp =
+    initialStatus === ONBOARDING_STATUS.SUBMITTED ? new Date() : null;
+
   const newApp = await DriverOnboarding.create({
     driverId: driverUserId,
     serviceCategory,
@@ -216,18 +257,42 @@ export async function createOrGetDraftApplication(driverUserId, payload = {}) {
       phone: payload.driverDetails?.phone || driver.phone,
       email: payload.driverDetails?.email || driver.email || '',
       city: payload.driverDetails?.city || 'Indore, MP',
+      dateOfBirth: payload.driverDetails?.dateOfBirth || '',
+      residentialAddress: payload.driverDetails?.residentialAddress || '',
+      emergencyContact: payload.driverDetails?.emergencyContact || '',
+      mobileOtpVerified: Boolean(payload.driverDetails?.mobileOtpVerified),
+      mobileOtpVerifiedAt: payload.driverDetails?.mobileOtpVerifiedAt || null,
       experienceYears: Number(payload.driverDetails?.experienceYears) || 1,
     },
-    status: ONBOARDING_STATUS.DRAFT,
+    drivingQualifications: payload.drivingQualifications || undefined,
+    vehicleDetails: payload.vehicleDetails || undefined,
+    status: initialStatus,
     submissionVersion: 1,
+    submittedAt: submittedTimestamp,
     isDemoOnly: true,
+    dpdpConsent: payload.dpdpConsent
+      ? {
+          accepted: Boolean(payload.dpdpConsent.accepted),
+          consentTimestamp: payload.dpdpConsent.consentTimestamp || new Date(),
+          policyVersion: payload.dpdpConsent.policyVersion || 'DPDP-DRIVER-NOTICE-2026-v1',
+          optionalDocumentsConsent: Boolean(payload.dpdpConsent.optionalDocumentsConsent),
+          optionalDocumentsConsentTimestamp: payload.dpdpConsent.optionalDocumentsConsent
+            ? (payload.dpdpConsent.optionalDocumentsConsentTimestamp || new Date())
+            : null,
+          undertakingSafetyAccepted: Boolean(payload.dpdpConsent.undertakingSafetyAccepted),
+          undertakingNonCommercialAccepted: Boolean(payload.dpdpConsent.undertakingNonCommercialAccepted),
+        }
+      : { accepted: false, consentTimestamp: null, policyVersion: null, undertakingSafetyAccepted: false },
     documents: new Map(),
     reviewHistory: [
       {
         version: 1,
-        action: 'DRAFT_CREATED',
+        action: initialStatus === ONBOARDING_STATUS.SUBMITTED ? 'APPLICATION_SUBMITTED' : 'DRAFT_CREATED',
         actor: { id: driverUserId.toString(), role: 'driver', email: driver.email },
-        notes: `Draft onboarding initialized for ${normalizedCategories.join(', ')}`,
+        notes:
+          initialStatus === ONBOARDING_STATUS.SUBMITTED
+            ? `Onboarding application submitted for ${normalizedCategories.join(', ')}`
+            : `Draft onboarding initialized for ${normalizedCategories.join(', ')}`,
         timestamp: new Date(),
       },
     ],
@@ -271,7 +336,20 @@ export async function uploadDocument(driverUserId, payload = {}) {
 
   const query = applicationId
     ? { _id: applicationId, driverId: driverUserId }
-    : { driverId: driverUserId, status: { $in: [ONBOARDING_STATUS.DRAFT, ONBOARDING_STATUS.APPLICATION_DRAFT, ONBOARDING_STATUS.DOCUMENTS_PENDING, ONBOARDING_STATUS.REJECTED, ONBOARDING_STATUS.SUSPENDED] } };
+    : {
+        driverId: driverUserId,
+        status: {
+          $in: [
+            ONBOARDING_STATUS.DRAFT,
+            ONBOARDING_STATUS.APPLICATION_DRAFT,
+            ONBOARDING_STATUS.SUBMITTED,
+            ONBOARDING_STATUS.DOCUMENTS_PENDING,
+            ONBOARDING_STATUS.DOCUMENTS_REQUIRED,
+            ONBOARDING_STATUS.REJECTED,
+            ONBOARDING_STATUS.SUSPENDED,
+          ],
+        },
+      };
 
   const application = await DriverOnboarding.findOne(query).sort({ createdAt: -1 });
   if (!application) {
@@ -299,6 +377,19 @@ export async function uploadDocument(driverUserId, payload = {}) {
     throw new AppError(
       `Invalid document key '${documentKey}' for service categories '${servicesToCheck.join(', ')}'.`,
       400,
+    );
+  }
+
+  // Enforce explicit consent before processing optional documents (DPDP Act 2023)
+  if (
+    !docDef.mandatory &&
+    !application.dpdpConsent?.optionalDocumentsConsent &&
+    payload.optionalDocumentConsent !== true
+  ) {
+    throw new AppError(
+      `Explicit DPDP optional-document processing consent is required before uploading optional document '${documentKey}'.`,
+      400,
+      'ERR_OPTIONAL_CONSENT_REQUIRED',
     );
   }
 
@@ -512,7 +603,7 @@ export async function assignReviewer(applicationId, reviewerAdminUser) {
     throw new AppError('Onboarding application not found.', 404);
   }
 
-  if (![ONBOARDING_STATUS.SUBMITTED, ONBOARDING_STATUS.UNDER_REVIEW].includes(application.status)) {
+  if (![ONBOARDING_STATUS.PENDING, ONBOARDING_STATUS.SUBMITTED, ONBOARDING_STATUS.UNDER_REVIEW, ONBOARDING_STATUS.UNDER_ADMIN_REVIEW].includes(application.status)) {
     throw new AppError(
       `Cannot assign reviewer to application in '${application.status}' state.`,
       400,
@@ -901,7 +992,10 @@ export async function requestDocuments(applicationId, reviewerAdminUser, request
     throw new AppError('Onboarding application not found.', 404);
   }
 
-  application.status = ONBOARDING_STATUS.DOCUMENTS_PENDING;
+  application.status =
+    requestData.targetStatus === ONBOARDING_STATUS.DOCUMENTS_REQUIRED
+      ? ONBOARDING_STATUS.DOCUMENTS_REQUIRED
+      : ONBOARDING_STATUS.DOCUMENTS_PENDING;
 
   const docList = Array.isArray(requestedDocuments) && requestedDocuments.length > 0
     ? requestedDocuments.join(', ')
@@ -1067,7 +1161,14 @@ export async function getAdminApplications(filter = {}) {
   const mongoQuery = {};
 
   if (filter.status) {
-    mongoQuery.status = filter.status.trim().toUpperCase();
+    const rawStatus = filter.status.trim().toUpperCase();
+    if (rawStatus === 'PENDING' || rawStatus === 'SUBMITTED') {
+      mongoQuery.status = { $in: [ONBOARDING_STATUS.PENDING, ONBOARDING_STATUS.SUBMITTED] };
+    } else if (rawStatus === 'UNDER_REVIEW' || rawStatus === 'UNDER_ADMIN_REVIEW') {
+      mongoQuery.status = { $in: [ONBOARDING_STATUS.UNDER_REVIEW, ONBOARDING_STATUS.UNDER_ADMIN_REVIEW] };
+    } else {
+      mongoQuery.status = rawStatus;
+    }
   }
 
   if (filter.vehicleNumber) {

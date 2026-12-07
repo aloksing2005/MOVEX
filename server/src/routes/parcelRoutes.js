@@ -26,9 +26,9 @@ const router = Router();
 router.post('/estimate', fareEstimateRateLimiter, estimateParcelRate);
 
 // ── Protected Sender Endpoints ─────────────────────────────────
-router.post('/', protect, createParcel);
+router.post('/', protect, requireRole('passenger'), createParcel);
 router.get('/:id', protect, getParcel);
-router.patch('/:id/cancel', protect, cancelParcel);
+router.patch('/:id/cancel', protect, requireRole('passenger'), cancelParcel);
 
 // ── Protected Driver Endpoints ─────────────────────────────────
 router.post('/:id/accept', protect, requireRole('driver'), acceptParcel);

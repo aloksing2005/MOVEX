@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiClient } from '../services/apiClient.js';
+import { usePublicConfig } from '../context/PublicConfigContext.jsx';
 import {
   DEFAULT_SERVICES_CATALOGUE,
   findServiceBySlugOrId,
@@ -19,6 +20,7 @@ import {
 } from '../config/serviceCatalogue.js';
 
 function ServiceDetailPage() {
+  const { demoMode, commercial } = usePublicConfig();
   const { serviceSlug } = useParams();
   const localMatch = findServiceBySlugOrId(serviceSlug);
   const [remoteResult, setRemoteResult] = useState({
@@ -212,8 +214,8 @@ function ServiceDetailPage() {
               <div style={{ fontSize: '0.7rem', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>
                 Live Commercial Booking
               </div>
-              <div style={{ fontSize: '0.9rem', fontWeight: '800', color: '#b91c1c', marginTop: '0.2rem' }}>
-                Disabled (DEMO_MODE=true)
+              <div style={{ fontSize: '0.9rem', fontWeight: '800', color: commercial?.dispatchAuthorized && !demoMode ? '#047857' : '#b91c1c', marginTop: '0.2rem' }}>
+                {demoMode ? 'Disabled (DEMO_MODE=true)' : (commercial?.dispatchAuthorized ? 'Authorized' : 'Locked Pending Statutory License')}
               </div>
             </div>
 

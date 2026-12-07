@@ -38,8 +38,9 @@ import {
   getPrivacyRequests,
   getAllServicesRegistry,
   getDriverSecurityGate,
+  getDriverJobs,
 } from '../controllers/driverController.js';
-import { protect, requireRole } from '../middleware/authMiddleware.js';
+import { protect, requireRole, requireApprovedDriver } from '../middleware/authMiddleware.js';
 import { driverLocationRateLimiter } from '../middleware/rateLimitMiddleware.js';
 
 const router = Router();
@@ -48,20 +49,21 @@ const router = Router();
 router.use(protect);
 router.use(requireRole('driver'));
 
-// ── Profile, Status & Location Management ─────────────────────
-router.get('/profile', getProfile);
-router.patch('/availability', updateAvailability);
-router.patch('/location', driverLocationRateLimiter, updateLocation);
-router.post('/heartbeat', heartbeat);
+// ── Profile, Status & Location Management (Approved Drivers Only) ──
+router.get('/profile', requireApprovedDriver, getProfile);
+router.get('/jobs', requireApprovedDriver, getDriverJobs);
+router.patch('/availability', requireApprovedDriver, updateAvailability);
+router.patch('/location', requireApprovedDriver, driverLocationRateLimiter, updateLocation);
+router.post('/heartbeat', requireApprovedDriver, heartbeat);
 
-// ── Ride Matching & Acceptance Workflow ────────────────────────
-router.get('/rides/available', getAvailableRides);
-router.post('/rides/:id/accept', acceptRide);
-router.post('/rides/:id/reject', rejectRide);
-router.post('/rides/:id/cancel', cancelAssignedRide);
+// ── Ride Matching & Acceptance Workflow (Approved Drivers Only) ───
+router.get('/rides/available', requireApprovedDriver, getAvailableRides);
+router.post('/rides/:id/accept', requireApprovedDriver, acceptRide);
+router.post('/rides/:id/reject', requireApprovedDriver, rejectRide);
+router.post('/rides/:id/cancel', requireApprovedDriver, cancelAssignedRide);
 
-// ── Real-time Ride Lifecycle Progression (Phase 6) ─────────────
-router.patch('/rides/:id/status', updateRideStatus);
+// ── Real-time Ride Lifecycle Progression (Approved Drivers Only) ──
+router.patch('/rides/:id/status', requireApprovedDriver, updateRideStatus);
 
 // ── Cab & Auto Driver Onboarding & Document Verification ──────
 router.get('/onboarding', getOnboardingStatus);

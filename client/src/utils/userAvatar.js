@@ -9,6 +9,9 @@ const SAFE_AVATAR_FIELDS = [
   'avatarUrl',
   'avatar',
   'photoUrl',
+  'picture',
+  'photoURL',
+  'image',
 ];
 
 /**
@@ -57,7 +60,8 @@ export function getSafeAvatarUrl(user) {
  */
 export function getUserInitials(name) {
   if (typeof name !== 'string') return '';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const cleaned = name.replace(/\([^)]*\)/g, ' ');
+  const parts = cleaned.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '';
   if (parts.length === 1) {
     return parts[0].charAt(0).toUpperCase();
@@ -83,7 +87,7 @@ export function getSafeProfileSummary(user) {
   let roleLabel = '';
   if (user.role === 'admin') roleLabel = 'Admin';
   else if (user.role === 'driver') roleLabel = 'Driver Partner';
-  else if (user.role === 'user') roleLabel = 'Customer';
+  else if (user.role === 'user' || user.role === 'passenger') roleLabel = 'Customer';
 
   return { displayName, email, roleLabel };
 }

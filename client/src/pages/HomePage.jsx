@@ -1,32 +1,153 @@
 /**
- * MOVEX — Premium Mobility & Freight Platform Homepage
+ * MOVEX — Premium Animated Mobility & Logistics Landing Page
  *
- * Unified 14-Service Modernized Experience:
- * - All 14 services visible, accessible, and functionally usable in DEMO/SIMULATION mode.
- * - Categories: Passenger Mobility (7), Hyperlocal Parcel (3), Commercial Freight (4).
- * - Interactive multi-modal Quick Demo Booking Planner with sector switching.
- * - Complete 14-service visual showcase grid with direct simulation launchers.
- * - How MOVEX Works 4-step progressive architecture.
- * - Customer and Driver Partner split entry points.
- * - Trust, Safety, and Platform Transparency governance section.
- * - Factual, evidence-based content: zero fake ratings, testimonials, or awards.
- * - DEMO_MODE=true strictly enforced: all journeys marked isSimulatedDemo: true.
+ * Pre-login public storefront designed with modern navy/blue glassmorphism,
+ * animated city skyline + route map, custom SVG fleet vehicles, and scroll-reveal timelines:
+ *  1. Hero Section ("Move Smarter. Move Faster. Move with MOVEX." + Get Started & Explore Services)
+ *  2. Animated Services Section (6 animated cards: Bike, Auto, Car, E-Rickshaw, Parcel Delivery, Room Shifting + 14-service explorer)
+ *  3. How MOVEX Works (4 animated steps ending with "Book and track your ride.")
+ *  4. Why Choose MOVEX? (verified animated capability counters + 6 glassmorphic feature cards)
+ *  5. Driver Partner Banner ("Drive with MOVEX" + 5 vehicle categories + Driver Portal / Registration)
+ *  6. About MOVEX & Final CTA
+ *
+ * Strictly uses verified configuration/tariffs only — zero fabricated testimonials, ratings, or counts.
  */
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth.js';
+import { isAuthorizedAdminEmail } from '../utils/adminAuth.js';
 import { apiClient } from '../services/apiClient.js';
 import {
   DEFAULT_SERVICES_CATALOGUE,
   SERVICE_CATEGORIES,
 } from '../config/serviceCatalogue.js';
+import HeroMobilityScene from '../components/landing/HeroMobilityScene.jsx';
+import {
+  AutoRickshawSvg,
+  BikeSvg,
+  CarSvg,
+  ElectricRickshawSvg,
+  MiniTruckSvg,
+  ParcelBoxIllustrationSvg,
+} from '../components/landing/VehicleIllustrations.jsx';
+import {
+  useAnimatedCounter,
+  useScrollReveal,
+} from '../components/landing/useLandingAnimations.js';
+
+function FeatureSvgIcon({ type }) {
+  const common = {
+    width: 24,
+    height: 24,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: '#2563eb',
+    strokeWidth: '2',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': true,
+  };
+
+  if (type === 'pricing') {
+    return (
+      <svg {...common}>
+        <path d="M6 4h12" />
+        <path d="M6 9h12" />
+        <path d="M6 14l8 7" />
+        <path d="M6 14h4a4 4 0 0 0 0-8" />
+      </svg>
+    );
+  }
+  if (type === 'tracking') {
+    return (
+      <svg {...common}>
+        <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z" />
+        <circle cx="12" cy="11" r="2.2" />
+      </svg>
+    );
+  }
+  if (type === 'drivers') {
+    return (
+      <svg {...common}>
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+    );
+  }
+  if (type === 'payments') {
+    return (
+      <svg {...common}>
+        <rect x="2" y="5" width="20" height="14" rx="2" />
+        <line x1="2" y1="10" x2="22" y2="10" />
+        <line x1="6" y1="15" x2="10" y2="15" />
+      </svg>
+    );
+  }
+  if (type === 'parcel') {
+    return (
+      <svg {...common}>
+        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+        <path d="m3.3 7 8.7 5 8.7-5" />
+        <path d="M12 22V12" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M3 10L12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z" />
+    </svg>
+  );
+}
+
+function RevealBlock({ children, className = '', style = {}, id = undefined }) {
+  const [revealRef, visible] = useScrollReveal({ threshold: 0.12 });
+  return (
+    <div
+      ref={revealRef}
+      id={id}
+      className={`movex-reveal ${visible ? 'is-visible' : ''} ${className}`.trim()}
+      style={style}
+    >
+      {children}
+    </div>
+  );
+}
 
 function HomePage() {
   const location = useLocation();
+  const { isAuthenticated, user } = useAuth();
+  const isPublicTheme = !isAuthenticated;
   const [catalogCategoryFilter, setCatalogCategoryFilter] = useState('ALL');
+  const [showFullCatalogue, setShowFullCatalogue] = useState(false);
   const [catalogServices, setCatalogServices] = useState(DEFAULT_SERVICES_CATALOGUE);
 
-  // Sync unified 14-service metadata from backend while preserving controlled demo simulation state
+  const isDriver = isAuthenticated && user?.role === 'driver';
+  const isAdmin = isAuthenticated && user?.role === 'admin' && isAuthorizedAdminEmail(user?.email);
+
+  const primaryBookTarget = isDriver
+    ? '/driver/dashboard'
+    : isAdmin
+    ? '/admin/dashboard'
+    : '/book-ride';
+
+  const getStartedTarget = isAuthenticated
+    ? isDriver
+      ? '/driver/dashboard'
+      : isAdmin
+      ? '/admin/dashboard'
+      : '/customer/dashboard'
+    : '/register';
+
+  const signInTarget = isAuthenticated
+    ? isDriver
+      ? '/driver/dashboard'
+      : isAdmin
+      ? '/admin/dashboard'
+      : '/book-ride'
+    : '/login';
+
+  // Sync unified 14-service metadata from backend while preserving local fallback
   useEffect(() => {
     let active = true;
     async function loadServices() {
@@ -36,21 +157,24 @@ function HomePage() {
         if (active && Array.isArray(remoteList) && remoteList.length === 14) {
           setCatalogServices((prev) =>
             prev.map((localSvc) => {
-              const remoteMatch = remoteList.find((r) => r.id === localSvc.id || r.slug === localSvc.slug);
+              const remoteMatch = remoteList.find(
+                (r) => r.id === localSvc.id || r.slug === localSvc.slug,
+              );
               if (!remoteMatch) return localSvc;
               return {
                 ...localSvc,
                 name: remoteMatch.name || localSvc.name,
                 icon: remoteMatch.icon || localSvc.icon,
                 shortDescription: remoteMatch.shortDescription || localSvc.shortDescription,
-                capacityDescription: remoteMatch.capacityDescription || localSvc.capacityDescription,
+                capacityDescription:
+                  remoteMatch.capacityDescription || localSvc.capacityDescription,
                 vehicleCategory: remoteMatch.vehicleCategory || localSvc.vehicleCategory,
               };
-            })
+            }),
           );
         }
       } catch {
-        // Keep controlled local fallback mirror
+        // Keep static 14-service catalogue fallback
       }
     }
     loadServices();
@@ -59,7 +183,7 @@ function HomePage() {
     };
   }, []);
 
-  // Handle URL hash navigation on mount or hash change
+  // Support smooth anchor scrolling from Navbar/Footer links
   useEffect(() => {
     const hash = location.hash || window.location.hash;
     if (hash) {
@@ -71,61 +195,163 @@ function HomePage() {
     }
   }, [location.hash]);
 
-  function handleJumpToSector(sectorId) {
-    setCatalogCategoryFilter(sectorId);
-    const el = document.getElementById('services');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  }
+  const [whyRef, whyVisible] = useScrollReveal({ threshold: 0.16 });
+  const servicesCount = useAnimatedCounter(14, { active: whyVisible, durationMs: 850 });
+  const vehicleCategoryCount = useAnimatedCounter(5, { active: whyVisible, durationMs: 750 });
+  const bookingStepsCount = useAnimatedCounter(4, { active: whyVisible, durationMs: 650 });
 
   const visibleShowcaseServices =
     catalogCategoryFilter === 'ALL'
       ? catalogServices
       : catalogServices.filter((s) => s.category === catalogCategoryFilter);
 
-  const sectorOverviewCards = [
+  const animatedServiceCards = [
     {
-      id: 'PASSENGER_MOBILITY',
-      icon: '🚗',
-      title: 'Book a Ride',
-      count: '7 Options • From ₹15 base',
-      items: 'AC Cabs, Autos, Bike & Scooter Taxis, E-Rickshaws, Intercity & Carpool',
-      accent: '#34d399',
-      border: 'rgba(52, 211, 153, 0.35)',
-      bg: 'rgba(16, 185, 129, 0.14)',
+      id: 'service-card-bike-rides',
+      badge: 'TWO-WHEELER',
+      title: 'Bike Rides',
+      rate: '₹12/km',
+      description: 'Beat urban traffic with quick solo two-wheeler commutes.',
+      ctaLabel: 'Book Bike Ride',
+      to: primaryBookTarget,
+      slug: 'bike_taxi',
+      Illustration: BikeSvg,
+      accentBg: 'rgba(37, 99, 235, 0.08)',
     },
     {
-      id: 'PARCEL_LOCAL_GOODS',
-      icon: '📦',
-      title: 'Send a Parcel',
-      count: '3 Options • From ₹40 base',
-      items: 'Express Bike & Scooter Delivery plus E-Cart Cargo with Dual-PIN handover',
-      accent: '#38bdf8',
-      border: 'rgba(56, 189, 248, 0.35)',
-      bg: 'rgba(56, 189, 248, 0.14)',
+      id: 'service-card-auto-rides',
+      badge: 'THREE-WHEELER',
+      title: 'Auto Rides',
+      rate: '₹18/km',
+      description: 'Everyday doorstep 3-seater auto rides across neighborhoods and junctions.',
+      ctaLabel: 'Book Auto Ride',
+      to: primaryBookTarget,
+      slug: 'passenger_auto',
+      Illustration: AutoRickshawSvg,
+      accentBg: 'rgba(14, 165, 233, 0.08)',
     },
     {
-      id: 'COMMERCIAL_FREIGHT',
-      icon: '🚚',
-      title: 'Move Goods & Trucks',
-      count: '4 Options • From ₹450 base',
-      items: 'Mini Trucks, 1.5T Pickups, Goods Trucks & Intercity Logistics up to 16T',
-      accent: '#fbbf24',
-      border: 'rgba(251, 191, 36, 0.35)',
-      bg: 'rgba(245, 158, 11, 0.14)',
+      id: 'service-card-car-rides',
+      badge: 'COMFORT CAB',
+      title: 'Car Rides',
+      rate: '₹25/km',
+      description: 'Air-conditioned 4-seater city cabs for personal, family, and work travel.',
+      ctaLabel: 'Book Car Ride',
+      to: primaryBookTarget,
+      slug: 'passenger_cab',
+      Illustration: CarSvg,
+      accentBg: 'rgba(29, 78, 216, 0.08)',
+    },
+    {
+      id: 'service-card-e-rickshaw',
+      badge: 'ECO EV RIDE',
+      title: 'Electric Rickshaw',
+      rate: '₹5/km',
+      description: 'Zero-emission short-hop rides built for local affordability.',
+      ctaLabel: 'Book E-Rickshaw',
+      to: primaryBookTarget,
+      slug: 'e_rickshaw',
+      Illustration: ElectricRickshawSvg,
+      accentBg: 'rgba(16, 185, 129, 0.09)',
+    },
+    {
+      id: 'service-card-parcel-delivery',
+      badge: 'EXPRESS LOGISTICS',
+      title: 'Parcel Delivery',
+      rate: 'Dual-PIN Secure',
+      description: 'Bike, Electric Rickshaw and Truck. Truck parcel delivery limit: 50 km.',
+      ctaLabel: 'Explore Parcel Delivery',
+      to: '/services/bike_parcel',
+      slug: 'bike_parcel',
+      Illustration: ParcelBoxIllustrationSvg,
+      accentBg: 'rgba(2, 132, 199, 0.08)',
+    },
+    {
+      id: 'service-card-room-shifting',
+      badge: 'HOME RELOCATION',
+      title: 'Room Shifting',
+      rate: '1 RK – 3 BHK',
+      description: 'Mini Truck and moving services for Few Items, 1 RK, 1 BHK, 2 BHK, and 3 BHK.',
+      ctaLabel: 'Explore Room Shifting',
+      to: '/services/mini_truck',
+      slug: 'mini_truck',
+      Illustration: MiniTruckSvg,
+      accentBg: 'rgba(30, 58, 138, 0.08)',
+    },
+  ];
+
+  const howItWorksSteps = [
+    {
+      step: '01',
+      title: 'Select your service.',
+      desc: 'Choose passenger rides, parcel delivery, or Mini Truck room shifting.',
+    },
+    {
+      step: '02',
+      title: 'Enter pickup and destination.',
+      desc: 'Search live addresses or use GPS auto-detection for road-network route distance.',
+    },
+    {
+      step: '03',
+      title: 'Choose your vehicle.',
+      desc: 'Compare Bike, Auto, Car, Electric Rickshaw, or Mini Truck fares upfront.',
+    },
+    {
+      step: '04',
+      title: 'Book and track your ride.',
+      desc: 'Confirm in simulation mode with handover PIN security and live route updates.',
+    },
+  ];
+
+  const whyChooseFeatures = [
+    {
+      icon: 'pricing',
+      title: 'Affordable Pricing',
+      desc: 'Transparent ₹5 to ₹25/km vehicle rates calculated using actual road-network distance with zero hidden surcharges.',
+    },
+    {
+      icon: 'tracking',
+      title: 'Live Ride Tracking',
+      desc: 'Animated route visualization, pickup/destination map pins, and active trip status monitoring.',
+    },
+    {
+      icon: 'drivers',
+      title: 'Verified Drivers',
+      desc: 'Mandatory driving licence, vehicle RC, insurance verification, and DPDP Act 2023 consent compliance.',
+    },
+    {
+      icon: 'payments',
+      title: 'Secure Payments',
+      desc: 'Upfront transparent fare estimation and ₹0 platform commission model in controlled DEMO simulation mode.',
+    },
+    {
+      icon: 'parcel',
+      title: 'Parcel Delivery',
+      desc: 'Dedicated Bike, Electric Rickshaw, and Truck parcel options up to 50 km with Dual-PIN handover.',
+    },
+    {
+      icon: 'shifting',
+      title: 'Easy Room Shifting',
+      desc: 'Mini Truck and moving services sized for Few Items, 1 RK, 1 BHK, 2 BHK, and 3 BHK moves.',
     },
   ];
 
   return (
-    <div style={{ width: '100%', overflowX: 'clip', backgroundColor: 'var(--color-bg-canvas)' }}>
-      {/* ── 1. HERO SECTION (Deep Navy Surface with Modern Glowing Mesh) ── */}
+    <div
+      style={{
+        width: '100%',
+        overflowX: 'clip',
+        backgroundColor: isPublicTheme ? '#FFF9E8' : '#f8fafc',
+        color: isPublicTheme ? '#172033' : undefined,
+      }}
+    >
+      {/* ── 1. HERO SECTION ── */}
       <section
         id="hero"
-        className="hero-dark-surface"
+        className={isPublicTheme ? 'landing-yellow-hero' : 'landing-navy-hero'}
         style={{
-          padding: 'clamp(3.25rem, 6vw, 5.25rem) clamp(1rem, 3.5vw, 1.5rem)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          padding: 'clamp(2.5rem, 5.5vw, 5rem) clamp(1rem, 3.5vw, 1.75rem)',
+          borderBottom: isPublicTheme ? '1px solid #EFE4C4' : '1px solid rgba(148, 163, 184, 0.18)',
         }}
       >
         <div
@@ -133,950 +359,649 @@ function HomePage() {
             maxWidth: '1240px',
             margin: '0 auto',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-            gap: 'clamp(2rem, 4vw, 3.5rem)',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))',
+            gap: 'clamp(2rem, 4vw, 3.25rem)',
             alignItems: 'center',
             position: 'relative',
             zIndex: 1,
           }}
         >
-          {/* Left Column: Platform Identity, Value Proposition & Scope */}
+          {/* Left Hero Identity & Messaging */}
           <div>
-            {/* Clean Consumer Eyebrow Pills */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+            {/* Professional MOVEX Brand Emblem */}
+            <div
+              className={isPublicTheme ? 'movex-logo-enter' : 'movex-logo-enter movex-glass-dark'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.65rem',
+                padding: '0.4rem 0.95rem 0.4rem 0.45rem',
+                borderRadius: '9999px',
+                marginBottom: '1.35rem',
+                ...(isPublicTheme
+                  ? {
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid #E5D9B6',
+                      boxShadow: '0 4px 12px -4px rgba(23, 32, 51, 0.08)',
+                    }
+                  : {}),
+              }}
+            >
               <span
                 style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '9999px',
+                  background: 'linear-gradient(135deg, #0d9488 0%, #2563eb 100%)',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.35rem 0.85rem',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(16, 185, 129, 0.18)',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
-                  color: '#34d399',
-                  fontSize: '0.78rem',
-                  fontWeight: '700',
-                  letterSpacing: '0.04em',
+                  justifyContent: 'center',
+                  fontFamily: 'var(--font-heading)',
+                  fontWeight: '900',
+                  fontSize: '1.05rem',
+                  color: '#ffffff',
+                  boxShadow: '0 4px 12px rgba(37, 99, 235, 0.35)',
+                  flexShrink: 0,
                 }}
               >
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#34d399', boxShadow: '0 0 10px #34d399' }} />
-                14 MOBILITY &amp; DELIVERY OPTIONS
+                M
               </span>
               <span
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(2, 132, 199, 0.2)',
-                  border: '1px solid rgba(56, 189, 248, 0.4)',
-                  color: '#7dd3fc',
-                  fontSize: '0.76rem',
-                  fontWeight: '700',
-                  letterSpacing: '0.03em',
+                  fontFamily: 'var(--font-heading)',
+                  fontWeight: '800',
+                  fontSize: '0.82rem',
+                  letterSpacing: '0.06em',
+                  color: isPublicTheme ? '#172033' : '#e0f2fe',
                 }}
               >
-                INDORE &amp; MP CORRIDORS
+                MOVEX • SMART MOBILITY &amp; LOGISTICS
               </span>
             </div>
 
-            {/* Powerful Headline */}
             <h1
+              className="movex-hero-stagger-1"
               style={{
                 fontFamily: 'var(--font-heading)',
-                fontSize: 'clamp(2.45rem, 5.5vw, 3.95rem)',
+                fontSize: 'clamp(2rem, 4.7vw, 3.55rem)',
                 fontWeight: '900',
-                lineHeight: '1.08',
+                lineHeight: 1.08,
                 letterSpacing: '-0.03em',
-                color: '#ffffff',
-                marginBottom: '1.25rem',
+                color: isPublicTheme ? '#172033' : '#ffffff',
+                marginBottom: '1.15rem',
               }}
             >
-              Go anywhere.<br />
-              <span style={{ background: 'linear-gradient(90deg, #34d399, #38bdf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                Send anything with MOVEX.
+              Move Smarter. Move Faster. Move with{' '}
+              <span
+                style={{
+                  background: isPublicTheme
+                    ? 'linear-gradient(135deg, #0d9488 0%, #2563eb 100%)'
+                    : 'linear-gradient(135deg, #60a5fa 0%, #38bdf8 60%, #e0f2fe 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  backgroundClip: 'text',
+                }}
+              >
+                MOVEX.
               </span>
             </h1>
 
-            {/* Sub-headline */}
             <p
+              className="movex-hero-stagger-2"
               style={{
-                fontSize: 'clamp(1.02rem, 2vw, 1.15rem)',
-                color: '#cbd5e1',
-                lineHeight: '1.65',
+                fontSize: 'clamp(1rem, 1.8vw, 1.16rem)',
+                color: isPublicTheme ? '#64748B' : '#cbd5e1',
+                lineHeight: 1.68,
+                maxWidth: '570px',
                 marginBottom: '1.85rem',
-                maxWidth: '600px',
               }}
             >
-              From quick bike hops and comfortable AC cabs to express doorstep parcels and commercial freight trucks — one clean app built for Indian cities, towns, and rural routes.
+              One unified platform for daily <strong style={isPublicTheme ? { color: '#172033' } : undefined}>passenger rides</strong>, secure <strong style={isPublicTheme ? { color: '#172033' } : undefined}>parcel delivery</strong>, and stress-free <strong style={isPublicTheme ? { color: '#172033' } : undefined}>room shifting</strong> — connecting urban and neighborhood routes transparently.
             </p>
 
-            {/* Action Row */}
-            <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '2.5rem' }}>
-              <a
-                href="#services"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  minHeight: '48px',
-                  padding: '0.75rem 1.75rem',
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: '#0d9488',
-                  color: '#ffffff',
-                  fontWeight: '700',
-                  fontSize: '0.95rem',
-                  textDecoration: 'none',
-                  boxShadow: '0 4px 14px rgba(13, 148, 136, 0.4)',
-                }}
-              >
-                Explore Rides &amp; Delivery ↓
-              </a>
+            {/* Primary & Secondary Hero Buttons */}
+            <div
+              className="movex-hero-stagger-3"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '0.9rem',
+                marginBottom: '2rem',
+              }}
+            >
               <Link
-                to="/book-ride"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  minHeight: '48px',
-                  padding: '0.75rem 1.65rem',
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                  color: '#ffffff',
-                  border: '1.5px solid rgba(255, 255, 255, 0.22)',
-                  fontWeight: '700',
-                  fontSize: '0.95rem',
-                  textDecoration: 'none',
-                }}
+                to={getStartedTarget}
+                id="landing-hero-get-started-btn"
+                className="landing-btn-primary"
               >
-                Try Trip Simulator →
+                <span>{isAuthenticated ? 'Go to Dashboard' : 'Get Started'}</span>
+                <span aria-hidden="true">→</span>
               </Link>
               <Link
-                to="/driver/register"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  minHeight: '48px',
-                  padding: '0.75rem 1.35rem',
-                  borderRadius: 'var(--radius-md)',
-                  color: '#38bdf8',
-                  fontWeight: '700',
-                  fontSize: '0.92rem',
-                  textDecoration: 'none',
-                }}
+                to="/services"
+                id="landing-hero-explore-btn"
+                className={isPublicTheme ? 'landing-btn-secondary-light' : 'landing-btn-secondary'}
               >
-                Drive with MOVEX →
+                <span>Explore Services</span>
               </Link>
             </div>
 
-            {/* 3 Value Metric Cards */}
+            {/* Quick Verified Fleet Rates */}
             <div
+              className="movex-hero-stagger-3"
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: '1rem',
-                paddingTop: '1.5rem',
-                borderTop: '1px solid rgba(255, 255, 255, 0.1)',
-                maxWidth: '560px',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
+                gap: '0.75rem',
               }}
             >
-              <div>
-                <div style={{ fontSize: '1.5rem', fontWeight: '900', color: '#34d399', fontFamily: 'var(--font-heading)' }}>
-                  14 Modes
+              {[
+                { headline: '₹5 – ₹25 / km', sub: 'E-Rickshaw, Bike, Auto & Car' },
+                { headline: 'Up to 50 km', sub: 'Truck parcel delivery limit' },
+                { headline: '1 RK – 3 BHK', sub: 'Mini Truck room shifting' },
+              ].map((stat) => (
+                <div
+                  key={stat.headline}
+                  className={isPublicTheme ? undefined : 'movex-glass-dark'}
+                  style={{
+                    borderRadius: '14px',
+                    padding: '0.85rem 0.95rem',
+                    ...(isPublicTheme
+                      ? {
+                          backgroundColor: '#FFFFFF',
+                          border: '1px solid #EDE2C2',
+                          boxShadow: '0 4px 12px -4px rgba(23, 32, 51, 0.06)',
+                        }
+                      : {}),
+                  }}
+                >
+                  <div style={{ fontSize: '0.95rem', fontWeight: '800', color: isPublicTheme ? '#0d9488' : '#7dd3fc', fontFamily: 'var(--font-heading)' }}>
+                    {stat.headline}
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: isPublicTheme ? '#64748B' : '#cbd5e1', marginTop: '0.15rem' }}>
+                    {stat.sub}
+                  </div>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: '600' }}>
-                  Rides, Parcels &amp; Cargo
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '1.5rem', fontWeight: '900', color: '#38bdf8', fontFamily: 'var(--font-heading)' }}>
-                  Upfront
-                </div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: '600' }}>
-                  Transparent Fare Estimates
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '1.5rem', fontWeight: '900', color: '#fbbf24', fontFamily: 'var(--font-heading)' }}>
-                  City to Rural
-                </div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: '600' }}>
-                  Complete Regional Coverage
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
-          {/* Right Column: Interactive Uber/Ola Style Service Explorer Card */}
-          <div
-            className="card-navy-glass"
-            style={{
-              padding: 'clamp(1.35rem, 3vw, 2rem)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontSize: '0.72rem', fontWeight: '800', letterSpacing: '0.06em', textTransform: 'uppercase', color: '#34d399' }}>
-                  WAYS TO MOVE WITH MOVEX
-                </div>
-                <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.25rem', fontWeight: '800', color: '#ffffff', margin: '0.15rem 0 0' }}>
-                  What are you moving today?
-                </h2>
-              </div>
-              <span
-                style={{
-                  fontSize: '0.7rem',
-                  fontWeight: '800',
-                  padding: '0.25rem 0.65rem',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(16, 185, 129, 0.16)',
-                  border: '1px solid rgba(52, 211, 153, 0.35)',
-                  color: '#6ee7b7',
-                  textTransform: 'uppercase',
-                }}
-              >
-                14 Services
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {sectorOverviewCards.map((sec) => (
-                <button
-                  key={sec.id}
-                  type="button"
-                  onClick={() => handleJumpToSector(sec.id)}
-                  style={{
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '0.95rem 1.05rem',
-                    borderRadius: 'var(--radius-lg)',
-                    backgroundColor: 'rgba(15, 23, 42, 0.72)',
-                    border: `1px solid ${sec.border}`,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.85rem',
-                    transition: 'transform 0.15s ease, background-color 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        borderRadius: '10px',
-                        backgroundColor: sec.bg,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.35rem',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {sec.icon}
-                    </span>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <strong style={{ color: '#ffffff', fontSize: '0.95rem', fontFamily: 'var(--font-heading)' }}>
-                          {sec.title}
-                        </strong>
-                        <span style={{ fontSize: '0.72rem', fontWeight: '800', color: sec.accent }}>
-                          • {sec.count}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '0.15rem', lineHeight: 1.4 }}>
-                        {sec.items}
-                      </div>
-                    </div>
-                  </div>
-                  <span aria-hidden="true" style={{ color: sec.accent, fontWeight: '800', fontSize: '1rem', flexShrink: 0 }}>
-                    →
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            {/* Consumer Experience Highlights */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                gap: '0.6rem',
-                paddingTop: '0.65rem',
-                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                fontSize: '0.76rem',
-                color: '#cbd5e1',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span style={{ color: '#34d399' }}>✓</span>
-                <span>Upfront Fare Estimates</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span style={{ color: '#38bdf8' }}>✓</span>
-                <span>OTP &amp; Dual-PIN Security</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span style={{ color: '#fbbf24' }}>✓</span>
-                <span>City • Town • Rural Ready</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span style={{ color: '#34d399' }}>✓</span>
-                <span>Live Map Route Tracking</span>
-              </div>
-            </div>
+          {/* Right Animated City Skyline, Route Map & Moving Vehicles Canvas */}
+          <div className="movex-hero-stagger-2" style={{ minWidth: 0 }}>
+            <HeroMobilityScene />
           </div>
         </div>
       </section>
 
-      {/* ── 2. UNIFIED 14-SERVICE VISUAL SHOWCASE GRID (#services) ── */}
+      {/* ── 2. ANIMATED SERVICES SECTION ── */}
       <section
         id="services"
         style={{
-          padding: 'clamp(3.5rem, 6vw, 6rem) clamp(1rem, 3.5vw, 1.5rem)',
-          backgroundColor: '#ffffff',
-          borderBottom: '1px solid var(--color-brand-border)',
+          padding: 'clamp(3rem, 6vw, 5.5rem) clamp(1rem, 3.5vw, 1.75rem)',
+          backgroundColor: isPublicTheme ? '#FFFDF5' : '#ffffff',
+          borderBottom: isPublicTheme ? '1px solid #EFE4C4' : '1px solid #e2e8f0',
         }}
       >
         <div style={{ maxWidth: '1240px', margin: '0 auto' }}>
-          {/* Section Header */}
-          <div style={{ textAlign: 'center', maxWidth: '780px', margin: '0 auto 2.5rem' }}>
+          <RevealBlock style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto 3rem' }}>
             <span
               style={{
                 display: 'inline-block',
-                padding: '0.3rem 0.85rem',
-                borderRadius: '999px',
-                backgroundColor: 'rgba(13, 148, 136, 0.1)',
-                border: '1px solid rgba(13, 148, 136, 0.3)',
-                color: '#0f766e',
-                fontSize: '0.78rem',
+                padding: '0.32rem 0.9rem',
+                borderRadius: '9999px',
+                backgroundColor: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                color: '#1d4ed8',
+                fontSize: '0.76rem',
                 fontWeight: '800',
-                letterSpacing: '0.04em',
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase',
-                marginBottom: '0.75rem',
+                marginBottom: '0.8rem',
               }}
             >
-              CHOOSE YOUR RIDE OR DELIVERY
+              OUR SERVICES
             </span>
             <h2
               style={{
                 fontFamily: 'var(--font-heading)',
-                fontSize: 'clamp(2rem, 4vw, 2.75rem)',
+                fontSize: 'clamp(1.9rem, 3.8vw, 2.7rem)',
                 fontWeight: '900',
-                color: 'var(--color-brand-dark)',
-                letterSpacing: '-0.02em',
-                marginBottom: '0.9rem',
+                color: '#0b1736',
+                letterSpacing: '-0.025em',
+                marginBottom: '0.75rem',
               }}
             >
-              Every journey, every load. Covered.
+              Rides, parcels &amp; moving trucks built for every trip
             </h2>
-            <p style={{ fontSize: '1.02rem', color: 'var(--color-text-secondary)', lineHeight: '1.7', margin: 0 }}>
-              Whether you need a fast 5-minute bike hop through traffic, a comfortable family AC cab, or a 16-tonne commercial truck — pick any of 14 services below to preview fares and run the live trip simulator.
+            <p style={{ fontSize: '1rem', color: '#475569', lineHeight: 1.65 }}>
+              Select the exact vehicle tier for your commute, local package, or household relocation with upfront rate clarity.
             </p>
-          </div>
+          </RevealBlock>
 
-          {/* Category Filter Pills */}
+          {/* 6 Animated Service Cards */}
           <div
-            role="tablist"
-            aria-label="Filter service categories"
             style={{
-              display: 'flex',
-              justifyContent: 'center',
-              flexWrap: 'wrap',
-              gap: '0.6rem',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))',
+              gap: '1.35rem',
               marginBottom: '2.5rem',
             }}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={catalogCategoryFilter === 'ALL'}
-              onClick={() => setCatalogCategoryFilter('ALL')}
-              style={{
-                padding: '0.55rem 1.15rem',
-                borderRadius: '999px',
-                border: catalogCategoryFilter === 'ALL' ? '2px solid #0d9488' : '1px solid var(--color-brand-border)',
-                backgroundColor: catalogCategoryFilter === 'ALL' ? 'rgba(13, 148, 136, 0.12)' : '#ffffff',
-                color: catalogCategoryFilter === 'ALL' ? '#0f766e' : 'var(--color-text-secondary)',
-                fontSize: '0.88rem',
-                fontWeight: '700',
-                cursor: 'pointer',
-              }}
-            >
-              All 14 Services (14)
-            </button>
-            {SERVICE_CATEGORIES.map((cat) => {
-              const selected = catalogCategoryFilter === cat.id;
+            {animatedServiceCards.map((svc) => {
+              const VehicleIllustration = svc.Illustration;
               return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setCatalogCategoryFilter(cat.id)}
-                  style={{
-                    padding: '0.55rem 1.15rem',
-                    borderRadius: '999px',
-                    border: selected ? '2px solid #0d9488' : '1px solid var(--color-brand-border)',
-                    backgroundColor: selected ? 'rgba(13, 148, 136, 0.12)' : '#ffffff',
-                    color: selected ? '#0f766e' : 'var(--color-text-secondary)',
-                    fontSize: '0.88rem',
-                    fontWeight: '700',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {cat.code === 'A' ? '🚗' : cat.code === 'B' ? '📦' : '🚚'} {cat.label} ({cat.shortLabel.match(/\d+/)?.[0] || ''})
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 14-Service Grid */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-              gap: '1.35rem',
-            }}
-          >
-            {visibleShowcaseServices.map((svc) => {
-              const sectorBadge =
-                svc.category === 'PASSENGER_MOBILITY'
-                  ? { label: 'Passenger Ride', bg: 'rgba(13, 148, 136, 0.1)', color: '#0f766e', border: 'rgba(13, 148, 136, 0.25)' }
-                  : svc.category === 'PARCEL_LOCAL_GOODS'
-                  ? { label: 'Express Parcel', bg: 'rgba(2, 132, 199, 0.1)', color: '#0369a1', border: 'rgba(2, 132, 199, 0.25)' }
-                  : { label: 'Freight & Cargo', bg: 'rgba(217, 119, 6, 0.1)', color: '#b45309', border: 'rgba(217, 119, 6, 0.25)' };
-
-              return (
-                <article
+                <RevealBlock
                   key={svc.id}
-                  className="card-interactive"
+                  id={svc.id}
+                  className="movex-landing-card movex-glass-light"
                   style={{
-                    backgroundColor: '#ffffff',
-                    border: '1.5px solid #e2e8f0',
-                    borderTop: '4px solid #0d9488',
-                    borderRadius: 'var(--radius-xl)',
-                    padding: '1.4rem',
+                    backgroundColor: '#FFFFFF',
+                    border: isPublicTheme ? '1px solid #EDE2C2' : '1px solid #dbeafe',
+                    borderRadius: '20px',
+                    padding: 'clamp(1.25rem, 3.5vw, 1.65rem)',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    gap: '1rem',
-                    height: '100%',
+                    boxShadow: '0 10px 26px -12px rgba(15, 23, 42, 0.08)',
                   }}
                 >
                   <div>
-                    {/* Top row: Icon & Clean Category Pill */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem' }}>
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          width: '52px',
-                          height: '52px',
-                          borderRadius: '14px',
-                          backgroundColor: 'rgba(13, 148, 136, 0.08)',
-                          border: '1px solid rgba(13, 148, 136, 0.16)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '1.85rem',
-                          lineHeight: 1,
-                        }}
-                      >
-                        {svc.icon}
-                      </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: '1rem',
+                      }}
+                    >
                       <span
                         style={{
-                          backgroundColor: sectorBadge.bg,
-                          color: sectorBadge.color,
-                          border: `1px solid ${sectorBadge.border}`,
-                          fontSize: '0.7rem',
-                          fontWeight: '700',
+                          fontSize: '0.72rem',
+                          fontWeight: '800',
+                          letterSpacing: '0.05em',
+                          color: '#1d4ed8',
+                          backgroundColor: '#eff6ff',
+                          border: '1px solid #bfdbfe',
                           padding: '0.26rem 0.65rem',
-                          borderRadius: '999px',
+                          borderRadius: '9999px',
                         }}
                       >
-                        {sectorBadge.label}
+                        {svc.badge}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-heading)',
+                          fontSize: '0.96rem',
+                          fontWeight: '900',
+                          color: '#0b1736',
+                          backgroundColor: svc.accentBg,
+                          padding: '0.32rem 0.72rem',
+                          borderRadius: '10px',
+                        }}
+                      >
+                        {svc.rate}
                       </span>
                     </div>
 
-                    {/* Service Name & Description */}
+                    <div
+                      className="movex-vehicle-bob"
+                      style={{
+                        height: '66px',
+                        borderRadius: '14px',
+                        background: `linear-gradient(135deg, ${svc.accentBg}, rgba(248, 250, 252, 0.9))`,
+                        border: '1px solid #e2e8f0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginBottom: '1.1rem',
+                      }}
+                    >
+                      <VehicleIllustration width={92} height={46} />
+                    </div>
+
                     <h3
                       style={{
                         fontFamily: 'var(--font-heading)',
-                        fontSize: '1.2rem',
+                        fontSize: '1.22rem',
                         fontWeight: '800',
-                        color: 'var(--color-brand-dark)',
-                        marginBottom: '0.4rem',
+                        color: '#0b1736',
+                        marginBottom: '0.45rem',
                       }}
                     >
-                      {svc.name}
+                      {svc.title} — <span style={{ color: '#2563eb' }}>{svc.rate}</span>
                     </h3>
-                    <p style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', lineHeight: '1.55', margin: '0 0 0.65rem' }}>
-                      {svc.shortDescription}
+                    <p style={{ fontSize: '0.9rem', color: '#475569', lineHeight: 1.6, marginBottom: '1.35rem' }}>
+                      {svc.description}
                     </p>
-                    {svc.capacityDescription && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: '600' }}>
-                        {svc.capacityDescription}
-                      </div>
-                    )}
                   </div>
 
-                  {/* Action Buttons */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid var(--color-brand-border)' }}>
-                    <Link
-                      to={`/book-ride?service=${encodeURIComponent(svc.slug)}`}
-                      state={{
-                        serviceId: svc.id,
-                        serviceSlug: svc.slug,
-                        category:
-                          svc.vehicleCategory ||
-                          (svc.category === 'PASSENGER_MOBILITY'
-                            ? 'CAB'
-                            : svc.category === 'PARCEL_LOCAL_GOODS'
-                            ? 'BIKE'
-                            : 'MINI_TRUCK'),
-                        serviceName: svc.name,
-                        sector: svc.category,
-                        fromHomeShowcase: true,
-                      }}
-                      className="btn-primary"
-                      style={{
-                        width: '100%',
-                        minHeight: '42px',
-                        fontSize: '0.86rem',
-                      }}
-                    >
-                      Book Demo →
-                    </Link>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Link
-                        to={`/services/${svc.slug}`}
-                        style={{
-                          fontSize: '0.78rem',
-                          fontWeight: '700',
-                          color: 'var(--color-brand-primary)',
-                          textDecoration: 'none',
-                        }}
-                      >
-                        View Details →
-                      </Link>
-                      <Link
-                        to={`/driver/register?service=${encodeURIComponent(svc.id || svc.slug)}`}
-                        style={{
-                          fontSize: '0.76rem',
-                          fontWeight: '600',
-                          color: '#0284c7',
-                          textDecoration: 'none',
-                        }}
-                      >
-                        Driver Portal →
-                      </Link>
-                    </div>
-                  </div>
-                </article>
+                  <Link
+                    to={svc.to}
+                    className="btn-primary"
+                    style={{
+                      width: '100%',
+                      justifyContent: 'center',
+                      background: 'linear-gradient(135deg, #2563eb, #0284c7)',
+                    }}
+                  >
+                    {svc.ctaLabel} →
+                  </Link>
+                </RevealBlock>
               );
             })}
           </div>
+
+          {/* Expandable Full 14-Service Catalogue Explorer */}
+          <div style={{ textAlign: 'center' }}>
+            <button
+              id="toggle-full-catalogue-btn"
+              type="button"
+              onClick={() => setShowFullCatalogue((prev) => !prev)}
+              className="btn-ghost"
+              style={{
+                borderColor: '#93c5fd',
+                color: '#1d4ed8',
+                fontWeight: '700',
+              }}
+            >
+              {showFullCatalogue ? 'Hide All 14 MOVEX Services ▲' : 'View All 14 MOVEX Services ▼'}
+            </button>
+          </div>
+
+          {showFullCatalogue && (
+            <div style={{ marginTop: '2rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', justifyContent: 'center', marginBottom: '1.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setCatalogCategoryFilter('ALL')}
+                  className={catalogCategoryFilter === 'ALL' ? 'btn-primary' : 'btn-ghost'}
+                  style={catalogCategoryFilter === 'ALL' ? { background: '#2563eb' } : {}}
+                >
+                  All 14 Services
+                </button>
+                {SERVICE_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCatalogCategoryFilter(cat.id)}
+                    className={catalogCategoryFilter === cat.id ? 'btn-primary' : 'btn-ghost'}
+                    style={catalogCategoryFilter === cat.id ? { background: '#2563eb' } : {}}
+                  >
+                    {cat.shortLabel}
+                  </button>
+                ))}
+              </div>
+
+              <div className="catalogue-services-grid">
+                {visibleShowcaseServices.map((svc) => (
+                  <Link
+                    key={svc.id}
+                    to={`/services/${svc.slug}`}
+                    className="movex-landing-card"
+                    style={{
+                      textDecoration: 'none',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '14px',
+                      padding: '1.15rem',
+                      color: '#0f172a',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '0.65rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.55rem' }}>
+                        <span style={{ fontSize: '1.5rem' }}>{svc.icon}</span>
+                        <span style={{ fontSize: '0.68rem', fontWeight: '700', color: '#1d4ed8', backgroundColor: '#eff6ff', padding: '0.18rem 0.5rem', borderRadius: '9999px' }}>
+                          {svc.categoryLabel}
+                        </span>
+                      </div>
+                      <h4 style={{ fontFamily: 'var(--font-heading)', fontSize: '1rem', fontWeight: '800', marginBottom: '0.35rem' }}>
+                        {svc.name}
+                      </h4>
+                      <p style={{ fontSize: '0.82rem', color: '#475569', lineHeight: 1.5, margin: 0 }}>
+                        {svc.shortDescription}
+                      </p>
+                    </div>
+                    <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#2563eb' }}>
+                      View details →
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* ── 3. HOW MOVEX WORKS SECTION (#how-it-works) ─────────── */}
+      {/* ── 3. HOW MOVEX WORKS (4 ANIMATED STEPS) ── */}
       <section
         id="how-it-works"
         style={{
-          padding: 'clamp(3.5rem, 6vw, 6rem) clamp(1rem, 3.5vw, 1.5rem)',
-          backgroundColor: 'var(--color-bg-canvas)',
-          borderBottom: '1px solid var(--color-brand-border)',
+          padding: 'clamp(3rem, 6vw, 5.5rem) clamp(1rem, 3.5vw, 1.75rem)',
+          backgroundColor: isPublicTheme ? '#FFF9E8' : '#f1f5f9',
+          borderBottom: isPublicTheme ? '1px solid #EFE4C4' : '1px solid #e2e8f0',
         }}
       >
         <div style={{ maxWidth: '1240px', margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto 3.5rem' }}>
-              <span
-                style={{
-                  display: 'inline-block',
-                  padding: '0.3rem 0.85rem',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(13, 148, 136, 0.1)',
-                  border: '1px solid rgba(13, 148, 136, 0.3)',
-                  color: '#0f766e',
-                  fontSize: '0.78rem',
-                  fontWeight: '800',
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  marginBottom: '0.75rem',
-                }}
-              >
-                SIMPLE BY DESIGN
-              </span>
+          <RevealBlock style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto 3.25rem' }}>
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '0.32rem 0.9rem',
+                borderRadius: '9999px',
+                backgroundColor: isPublicTheme ? '#FFFFFF' : '#dbeafe',
+                border: isPublicTheme ? '1px solid #E5D9B6' : '1px solid #93c5fd',
+                color: isPublicTheme ? '#0d9488' : '#1e40af',
+                fontSize: '0.76rem',
+                fontWeight: '800',
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                marginBottom: '0.8rem',
+              }}
+            >
+              HOW MOVEX WORKS
+            </span>
             <h2
               style={{
                 fontFamily: 'var(--font-heading)',
-                fontSize: 'clamp(2rem, 4vw, 2.75rem)',
+                fontSize: 'clamp(1.75rem, 3.8vw, 2.7rem)',
                 fontWeight: '900',
-                color: 'var(--color-brand-dark)',
-                letterSpacing: '-0.02em',
-                marginBottom: '0.9rem',
+                color: isPublicTheme ? '#172033' : '#0b1736',
+                letterSpacing: '-0.025em',
               }}
             >
-              From pickup to drop-off in 4 easy steps
+              Move from search to booking in 4 quick steps
             </h2>
-            <p style={{ fontSize: '1.02rem', color: 'var(--color-text-secondary)', lineHeight: '1.7' }}>
-              A smooth, rider-first experience built for daily commutes, doorstep deliveries, and intercity cargo.
-            </p>
-          </div>
+          </RevealBlock>
 
-          {/* 4 Steps Grid */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-              gap: '1.5rem',
-            }}
-          >
-            {[
-              {
-                step: '01',
-                title: 'Set pickup & drop',
-                desc: 'Type your address, tap a popular Indore landmark, or drop a pin right on the interactive map.',
-                icon: '🗺️',
-              },
-              {
-                step: '02',
-                title: 'Compare rides & fares',
-                desc: 'See upfront distance-based estimates and arrival times across autos, cabs, bikes, parcels, and trucks.',
-                icon: '📊',
-              },
-              {
-                step: '03',
-                title: 'Match & verify with OTP',
-                desc: 'Follow your simulated partner live on the map and confirm handover with a 4-digit trip OTP or Dual-PIN.',
-                icon: '🛰️',
-              },
-              {
-                step: '04',
-                title: 'Arrive with total clarity',
-                desc: 'Track every stage from pickup to drop-off with transparent trip summaries and zero unexpected fees.',
-                icon: '🏁',
-              },
-            ].map((st) => (
-              <div
+          <div className="workflow-steps-grid">
+            {howItWorksSteps.map((st, idx) => (
+              <RevealBlock
                 key={st.step}
+                className="movex-landing-card movex-glass-light"
                 style={{
-                  backgroundColor: '#ffffff',
-                  border: '1px solid var(--color-brand-border)',
-                  borderRadius: 'var(--radius-xl)',
-                  padding: '2rem 1.75rem',
+                  backgroundColor: '#FFFFFF',
+                  border: isPublicTheme ? '1px solid #EDE2C2' : '1px solid #dbeafe',
+                  borderRadius: '18px',
+                  padding: 'clamp(1.25rem, 3.5vw, 1.65rem)',
                   position: 'relative',
-                  overflow: 'hidden',
-                  boxShadow: 'var(--shadow-sm)',
                 }}
               >
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '1rem',
-                    right: '1.25rem',
-                    fontSize: '2.5rem',
-                    fontWeight: '900',
-                    fontFamily: 'var(--font-heading)',
-                    color: 'rgba(13, 148, 136, 0.12)',
-                    lineHeight: 1,
-                  }}
-                >
-                  {st.step}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+                  <span
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '12px',
+                      background: 'linear-gradient(135deg, #2563eb, #0284c7)',
+                      color: '#ffffff',
+                      fontFamily: 'var(--font-heading)',
+                      fontWeight: '900',
+                      fontSize: '1.02rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: '0 6px 14px -4px rgba(37, 99, 235, 0.45)',
+                    }}
+                  >
+                    {st.step}
+                  </span>
+                  {idx < howItWorksSteps.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        flex: 1,
+                        height: '2px',
+                        background: 'linear-gradient(90deg, #3b82f6, rgba(59, 130, 246, 0.15))',
+                      }}
+                    />
+                  )}
                 </div>
-                <div style={{ fontSize: '2.25rem', marginBottom: '1.25rem' }}>{st.icon}</div>
                 <h3
                   style={{
                     fontFamily: 'var(--font-heading)',
-                    fontSize: '1.2rem',
+                    fontSize: '1.12rem',
                     fontWeight: '800',
-                    color: 'var(--color-brand-dark)',
-                    marginBottom: '0.65rem',
+                    color: '#0b1736',
+                    marginBottom: '0.55rem',
                   }}
                 >
                   {st.title}
                 </h3>
-                <p style={{ fontSize: '0.9rem', color: 'var(--color-text-secondary)', lineHeight: '1.65', margin: 0 }}>
+                <p style={{ fontSize: '0.88rem', color: '#475569', lineHeight: 1.6, margin: 0 }}>
                   {st.desc}
                 </p>
-              </div>
+              </RevealBlock>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── 4. CUSTOMER & DRIVER SPLIT ENTRY POINTS (#driver-partner) ── */}
-      <section
-        id="driver-partner"
-        style={{
-          padding: 'clamp(3.5rem, 6vw, 6rem) clamp(1rem, 3.5vw, 1.5rem)',
-          backgroundColor: '#070d1e',
-          color: '#ffffff',
-        }}
-      >
-        <div style={{ maxWidth: '1240px', margin: '0 auto' }}>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-              gap: '2.5rem',
-              alignItems: 'center',
-            }}
-          >
-            {/* Customer Box */}
-            <div
-              style={{
-                backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                border: '1.5px solid rgba(52, 211, 153, 0.3)',
-                borderRadius: 'var(--radius-2xl)',
-                padding: 'clamp(1.75rem, 4vw, 2.75rem)',
-              }}
-            >
-              <span
-                style={{
-                  display: 'inline-block',
-                  padding: '0.3rem 0.85rem',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(16, 185, 129, 0.18)',
-                  color: '#34d399',
-                  fontSize: '0.78rem',
-                  fontWeight: '800',
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  marginBottom: '1rem',
-                }}
-              >
-                For Riders &amp; Businesses
-              </span>
-              <h3
-                style={{
-                  fontFamily: 'var(--font-heading)',
-                  fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)',
-                  fontWeight: '900',
-                  color: '#ffffff',
-                  marginBottom: '1rem',
-                  lineHeight: '1.2',
-                }}
-              >
-                Go anywhere — or send across town
-              </h3>
-              <p style={{ color: '#cbd5e1', fontSize: '0.95rem', lineHeight: '1.7', marginBottom: '1.75rem' }}>
-                Compare upfront fares, pin pickups on our live Indore map, protect parcels with Dual-PIN handovers, and test all 14 services risk-free in demo mode.
-              </p>
-              <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
-                <Link
-                  to="/book-ride"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    minHeight: '44px',
-                    padding: '0.75rem 1.5rem',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: '#10b981',
-                    color: '#ffffff',
-                    fontWeight: '800',
-                    fontSize: '0.9rem',
-                    textDecoration: 'none',
-                    boxShadow: '0 4px 12px rgba(16, 185, 129, 0.4)',
-                  }}
-                >
-                  Try Ride Simulator →
-                </Link>
-                <Link
-                  to="/services"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    minHeight: '44px',
-                    padding: '0.75rem 1.35rem',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                    color: '#ffffff',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    fontWeight: '700',
-                    fontSize: '0.9rem',
-                    textDecoration: 'none',
-                  }}
-                >
-                  View All 14 Services
-                </Link>
-              </div>
-            </div>
-
-            {/* Driver Partner Box */}
-            <div
-              style={{
-                backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                border: '1.5px solid rgba(56, 189, 248, 0.3)',
-                borderRadius: 'var(--radius-2xl)',
-                padding: 'clamp(1.75rem, 4vw, 2.75rem)',
-              }}
-            >
-              <span
-                style={{
-                  display: 'inline-block',
-                  padding: '0.3rem 0.85rem',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(2, 132, 199, 0.2)',
-                  color: '#38bdf8',
-                  fontSize: '0.78rem',
-                  fontWeight: '800',
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  marginBottom: '1rem',
-                }}
-              >
-                For Driver Partners
-              </span>
-              <h3
-                style={{
-                  fontFamily: 'var(--font-heading)',
-                  fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)',
-                  fontWeight: '900',
-                  color: '#ffffff',
-                  marginBottom: '1rem',
-                  lineHeight: '1.2',
-                }}
-              >
-                Drive when you want. Built to be fair.
-              </h3>
-              <p style={{ color: '#cbd5e1', fontSize: '0.95rem', lineHeight: '1.7', marginBottom: '1.75rem' }}>
-                Register across bike, auto, cab, courier, or freight categories. Built for flexible partner earnings, transparent trip summaries, and zero prepaid wallet lock-ins.
-              </p>
-              <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
-                <Link
-                  to="/driver/register"
-                  id="homepage-driver-register-cta"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    minHeight: '44px',
-                    padding: '0.75rem 1.5rem',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: '#0284c7',
-                    color: '#ffffff',
-                    fontWeight: '800',
-                    fontSize: '0.9rem',
-                    textDecoration: 'none',
-                    boxShadow: '0 4px 12px rgba(2, 132, 199, 0.4)',
-                  }}
-                >
-                  Register as Driver Partner →
-                </Link>
-                <Link
-                  to="/login"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    minHeight: '44px',
-                    padding: '0.75rem 1.35rem',
-                    borderRadius: 'var(--radius-md)',
-                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                    color: '#ffffff',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    fontWeight: '700',
-                    fontSize: '0.9rem',
-                    textDecoration: 'none',
-                  }}
-                >
-                  Driver Login
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── 5. WHY MOVEX, TRUST & PLATFORM TRANSPARENCY (#why-movex / #safety-transparency) ── */}
+      {/* ── 4. WHY CHOOSE MOVEX? (ANIMATED COUNTERS & FEATURE CARDS) ── */}
       <section
         id="why-movex"
         style={{
-          padding: 'clamp(3.5rem, 6vw, 6rem) clamp(1rem, 3.5vw, 1.5rem)',
-          backgroundColor: '#ffffff',
-          borderBottom: '1px solid var(--color-brand-border)',
+          padding: 'clamp(3rem, 6vw, 5.5rem) clamp(1rem, 3.5vw, 1.75rem)',
+          background: isPublicTheme
+            ? '#FFFDF5'
+            : 'linear-gradient(160deg, #070f26 0%, #0d1e47 55%, #0f2961 100%)',
+          color: isPublicTheme ? '#172033' : '#ffffff',
+          borderBottom: isPublicTheme ? '1px solid #EFE4C4' : '1px solid rgba(148, 163, 184, 0.2)',
         }}
       >
-        <div id="safety-transparency" style={{ maxWidth: '1240px', margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', maxWidth: '750px', margin: '0 auto 3rem' }}>
+        <div id="safety-transparency" ref={whyRef} style={{ maxWidth: '1240px', margin: '0 auto' }}>
+          <div style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto 2.75rem' }}>
             <span
               style={{
                 display: 'inline-block',
-                padding: '0.3rem 0.85rem',
-                borderRadius: '999px',
-                backgroundColor: 'rgba(13, 148, 136, 0.1)',
-                border: '1px solid rgba(13, 148, 136, 0.3)',
-                color: '#0f766e',
-                fontSize: '0.78rem',
+                padding: '0.32rem 0.9rem',
+                borderRadius: '9999px',
+                backgroundColor: isPublicTheme ? '#FFF9E8' : 'rgba(56, 189, 248, 0.16)',
+                border: isPublicTheme ? '1px solid #E5D9B6' : '1px solid rgba(96, 165, 250, 0.35)',
+                color: isPublicTheme ? '#0d9488' : '#93c5fd',
+                fontSize: '0.76rem',
                 fontWeight: '800',
-                letterSpacing: '0.04em',
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase',
-                marginBottom: '0.75rem',
+                marginBottom: '0.8rem',
               }}
             >
-              WHY MOVEX
+              WHY CHOOSE MOVEX?
             </span>
             <h2
               style={{
                 fontFamily: 'var(--font-heading)',
-                fontSize: 'clamp(2rem, 4vw, 2.75rem)',
+                fontSize: 'clamp(1.75rem, 3.8vw, 2.7rem)',
                 fontWeight: '900',
-                color: 'var(--color-brand-dark)',
-                letterSpacing: '-0.02em',
-                marginBottom: '0.9rem',
+                color: isPublicTheme ? '#172033' : '#ffffff',
+                letterSpacing: '-0.025em',
+                marginBottom: '0.75rem',
               }}
             >
-              Built for Indian roads, towns &amp; peace of mind
+              Modern mobility engineering built for trust
             </h2>
-            <p style={{ fontSize: '1.02rem', color: 'var(--color-text-secondary)', lineHeight: '1.7', margin: 0 }}>
-              Clear pricing before you move, verified safety handovers, and dependable design for every street and highway.
+            <p style={{ fontSize: '0.98rem', color: isPublicTheme ? '#64748B' : '#cbd5e1', lineHeight: 1.65 }}>
+              Transparent pricing, verified onboarding controls, and real road-network routing across passenger and freight journeys.
             </p>
           </div>
 
+          {/* Verified Platform Animated Counters Row */}
           <div
+            id="statistics"
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-              gap: '1.5rem',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))',
+              gap: '1.15rem',
+              marginBottom: '2.5rem',
             }}
           >
             {[
-              {
-                title: 'Know your fare upfront',
-                desc: 'See transparent distance-based fare estimates before you confirm — with zero hidden markups or opaque surge pricing.',
-                icon: '📐',
-              },
-              {
-                title: 'OTP & Dual-PIN handover',
-                desc: 'Trip-start OTPs for riders and two-step pickup/delivery PINs ensure parcels and freight reach the right hands.',
-                icon: '🔐',
-              },
-              {
-                title: 'Safety on every trip',
-                desc: 'Built-in emergency SOS alerts, live route monitoring, and clear partner telemetry from pickup to drop-off.',
-                icon: '🚨',
-              },
-              {
-                title: 'Verified partner onboarding',
-                desc: 'Structured verification workflow for driver licenses, vehicle RC, fitness, insurance, and background checks.',
-                icon: '📋',
-              },
-            ].map((f) => (
+              { id: 'stat-services-offered', value: `${servicesCount}`, label: 'Services Offered' },
+              { id: 'stat-vehicle-categories', value: `${vehicleCategoryCount}`, label: 'Vehicle Categories' },
+              { id: 'stat-booking-steps', value: `${bookingStepsCount}-Step`, label: 'Booking Workflow' },
+              { id: 'stat-platform-commission', value: '₹0', label: 'Platform Commission (Demo)' },
+            ].map((counter) => (
               <div
-                key={f.title}
+                key={counter.id}
+                id={counter.id}
+                className={isPublicTheme ? undefined : 'movex-glass-dark'}
                 style={{
-                  backgroundColor: 'var(--color-bg-canvas)',
-                  border: '1px solid var(--color-brand-border)',
-                  borderRadius: 'var(--radius-xl)',
-                  padding: '2rem 1.75rem',
-                  boxShadow: 'var(--shadow-sm)',
+                  borderRadius: '16px',
+                  padding: '1.35rem 1.25rem',
+                  textAlign: 'center',
+                  ...(isPublicTheme
+                    ? {
+                        backgroundColor: '#FFFFFF',
+                        border: '1px solid #EDE2C2',
+                        boxShadow: '0 8px 20px -12px rgba(23, 32, 51, 0.08)',
+                      }
+                    : {}),
+                }}
+              >
+                <div
+                  style={{
+                    fontFamily: 'var(--font-heading)',
+                    fontSize: 'clamp(2rem, 3.4vw, 2.6rem)',
+                    fontWeight: '900',
+                    color: isPublicTheme ? '#2563eb' : '#60a5fa',
+                    lineHeight: 1.1,
+                    marginBottom: '0.35rem',
+                  }}
+                >
+                  {counter.value}
+                </div>
+                <div style={{ fontSize: '0.88rem', fontWeight: '700', color: isPublicTheme ? '#64748B' : '#e2e8f0' }}>
+                  {counter.label}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* 6 Animated Feature Cards */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))',
+              gap: '1.35rem',
+            }}
+          >
+            {whyChooseFeatures.map((item) => (
+              <RevealBlock
+                key={item.title}
+                className={isPublicTheme ? 'movex-landing-card' : 'movex-landing-card movex-glass-dark'}
+                style={{
+                  borderRadius: '18px',
+                  padding: 'clamp(1.25rem, 3.5vw, 1.7rem)',
+                  ...(isPublicTheme
+                    ? {
+                        backgroundColor: '#FFFFFF',
+                        border: '1px solid #EDE2C2',
+                        boxShadow: '0 10px 24px -12px rgba(23, 32, 51, 0.08)',
+                      }
+                    : {}),
                 }}
               >
                 <div
@@ -1084,29 +1009,221 @@ function HomePage() {
                     width: '48px',
                     height: '48px',
                     borderRadius: '12px',
-                    backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                    backgroundColor: isPublicTheme ? '#eff6ff' : 'rgba(239, 246, 255, 0.96)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: '1.5rem',
-                    marginBottom: '1.25rem',
+                    marginBottom: '1.1rem',
                   }}
                 >
-                  {f.icon}
+                  <FeatureSvgIcon type={item.icon} />
                 </div>
                 <h3
                   style={{
                     fontFamily: 'var(--font-heading)',
-                    fontSize: '1.15rem',
+                    fontSize: '1.14rem',
                     fontWeight: '800',
-                    color: 'var(--color-brand-dark)',
-                    marginBottom: '0.65rem',
+                    color: isPublicTheme ? '#172033' : '#ffffff',
+                    marginBottom: '0.5rem',
                   }}
                 >
-                  {f.title}
+                  {item.title}
                 </h3>
-                <p style={{ fontSize: '0.88rem', color: 'var(--color-text-secondary)', lineHeight: '1.65', margin: 0 }}>
-                  {f.desc}
+                <p style={{ fontSize: '0.89rem', color: isPublicTheme ? '#64748B' : '#cbd5e1', lineHeight: 1.62, margin: 0 }}>
+                  {item.desc}
+                </p>
+              </RevealBlock>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── 5. DRIVER PARTNER BANNER ── */}
+      <section
+        id="driver-partner"
+        style={{
+          padding: 'clamp(3rem, 6vw, 5.25rem) clamp(1rem, 3.5vw, 1.75rem)',
+          backgroundColor: isPublicTheme ? '#FFF9E8' : '#f8fafc',
+          borderBottom: isPublicTheme ? '1px solid #EFE4C4' : '1px solid #e2e8f0',
+        }}
+      >
+        <div style={{ maxWidth: '1240px', margin: '0 auto' }}>
+          <RevealBlock
+            style={{
+              background: isPublicTheme
+                ? '#FFFFFF'
+                : 'linear-gradient(145deg, #0b1736 0%, #132a5e 55%, #1e3a8a 100%)',
+              borderRadius: '24px',
+              padding: 'clamp(1.5rem, 4.5vw, 3.5rem)',
+              color: isPublicTheme ? '#172033' : '#ffffff',
+              border: isPublicTheme ? '1.5px solid #E5D9B6' : '1px solid rgba(96, 165, 250, 0.3)',
+              boxShadow: isPublicTheme
+                ? '0 20px 44px -18px rgba(23, 32, 51, 0.12)'
+                : '0 24px 48px -18px rgba(11, 23, 54, 0.5)',
+            }}
+          >
+            <div className="driver-partner-grid">
+              <div>
+                <span
+                  style={{
+                    display: 'inline-block',
+                    padding: '0.3rem 0.85rem',
+                    borderRadius: '9999px',
+                    backgroundColor: isPublicTheme ? '#FFF9E8' : 'rgba(56, 189, 248, 0.16)',
+                    border: isPublicTheme ? '1px solid #E5D9B6' : '1px solid rgba(56, 189, 248, 0.35)',
+                    color: isPublicTheme ? '#0d9488' : '#7dd3fc',
+                    fontSize: '0.76rem',
+                    fontWeight: '800',
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase',
+                    marginBottom: '1rem',
+                  }}
+                >
+                  DRIVER PARTNER PORTAL
+                </span>
+                <h2
+                  style={{
+                    fontFamily: 'var(--font-heading)',
+                    fontSize: 'clamp(1.75rem, 3.8vw, 2.75rem)',
+                    fontWeight: '900',
+                    color: isPublicTheme ? '#172033' : '#ffffff',
+                    lineHeight: 1.15,
+                    marginBottom: '0.85rem',
+                  }}
+                >
+                  Drive with MOVEX
+                </h2>
+                <p style={{ fontSize: '1.02rem', color: isPublicTheme ? '#64748B' : '#dbeafe', lineHeight: 1.65, marginBottom: '1.5rem' }}>
+                  Join MOVEX as a Driver Partner and start earning with your vehicle.
+                </p>
+
+                <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+                  <Link
+                    to="/login?role=driver"
+                    id="homepage-driver-login-cta"
+                    className="landing-btn-primary"
+                  >
+                    <span>Driver Portal</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                  <Link
+                    to="/driver/register"
+                    id="homepage-driver-register-cta"
+                    className={isPublicTheme ? 'landing-btn-secondary-light' : 'landing-btn-secondary'}
+                  >
+                    <span>Become a Driver / Register</span>
+                  </Link>
+                </div>
+              </div>
+
+              <div
+                className={isPublicTheme ? undefined : 'movex-glass-dark'}
+                style={{
+                  borderRadius: '18px',
+                  padding: 'clamp(1rem, 3vw, 1.35rem)',
+                  ...(isPublicTheme
+                    ? {
+                        backgroundColor: '#FFFDF5',
+                        border: '1px solid #EDE2C2',
+                      }
+                    : {}),
+                }}
+              >
+                <div style={{ fontSize: '0.8rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: isPublicTheme ? '#0d9488' : '#93c5fd', marginBottom: '0.9rem' }}>
+                  Eligible Driver Vehicle Categories
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))', gap: '0.65rem' }}>
+                  {[
+                    { label: 'Bike Driver', icon: '🏍️', service: 'BIKE_TAXI' },
+                    { label: 'Auto Driver', icon: '🛺', service: 'AUTO_RICKSHAW' },
+                    { label: 'Car Driver', icon: '🚗', service: 'CAR_CAB' },
+                    { label: 'Electric Rickshaw Driver', icon: '⚡', service: 'E_RICKSHAW' },
+                    { label: 'Mini Truck / Parcel Driver', icon: '🚚', service: 'MINI_TRUCK' },
+                  ].map((item) => (
+                    <Link
+                      key={item.label}
+                      to={`/driver/register?service=${item.service}`}
+                      className={isPublicTheme ? 'movex-driver-vehicle-pill--light' : 'movex-driver-vehicle-pill'}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.55rem',
+                        padding: '0.68rem 0.8rem',
+                        borderRadius: '10px',
+                        backgroundColor: isPublicTheme ? '#FFFFFF' : 'rgba(15, 23, 42, 0.65)',
+                        border: isPublicTheme ? '1px solid #E2E8F0' : '1px solid rgba(56, 189, 248, 0.25)',
+                        color: isPublicTheme ? '#172033' : '#f8fafc',
+                        fontSize: '0.82rem',
+                        fontWeight: '700',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <span aria-hidden="true" style={{ fontSize: '1.1rem' }}>{item.icon}</span>
+                      <span>{item.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </RevealBlock>
+        </div>
+      </section>
+
+      {/* ── 6. ABOUT MOVEX (#about) & FINAL CTA ── */}
+      <section
+        id="about"
+        style={{
+          padding: 'clamp(3rem, 5vw, 4.25rem) clamp(1rem, 3.5vw, 1.75rem)',
+          backgroundColor: isPublicTheme ? '#FFFDF5' : '#ffffff',
+          borderBottom: isPublicTheme ? '1px solid #EFE4C4' : '1px solid #e2e8f0',
+        }}
+      >
+        <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '2rem', alignItems: 'center' }}>
+          <div>
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '0.28rem 0.8rem',
+                borderRadius: '9999px',
+                backgroundColor: isPublicTheme ? '#FFF9E8' : '#eff6ff',
+                border: isPublicTheme ? '1px solid #E5D9B6' : undefined,
+                color: isPublicTheme ? '#0d9488' : '#1d4ed8',
+                fontSize: '0.75rem',
+                fontWeight: '800',
+                letterSpacing: '0.05em',
+                marginBottom: '0.75rem',
+              }}
+            >
+              ABOUT US
+            </span>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', fontWeight: '900', color: isPublicTheme ? '#172033' : '#0b1736', marginBottom: '0.75rem' }}>
+              Designed in Indore for daily commutes, deliveries &amp; home moves
+            </h2>
+            <p style={{ fontSize: '0.95rem', color: isPublicTheme ? '#64748B' : '#475569', lineHeight: 1.7, margin: 0 }}>
+              MOVEX brings passenger rides, parcel logistics, and Mini Truck home shifting together with verified driver onboarding, road-network distance routing, and strict DEMO_MODE transparency.
+            </p>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))', gap: '0.9rem' }}>
+            {[
+              { title: 'Passenger Mobility', desc: 'Bike, Auto, Car, and Electric Rickshaw options tailored to distance.' },
+              { title: 'Parcel Logistics', desc: 'Bike, Electric Rickshaw & Truck parcels up to 50 km with PIN verification.' },
+              { title: 'Room Shifting', desc: 'Mini Truck relocation options from Few Items up to 3 BHK.' },
+            ].map((pill) => (
+              <div
+                key={pill.title}
+                style={{
+                  backgroundColor: isPublicTheme ? '#FFFFFF' : '#f8fafc',
+                  border: isPublicTheme ? '1px solid #EDE2C2' : '1px solid #e2e8f0',
+                  borderRadius: '14px',
+                  padding: '1.15rem',
+                }}
+              >
+                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '0.98rem', fontWeight: '800', color: isPublicTheme ? '#172033' : '#0b1736', marginBottom: '0.35rem' }}>
+                  {pill.title}
+                </h3>
+                <p style={{ fontSize: '0.82rem', color: isPublicTheme ? '#64748B' : '#475569', lineHeight: 1.55, margin: 0 }}>
+                  {pill.desc}
                 </p>
               </div>
             ))}
@@ -1114,99 +1231,74 @@ function HomePage() {
         </div>
       </section>
 
-      {/* ── 6. ABOUT MOVEX & REGIONAL CORRIDOR TESTBED (#about) ── */}
       <section
-        id="about"
+        id="final-cta"
         style={{
-          padding: 'clamp(3.25rem, 5.5vw, 5rem) clamp(1rem, 3.5vw, 1.5rem)',
-          backgroundColor: 'var(--color-bg-canvas)',
-          borderBottom: '1px solid var(--color-brand-border)',
+          padding: 'clamp(3rem, 6vw, 5.25rem) clamp(1rem, 3.5vw, 1.75rem)',
+          background: isPublicTheme
+            ? '#FFF9E8'
+            : 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 55%, #e0f2fe 100%)',
         }}
       >
-        <div style={{ maxWidth: '1240px', margin: '0 auto' }}>
-          <div
+        <RevealBlock
+          style={{
+            maxWidth: '880px',
+            margin: '0 auto',
+            textAlign: 'center',
+            ...(isPublicTheme
+              ? {
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #EDE2C2',
+                  borderRadius: '24px',
+                  padding: 'clamp(2rem, 5vw, 3.25rem) clamp(1.25rem, 4vw, 2.5rem)',
+                  boxShadow: '0 16px 36px -18px rgba(23, 32, 51, 0.1)',
+                }
+              : {}),
+          }}
+        >
+          <h2
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-              gap: '2rem',
-              alignItems: 'center',
+              fontFamily: 'var(--font-heading)',
+              fontSize: 'clamp(1.75rem, 4.2vw, 3rem)',
+              fontWeight: '900',
+              color: isPublicTheme ? '#172033' : '#0b1736',
+              letterSpacing: '-0.025em',
+              marginBottom: '0.9rem',
             }}
           >
-            <div>
-              <span className="pill-badge-teal" style={{ marginBottom: '0.85rem' }}>
-                INDORE MP-09 &amp; BEYOND
-              </span>
-              <h2
-                style={{
-                  fontFamily: 'var(--font-heading)',
-                  fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)',
-                  fontWeight: '900',
-                  color: 'var(--color-brand-dark)',
-                  letterSpacing: '-0.02em',
-                  marginBottom: '0.9rem',
-                }}
-              >
-                Connecting every city street, mandi &amp; village stop
-              </h2>
-              <p style={{ fontSize: '0.96rem', color: 'var(--color-text-secondary)', lineHeight: '1.7', marginBottom: '1.25rem' }}>
-                Starting from Indore District, MOVEX is built for how India actually travels — from busy city junctions and industrial belts to nearby tehsil towns and rural landmarks where street numbers don&apos;t exist.
-              </p>
-              <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
-                <Link to="/services" className="btn-primary">
-                  Browse All 14 Services →
-                </Link>
-                <Link to="/book-ride" className="btn-ghost">
-                  Open Trip Simulator
-                </Link>
-              </div>
-            </div>
-
-            <div
+            Ready to Move Smarter with MOVEX?
+          </h2>
+          <p style={{ fontSize: 'clamp(0.95rem, 2vw, 1.05rem)', color: isPublicTheme ? '#64748B' : '#334155', lineHeight: 1.65, maxWidth: '580px', margin: '0 auto 2rem' }}>
+            Create an account or sign in to calculate road routes, explore all 14 services, or manage your Driver Partner profile.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <Link
+              to={getStartedTarget}
+              id="landing-final-get-started-btn"
+              className="landing-btn-primary"
+            >
+              <span>{isAuthenticated ? 'Go to Dashboard' : 'Get Started'}</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+            <Link
+              to={signInTarget}
+              id="landing-final-signin-btn"
+              className="btn-ghost"
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-                gap: '1rem',
+                minHeight: '48px',
+                padding: '0.85rem 1.65rem',
+                borderRadius: '12px',
+                backgroundColor: '#ffffff',
+                border: isPublicTheme ? '1.5px solid #cbd5e1' : '1.5px solid #93c5fd',
+                color: isPublicTheme ? '#172033' : '#0b1736',
+                fontWeight: '800',
+                fontSize: '0.96rem',
               }}
             >
-              {[
-                {
-                  icon: '🏙️',
-                  title: 'Urban City Hubs',
-                  desc: 'Railway junctions, Vijay Nagar, Rajwada, and major work corridors.',
-                },
-                {
-                  icon: '🏘️',
-                  title: 'Small Towns & Tehsils',
-                  desc: 'Local mandis, bus stands, and fast highway connections.',
-                },
-                {
-                  icon: '🌾',
-                  title: 'Rural & Village Routes',
-                  desc: 'Community landmark pickups near panchayats and village stops.',
-                },
-              ].map((tier) => (
-                <div
-                  key={tier.title}
-                  style={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid var(--color-brand-border)',
-                    borderRadius: 'var(--radius-xl)',
-                    padding: '1.35rem',
-                    boxShadow: 'var(--shadow-sm)',
-                  }}
-                >
-                  <div style={{ fontSize: '1.65rem', marginBottom: '0.65rem' }}>{tier.icon}</div>
-                  <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1rem', fontWeight: '800', color: 'var(--color-brand-dark)', marginBottom: '0.4rem' }}>
-                    {tier.title}
-                  </h3>
-                  <p style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', lineHeight: '1.55', margin: 0 }}>
-                    {tier.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
+              <span>{isAuthenticated ? 'Book or Open App' : 'Sign In'}</span>
+            </Link>
           </div>
-        </div>
+        </RevealBlock>
       </section>
     </div>
   );

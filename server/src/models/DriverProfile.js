@@ -264,7 +264,7 @@ const driverProfileSchema = new mongoose.Schema(
         values: ['PENDING', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'SUSPENDED'],
         message: 'Status must be PENDING, UNDER_REVIEW, APPROVED, REJECTED, or SUSPENDED',
       },
-      default: 'APPROVED', // Default APPROVED maintains backward compatibility with existing tests
+      default: 'PENDING', // Default PENDING requires explicit admin approval before dispatch
       index: true,
     },
 

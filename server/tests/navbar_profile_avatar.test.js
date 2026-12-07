@@ -35,6 +35,14 @@ describe('1. Trusted Profile Avatar URL Resolution & Fallback Helpers', () => {
       getSafeAvatarUrl({ avatarUrl: '/uploads/profiles/driver-1.webp' }),
       '/uploads/profiles/driver-1.webp'
     );
+    assert.equal(
+      getSafeAvatarUrl({ picture: 'https://lh3.googleusercontent.com/a/google-oauth-photo' }),
+      'https://lh3.googleusercontent.com/a/google-oauth-photo'
+    );
+    assert.equal(
+      getSafeAvatarUrl({ photoURL: 'https://lh3.googleusercontent.com/a/photo-url' }),
+      'https://lh3.googleusercontent.com/a/photo-url'
+    );
   });
 
   test('1.2 Rejects unsafe schemes, protocol-relative URLs, and empty values', () => {
@@ -50,6 +58,7 @@ describe('1. Trusted Profile Avatar URL Resolution & Fallback Helpers', () => {
     assert.equal(getUserInitials('Alok'), 'A');
     assert.equal(getUserInitials('Alok Singh'), 'AS');
     assert.equal(getUserInitials('  Priya Sharma Verma  '), 'PV');
+    assert.equal(getUserInitials('Aarav Sharma (Demo Customer)'), 'AS');
     assert.equal(getUserInitials(''), '');
     assert.equal(getUserInitials('   '), '');
     assert.equal(getUserInitials(null), '');
@@ -85,8 +94,16 @@ describe('2. Navbar Profile Avatar Menu & Sign-Out UI Contract', () => {
     assert.equal(navbarSource.includes('id="nav-dropdown-logout-btn"'), true);
   });
 
-  test('2.2 Enforces image error fallback, ARIA menu semantics, outside/Escape close, and duplicate logout guard', () => {
-    assert.equal(navbarSource.includes('onError={() => setFailedAvatarUrl(safeAvatarUrl)}'), true);
+  test('2.2 Enforces image error fallback, chevron, dropdown items, ARIA semantics, and logout guard', () => {
+    assert.equal(navbarSource.includes('onImageError={() => setFailedAvatarUrl(safeAvatarUrl)}'), true);
+    assert.equal(navbarSource.includes('onError={onImageError}'), true);
+    assert.equal(navbarSource.includes('<ChevronDownIcon rotated={profileMenuOpen} />'), true);
+    assert.equal(navbarSource.includes('id="nav-profile-dropdown-avatar"'), true);
+    assert.equal(navbarSource.includes('id="nav-dropdown-profile-link"'), true);
+    assert.equal(navbarSource.includes('id="nav-dropdown-settings-link"'), true);
+    assert.equal(navbarSource.includes('id="nav-dropdown-rides-link"'), true);
+    assert.equal(navbarSource.includes('movex-profile-dropdown'), true);
+    assert.equal(navbarSource.includes("objectFit: 'cover'"), true);
     assert.equal(navbarSource.includes('aria-haspopup="menu"'), true);
     assert.equal(navbarSource.includes('aria-expanded={profileMenuOpen}'), true);
     assert.equal(navbarSource.includes('role="menu"'), true);

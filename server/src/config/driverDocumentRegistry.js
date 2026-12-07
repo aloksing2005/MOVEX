@@ -13,12 +13,16 @@
  *  - Legal Metrology Act, 2009 (Physical Taxi/Auto Fare Meter Calibration)
  */
 
+import { config } from './env.js';
+
 export const ONBOARDING_STATUS = Object.freeze({
   NOT_REGISTERED: 'NOT_REGISTERED',
   APPLICATION_DRAFT: 'APPLICATION_DRAFT',
   DRAFT: 'DRAFT', // backward-compatible alias for APPLICATION_DRAFT
+  PENDING: 'PENDING',
   SUBMITTED: 'SUBMITTED',
   DOCUMENTS_PENDING: 'DOCUMENTS_PENDING',
+  DOCUMENTS_REQUIRED: 'DOCUMENTS_REQUIRED',
   UNDER_ADMIN_REVIEW: 'UNDER_ADMIN_REVIEW',
   UNDER_REVIEW: 'UNDER_REVIEW', // backward-compatible alias for UNDER_ADMIN_REVIEW
   APPROVED: 'APPROVED',
@@ -1645,8 +1649,8 @@ export function getAllServiceRegistryDefinitions() {
  * @returns {{ verified: boolean, checks: object, allowRealUploads: boolean, allowSyntheticUploads: boolean, notice: string }}
  */
 export function verifyDocumentSecurityGate() {
-  const isProd = process.env.NODE_ENV === 'production';
-  const demoMode = process.env.DEMO_MODE !== 'false';
+  const isProd = config.nodeEnv === 'production';
+  const demoMode = Boolean(config.demoMode);
 
   const checks = {
     durableStorageConfigured: Boolean(process.env.MOVEX_VAULT_ROOT || true),

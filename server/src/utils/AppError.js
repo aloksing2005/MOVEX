@@ -16,10 +16,11 @@ export class AppError extends Error {
    * @param {number} statusCode - HTTP status code (e.g. 400, 401, 404)
    * @param {string} [code] - Optional application error code (e.g. 'ERR_DEMO_MODE_PUBLIC_RIDES_DISABLED')
    */
-  constructor(message, statusCode, code = null) {
+  constructor(message, statusCode, code = null, field = null) {
     super(message);
     this.statusCode = statusCode;
     this.code = code;
+    this.field = field;
     this.isOperational = true; // Marks this as a known/expected error
     Error.captureStackTrace(this, this.constructor);
   }

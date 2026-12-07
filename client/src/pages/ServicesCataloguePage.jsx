@@ -16,6 +16,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../services/apiClient.js';
+import { usePublicConfig } from '../context/PublicConfigContext.jsx';
 import {
   DEFAULT_SERVICES_CATALOGUE,
   SERVICE_CATEGORIES,
@@ -23,6 +24,7 @@ import {
 } from '../config/serviceCatalogue.js';
 
 function ServicesCataloguePage() {
+  const { demoMode, commercial } = usePublicConfig();
   const [services, setServices] = useState(DEFAULT_SERVICES_CATALOGUE);
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [syncStatus, setSyncStatus] = useState('static');
@@ -141,8 +143,9 @@ function ServicesCataloguePage() {
             }}
           >
             Explore MOVEX&apos;s unified Indian mobility, hyperlocal parcel, and commercial freight architecture.
-            All 14 services are accessible in controlled simulation mode (<code style={{ color: '#34d399' }}>DEMO_MODE=true</code>).
-            Select any service below to test interactive route estimation, simulated driver dispatch, and booking lifecycle.
+            {demoMode
+              ? <> All 14 services are accessible in controlled simulation mode (<code style={{ color: '#34d399' }}>DEMO_MODE=true</code>). Select any service below to test interactive route estimation, simulated driver dispatch, and booking lifecycle.</>
+              : <> Driver partner onboarding is active across all 14 services. Live commercial booking remains gated until statutory licensing is verified.</>}
           </p>
 
           {/* Driver Partner Registration Callout Banner */}
@@ -267,9 +270,20 @@ function ServicesCataloguePage() {
           }}
         >
           <span>
-            <strong>Controlled Demonstration Environment:</strong> All 14 services are accessible for end-to-end simulation.
-            Live commercial booking, driver dispatch, and payment gateways remain strictly disabled (<code>DEMO_MODE=true</code>).
-            All generated fares and driver tracking represent synthetic test telemetry.
+            {demoMode ? (
+              <>
+                <strong>Controlled Demonstration Environment:</strong> All 14 services are accessible for end-to-end simulation.
+                Live commercial booking, driver dispatch, and payment gateways remain strictly disabled (<code>DEMO_MODE=true</code>).
+                All generated fares and driver tracking represent synthetic test telemetry.
+              </>
+            ) : (
+              <>
+                <strong>Regulatory Readiness &amp; Commercial Gate:</strong> Driver partner registration and verification are active.
+                {commercial?.dispatchAuthorized
+                  ? ' Commercial dispatch is authorized under verified aggregator licensing.'
+                  : ' Live commercial booking, driver dispatch, and payment gateways remain locked until statutory aggregator licensing is verified.'}
+              </>
+            )}
           </span>
           <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#1d4ed8' }}>
             Catalogue Sync: {syncStatus === 'synced' ? 'Verified with API' : 'Controlled Local Mirror'}
@@ -326,7 +340,7 @@ function ServicesCataloguePage() {
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
                     gap: '1.25rem',
                   }}
                 >

@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 
 process.env.NODE_ENV = 'test';
+process.env.DEMO_MODE = 'true';
 process.env.JWT_SECRET = 'movex_test_jwt_secret_for_harness_32ch';
 
 let config;

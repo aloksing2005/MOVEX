@@ -576,7 +576,18 @@ function BookRidePage() {
   // ── Fetch Deterministic Fare Estimates ───────────────────────────
   useEffect(() => {
     const timer = setTimeout(async () => {
-      if (!pickupAddress.trim() || !destAddress.trim()) {
+      const hasPickupCoords =
+        typeof pickupCoords?.lat === 'number' &&
+        Number.isFinite(pickupCoords.lat) &&
+        typeof pickupCoords?.lon === 'number' &&
+        Number.isFinite(pickupCoords.lon);
+      const hasDestCoords =
+        typeof destCoords?.lat === 'number' &&
+        Number.isFinite(destCoords.lat) &&
+        typeof destCoords?.lon === 'number' &&
+        Number.isFinite(destCoords.lon);
+
+      if (!pickupAddress.trim() || !destAddress.trim() || !hasPickupCoords || !hasDestCoords) {
         setEstimates((prev) => (prev !== null ? null : prev));
         setEstimateError((prev) => (prev !== '' ? '' : prev));
         return;
@@ -591,12 +602,14 @@ function BookRidePage() {
             address: pickupAddress.trim(),
             ...(pickupLandmark.trim() ? { landmark: pickupLandmark.trim() } : {}),
             ...(pickupInstructions.trim() ? { instructions: pickupInstructions.trim() } : {}),
-            ...(pickupCoords ? { latitude: pickupCoords.lat, longitude: pickupCoords.lon } : {}),
+            latitude: pickupCoords.lat,
+            longitude: pickupCoords.lon,
           },
           destination: {
             address: destAddress.trim(),
             ...(destLandmark.trim() ? { landmark: destLandmark.trim() } : {}),
-            ...(destCoords ? { latitude: destCoords.lat, longitude: destCoords.lon } : {}),
+            latitude: destCoords.lat,
+            longitude: destCoords.lon,
           },
           vehicleCategory: backendCategory,
           serviceType,
@@ -607,13 +620,6 @@ function BookRidePage() {
 
         const res = await apiClient.rides.estimate(payload);
         const data = res.data || {};
-
-        if (!pickupCoords && typeof data.pickup?.latitude === 'number' && typeof data.pickup?.longitude === 'number') {
-          setPickupCoords({ lat: data.pickup.latitude, lon: data.pickup.longitude });
-        }
-        if (!destCoords && typeof data.destination?.latitude === 'number' && typeof data.destination?.longitude === 'number') {
-          setDestCoords({ lat: data.destination.latitude, lon: data.destination.longitude });
-        }
 
         if (data.routeUnavailable || !Number.isFinite(Number(data.estimatedDistance)) || Number(data.estimatedDistance) <= 0) {
           setEstimates({
@@ -1074,10 +1080,12 @@ function BookRidePage() {
             aria-label="Booking Progress"
             style={{
               display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'space-between',
+              rowGap: '0.45rem',
               marginBottom: '1.5rem',
-              padding: '0.75rem 1.25rem',
+              padding: '0.65rem clamp(0.65rem, 2.5vw, 1.25rem)',
               backgroundColor: '#ffffff',
               borderRadius: 'var(--radius-lg)',
               border: '1.5px solid var(--color-brand-border)',
@@ -1091,10 +1099,20 @@ function BookRidePage() {
             ].map((step, idx) => {
               const isCurrent = currentStep === step.num;
               const isCompleted = currentStep > step.num;
-              const canJump = isCompleted || (step.num === 2 && pickupAddress.trim() && destAddress.trim());
+              const canJump =
+                isCompleted ||
+                (step.num === 2 &&
+                  Boolean(pickupAddress.trim() && destAddress.trim() && pickupCoords && destCoords));
 
               return (
-                <div key={step.num} style={{ display: 'flex', alignItems: 'center', flex: idx < 2 ? 1 : 'none' }}>
+                <div
+                  key={step.num}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flex: idx < 2 ? '1 1 auto' : '0 0 auto',
+                  }}
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -1107,16 +1125,17 @@ function BookRidePage() {
                       cursor: canJump ? 'pointer' : 'default',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.25rem 0.5rem',
+                      gap: 'clamp(0.28rem, 1.2vw, 0.5rem)',
+                      padding: '0.2rem clamp(0.2rem, 1vw, 0.5rem)',
                       borderRadius: 'var(--radius-md)',
                       outline: 'none',
+                      flexShrink: 0,
                     }}
                   >
                     <div
                       style={{
-                        width: '26px',
-                        height: '26px',
+                        width: 'clamp(22px, 5.5vw, 26px)',
+                        height: 'clamp(22px, 5.5vw, 26px)',
                         borderRadius: '50%',
                         backgroundColor: isCurrent
                           ? 'var(--color-brand-primary)'
@@ -1134,7 +1153,7 @@ function BookRidePage() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '0.78rem',
+                        fontSize: '0.75rem',
                         fontWeight: '700',
                         flexShrink: 0,
                       }}
@@ -1143,7 +1162,7 @@ function BookRidePage() {
                     </div>
                     <span
                       style={{
-                        fontSize: '0.85rem',
+                        fontSize: 'clamp(0.74rem, 2.7vw, 0.85rem)',
                         fontWeight: isCurrent ? '800' : '600',
                         color: isCurrent
                           ? 'var(--color-brand-primary)'
@@ -1162,9 +1181,10 @@ function BookRidePage() {
                       aria-hidden="true"
                       style={{
                         flexGrow: 1,
+                        minWidth: '10px',
                         height: '2px',
                         backgroundColor: isCompleted ? 'var(--color-success)' : 'var(--color-brand-border)',
-                        margin: '0 0.5rem',
+                        margin: '0 clamp(0.2rem, 1.2vw, 0.5rem)',
                       }}
                     />
                   )}

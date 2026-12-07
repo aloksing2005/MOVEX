@@ -11,10 +11,18 @@
  * - Safe in-app logout with confirmation and real-time socket teardown
  */
 
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import { usePublicConfig } from '../context/PublicConfigContext.jsx';
 import { apiClient } from '../services/apiClient.js';
+
+const CUSTOMER_TABS = [
+  { id: 'home', label: '🏠 Home' },
+  { id: 'services', label: '🧭 Services (14)' },
+  { id: 'bookings', label: '📋 My Bookings' },
+  { id: 'profile', label: '👤 Profile & Support' },
+];
 
 const ROLE_CONFIG = {
   passenger: {
@@ -106,12 +114,37 @@ const RIDE_STATUS_STYLE = {
 };
 
 function DashboardPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfile } = useAuth();
+  const { demoMode, commercial } = usePublicConfig();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeTab = CUSTOMER_TABS.some((t) => t.id === rawTab) ? rawTab : 'home';
+
+  function selectCustomerTab(tabId) {
+    setSearchParams({ tab: tabId }, { replace: true });
+  }
 
   const [refreshing, setRefreshing] = useState(false);
   const [refreshNotice, setRefreshNotice] = useState(null);
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+
+  // Customer booking & cancellation states
+  const [bookingFilter, setBookingFilter] = useState('ALL');
+  const [cancellingRideId, setCancellingRideId] = useState(null);
+
+  // All 14 MOVEX Services catalog
+  const [servicesList, setServicesList] = useState([]);
+  const [loadingServices, setLoadingServices] = useState(false);
+
+  // Profile Settings draft (falls back to current user without setState-in-effect)
+  const [profileDraft, setProfileDraft] = useState({ name: null, phone: null });
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const profileForm = {
+    name: profileDraft.name ?? user?.name ?? '',
+    phone: profileDraft.phone ?? user?.phone ?? '',
+  };
 
   // Real mobility stats + recent journeys
   const [rideStats, setRideStats] = useState({
@@ -120,43 +153,132 @@ function DashboardPage() {
     totalCount: 0,
     activeRide: null,
     recentRides: [],
+    allRides: [],
     loading: true,
   });
 
   const role = ROLE_CONFIG[user?.role] || ROLE_CONFIG.passenger;
 
+  const refreshRideStats = useCallback(async () => {
+    try {
+      const res = await apiClient.rides.getAll();
+      const rides = res.data?.rides || [];
+      const active = rides.filter((r) =>
+        ['REQUESTED', 'SCHEDULED', 'MATCHING', 'ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(r.status),
+      );
+      const completed = rides.filter((r) => r.status === 'COMPLETED');
+      setRideStats({
+        activeCount: active.length,
+        completedCount: completed.length,
+        totalCount: rides.length,
+        activeRide: active[0] || null,
+        recentRides: rides.slice(0, 3),
+        allRides: rides,
+        loading: false,
+      });
+    } catch {
+      setRideStats((prev) => ({ ...prev, loading: false }));
+    }
+  }, []);
+
   useEffect(() => {
     let isMounted = true;
-    async function loadRideStats() {
-      try {
-        const res = await apiClient.rides.getAll();
+    apiClient.rides
+      .getAll()
+      .then((res) => {
+        if (!isMounted) return;
         const rides = res.data?.rides || [];
         const active = rides.filter((r) =>
-          ['REQUESTED', 'MATCHING', 'ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(r.status),
+          ['REQUESTED', 'SCHEDULED', 'MATCHING', 'ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(r.status),
         );
         const completed = rides.filter((r) => r.status === 'COMPLETED');
-        if (isMounted) {
-          setRideStats({
-            activeCount: active.length,
-            completedCount: completed.length,
-            totalCount: rides.length,
-            activeRide: active[0] || null,
-            recentRides: rides.slice(0, 3),
-            loading: false,
-          });
-        }
-      } catch {
+        setRideStats({
+          activeCount: active.length,
+          completedCount: completed.length,
+          totalCount: rides.length,
+          activeRide: active[0] || null,
+          recentRides: rides.slice(0, 3),
+          allRides: rides,
+          loading: false,
+        });
+      })
+      .catch(() => {
         if (isMounted) {
           setRideStats((prev) => ({ ...prev, loading: false }));
         }
-      }
-    }
-
-    loadRideStats();
+      });
     return () => {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadCatalog() {
+      setLoadingServices(true);
+      try {
+        const res = await apiClient.services.list();
+        const groups = res?.data?.categories || [];
+        const flat = groups.flatMap((g) => g.services || []);
+        const rawList = flat.length > 0 ? flat : (res?.data?.services || []);
+        if (isMounted) {
+          setServicesList(rawList);
+        }
+      } catch {
+        if (isMounted) setServicesList([]);
+      } finally {
+        if (isMounted) setLoadingServices(false);
+      }
+    }
+    loadCatalog();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  async function handleCancelSimulatedBooking(rideId) {
+    if (!rideId || cancellingRideId) return;
+    setCancellingRideId(rideId);
+    setRefreshNotice(null);
+    try {
+      await apiClient.rides.cancel(rideId, 'Cancelled by customer from Customer Dashboard');
+      setRefreshNotice({
+        type: 'success',
+        message: 'Simulated booking cancelled cleanly.',
+      });
+      await refreshRideStats();
+    } catch (err) {
+      setRefreshNotice({
+        type: 'error',
+        message: err.message || 'Unable to cancel this booking.',
+      });
+    } finally {
+      setCancellingRideId(null);
+    }
+  }
+
+  async function handleSaveCustomerProfile(e) {
+    e.preventDefault();
+    setSavingProfile(true);
+    setRefreshNotice(null);
+    try {
+      await updateProfile({
+        name: profileForm.name.trim(),
+        phone: profileForm.phone.trim(),
+      });
+      setRefreshNotice({
+        type: 'success',
+        message: 'Customer profile updated successfully.',
+      });
+    } catch (err) {
+      setRefreshNotice({
+        type: 'error',
+        message: err.message || 'Could not update profile settings.',
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  }
 
   async function handleRefreshProfile() {
     setRefreshing(true);
@@ -320,50 +442,28 @@ function DashboardPage() {
                 minHeight: '44px',
               }}
             >
-              🚕 Book a Ride →
+              🚕 Book a Ride / Delivery →
             </Link>
-            {user?.role === 'driver' && (
-              <Link
-                to="/driver/dashboard"
-                style={{
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.7rem 1.1rem',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: '700',
-                  fontSize: '0.88rem',
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  color: '#ffffff',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
-                  minHeight: '44px',
-                }}
-              >
-                🚗 Driver Console
-              </Link>
-            )}
-            {user?.role === 'admin' && (
-              <Link
-                to="/admin/dashboard"
-                style={{
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.7rem 1.1rem',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: '700',
-                  fontSize: '0.88rem',
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  color: '#ffffff',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
-                  minHeight: '44px',
-                }}
-              >
-                ⚙️ Admin Governance
-              </Link>
-            )}
+            <button
+              type="button"
+              onClick={() => selectCustomerTab('bookings')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.7rem 1.1rem',
+                borderRadius: 'var(--radius-md)',
+                fontWeight: '700',
+                fontSize: '0.88rem',
+                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                color: '#ffffff',
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                minHeight: '44px',
+                cursor: 'pointer',
+              }}
+            >
+              📋 My Bookings ({rideStats.totalCount})
+            </button>
           </div>
         </div>
 
@@ -473,6 +573,47 @@ function DashboardPage() {
         </section>
       )}
 
+      {/* Customer Dashboard Sub-Navigation Tabs */}
+      <nav
+        aria-label="Customer Dashboard Sections"
+        style={{
+          display: 'flex',
+          gap: '0.45rem',
+          background: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: 'var(--radius-lg)',
+          padding: '0.45rem',
+          marginBottom: '1.5rem',
+          overflowX: 'auto',
+          boxShadow: 'var(--shadow-sm)',
+        }}
+      >
+        {CUSTOMER_TABS.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`customer-tab-${tab.id}`}
+              type="button"
+              onClick={() => selectCustomerTab(tab.id)}
+              style={{
+                padding: '0.62rem 1.05rem',
+                borderRadius: 'var(--radius-md)',
+                border: 'none',
+                background: isActive ? '#0f172a' : 'transparent',
+                color: isActive ? '#ffffff' : '#475569',
+                fontWeight: '700',
+                fontSize: '0.86rem',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Notice Banner */}
       {refreshNotice && (
         <div
@@ -513,8 +654,10 @@ function DashboardPage() {
         </div>
       )}
 
-      {/* Mobility Hub Cards */}
-      <section aria-labelledby="mobility-hub-heading" style={{ marginBottom: '2rem' }}>
+      {activeTab === 'home' && (
+        <>
+          {/* Mobility Hub Cards */}
+          <section aria-labelledby="mobility-hub-heading" style={{ marginBottom: '2rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
           <h2
             id="mobility-hub-heading"
@@ -537,7 +680,7 @@ function DashboardPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
             gap: '1rem',
           }}
         >
@@ -759,70 +902,6 @@ function DashboardPage() {
               Explore Services →
             </div>
           </Link>
-
-          {/* Driver Console Card (Role-aware) */}
-          {user?.role === 'driver' && (
-            <Link
-              to="/driver/dashboard"
-              id="dashboard-driver-console-card"
-              className="card-interactive"
-              style={{
-                textDecoration: 'none',
-                padding: '1.4rem',
-                backgroundColor: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderTop: '4px solid #059669',
-                borderRadius: 'var(--radius-lg)',
-                boxShadow: 'var(--shadow-sm)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-              }}
-            >
-              <div>
-                <div
-                  style={{
-                    width: '44px',
-                    height: '44px',
-                    borderRadius: '12px',
-                    backgroundColor: '#ecfdf5',
-                    border: '1px solid #d1fae5',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.45rem',
-                    marginBottom: '0.95rem',
-                  }}
-                >
-                  🚗
-                </div>
-                <div
-                  style={{
-                    fontWeight: '700',
-                    fontSize: '1.05rem',
-                    color: 'var(--color-text-primary)',
-                    marginBottom: '0.35rem',
-                    fontFamily: 'var(--font-heading)',
-                  }}
-                >
-                  Driver Console
-                </div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: '1.55' }}>
-                  Manage incoming ride offers, live trip progression, and GPS presence.
-                </div>
-              </div>
-              <div
-                style={{
-                  marginTop: '1.25rem',
-                  fontSize: '0.88rem',
-                  fontWeight: '700',
-                  color: '#047857',
-                }}
-              >
-                Open Driver Console →
-              </div>
-            </Link>
-          )}
         </div>
       </section>
 
@@ -898,7 +977,7 @@ function DashboardPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
             gap: '0.9rem',
           }}
         >
@@ -1042,7 +1121,7 @@ function DashboardPage() {
                       gap: '0.75rem',
                     }}
                   >
-                    <div style={{ minWidth: '200px', flex: 1 }}>
+                    <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem', flexWrap: 'wrap' }}>
                         <span
                           style={{
@@ -1089,12 +1168,284 @@ function DashboardPage() {
           )}
         </div>
       </section>
+        </>
+      )}
 
-      {/* Profile & Security 2-Column Layout */}
+      {/* ── CUSTOMER TAB: Browse All 14 MOVEX Services ── */}
+      {activeTab === 'services' && (
+        <section id="customer-services-section" aria-label="All 14 MOVEX Services" style={{ marginBottom: '2rem' }}>
+          <div
+            className="glass-card"
+            style={{
+              padding: '1.65rem',
+              backgroundColor: '#ffffff',
+              borderRadius: 'var(--radius-lg)',
+              border: '1px solid #e2e8f0',
+              borderTop: '4px solid #0d9488',
+              boxShadow: 'var(--shadow-sm)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '1.25rem' }}>
+              <div>
+                <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.2rem', fontWeight: '800', margin: 0 }}>
+                  All 14 MOVEX Mobility & Delivery Services
+                </h2>
+                <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                  Select any service below to calculate road-distance fare estimates and run a controlled booking simulation.
+                </p>
+              </div>
+              <Link to="/book-ride" className="btn-primary" style={{ textDecoration: 'none', padding: '0.6rem 1.1rem', fontSize: '0.86rem', fontWeight: '700' }}>
+                🗺️ Open Route Planner →
+              </Link>
+            </div>
+
+            {loadingServices ? (
+              <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
+                Loading 14-service catalog…
+              </div>
+            ) : servicesList.length === 0 ? (
+              <div style={{ padding: '1.5rem', backgroundColor: '#f8fafc', borderRadius: 'var(--radius-md)', border: '1px dashed #cbd5e1', textAlign: 'center' }}>
+                <p style={{ color: 'var(--color-text-secondary)', marginBottom: '0.75rem' }}>
+                  Browse our complete 14-service fleet catalog directly on the booking or catalog screen.
+                </p>
+                <Link to="/services" className="btn-secondary" style={{ textDecoration: 'none' }}>
+                  Explore Full Service Directory →
+                </Link>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '1rem' }}>
+                {servicesList.map((srv) => (
+                  <div
+                    key={srv.id || srv.slug}
+                    className="card-interactive"
+                    style={{
+                      padding: '1.1rem',
+                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid #e2e8f0',
+                      backgroundColor: '#f8fafc',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
+                        <span style={{ fontSize: '1.4rem' }}>{srv.icon || '🚕'}</span>
+                        <span
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: '800',
+                            padding: '0.18rem 0.55rem',
+                            borderRadius: '999px',
+                            backgroundColor: '#fffbeb',
+                            color: '#b45309',
+                            border: '1px solid #fde68a',
+                          }}
+                        >
+                          {srv.availabilityLabel || 'Demo Simulation'}
+                        </span>
+                      </div>
+                      <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1rem', fontWeight: '700', margin: '0 0 0.3rem 0', color: 'var(--color-text-primary)' }}>
+                        {srv.displayName || srv.name}
+                      </h3>
+                      <p style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', lineHeight: 1.5, margin: 0 }}>
+                        {srv.shortDescription || 'Indore & regional controlled mobility simulation service.'}
+                      </p>
+                    </div>
+                    <Link
+                      to={`/book-ride?service=${encodeURIComponent(srv.id || '')}`}
+                      className="btn-secondary"
+                      style={{ textDecoration: 'none', textAlign: 'center', justifyContent: 'center', fontSize: '0.82rem', fontWeight: '700', padding: '0.5rem 0.75rem' }}
+                    >
+                      Estimate & Simulate →
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ── CUSTOMER TAB: My Bookings & Cancellation ── */}
+      {activeTab === 'bookings' && (
+        <section id="customer-bookings-section" aria-label="My Simulated Bookings" style={{ marginBottom: '2rem' }}>
+          <div
+            className="glass-card"
+            style={{
+              padding: '1.65rem',
+              backgroundColor: '#ffffff',
+              borderRadius: 'var(--radius-lg)',
+              border: '1px solid #e2e8f0',
+              borderTop: '4px solid #2563eb',
+              boxShadow: 'var(--shadow-sm)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '1.25rem' }}>
+              <div>
+                <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.2rem', fontWeight: '800', margin: 0 }}>
+                  My Simulated Bookings
+                </h2>
+                <p style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                  Current and past ride or delivery simulations, road-distance fare estimates, and inline cancellation.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                {['ALL', 'ACTIVE', 'COMPLETED', 'CANCELLED'].map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setBookingFilter(f)}
+                    style={{
+                      padding: '0.4rem 0.75rem',
+                      borderRadius: '999px',
+                      fontSize: '0.78rem',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      border: bookingFilter === f ? '1px solid #1d4ed8' : '1px solid #cbd5e1',
+                      background: bookingFilter === f ? '#eff6ff' : '#ffffff',
+                      color: bookingFilter === f ? '#1d4ed8' : '#475569',
+                    }}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {rideStats.loading ? (
+              <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
+                Loading your simulated bookings…
+              </div>
+            ) : (() => {
+              const filteredBookings = (rideStats.allRides || []).filter((r) => {
+                if (bookingFilter === 'ALL') return true;
+                if (bookingFilter === 'ACTIVE') {
+                  return ['REQUESTED', 'SCHEDULED', 'MATCHING', 'ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(r.status);
+                }
+                return r.status === bookingFilter;
+              });
+
+              if (filteredBookings.length === 0) {
+                return (
+                  <div style={{ padding: '2rem', backgroundColor: '#f8fafc', borderRadius: 'var(--radius-md)', border: '1px dashed #cbd5e1', textAlign: 'center' }}>
+                    <p style={{ color: 'var(--color-text-secondary)', marginBottom: '0.85rem', fontSize: '0.92rem' }}>
+                      No bookings match the "{bookingFilter}" filter yet.
+                    </p>
+                    <Link to="/book-ride" className="btn-primary" style={{ textDecoration: 'none' }}>
+                      🚕 Plan a New Simulated Booking →
+                    </Link>
+                  </div>
+                );
+              }
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  {filteredBookings.map((ride) => {
+                    const rideId = ride.id || ride._id;
+                    const st = RIDE_STATUS_STYLE[ride.status] || RIDE_STATUS_STYLE.REQUESTED;
+                    const canCancel = ['REQUESTED', 'SCHEDULED', 'MATCHING', 'ACCEPTED'].includes(ride.status);
+
+                    return (
+                      <div
+                        key={rideId}
+                        style={{
+                          padding: '1rem 1.15rem',
+                          backgroundColor: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: 'var(--radius-md)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '0.85rem',
+                        }}
+                      >
+                        <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
+                            <span
+                              style={{
+                                fontSize: '0.72rem',
+                                fontWeight: '800',
+                                padding: '0.15rem 0.55rem',
+                                borderRadius: '999px',
+                                backgroundColor: st.bg,
+                                color: st.color,
+                                border: `1px solid ${st.border}`,
+                              }}
+                            >
+                              {ride.status}
+                            </span>
+                            <span style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--color-text-primary)' }}>
+                              {ride.serviceId || ride.vehicleCategory || 'CAB'}
+                            </span>
+                            {ride.distanceKm != null && (
+                              <span style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)' }}>
+                                • {Number(ride.distanceKm).toFixed(1)} km road route
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'var(--color-text-primary)' }}>
+                            📍 {ride.pickup?.address || 'Pickup'} → 🏁 {ride.destination?.address || 'Destination'}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
+                            {ride.createdAt ? `Booked on ${new Date(ride.createdAt).toLocaleString('en-IN')}` : 'Simulated trip'}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                          <div style={{ textAlign: 'right' }}>
+                            <div style={{ fontSize: '1.05rem', fontWeight: '800', color: '#0f766e', fontFamily: 'var(--font-heading)' }}>
+                              ₹{ride.estimatedFare ?? '—'}
+                            </div>
+                            <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)' }}>Est. Simulation</div>
+                          </div>
+
+                          <Link
+                            to="/my-rides"
+                            className="btn-ghost"
+                            style={{ fontSize: '0.8rem', padding: '0.45rem 0.75rem', textDecoration: 'none' }}
+                          >
+                            Journey Details
+                          </Link>
+
+                          {canCancel && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelSimulatedBooking(rideId)}
+                              disabled={cancellingRideId === rideId}
+                              style={{
+                                padding: '0.45rem 0.8rem',
+                                borderRadius: 'var(--radius-md)',
+                                border: '1px solid #fecaca',
+                                backgroundColor: '#fef2f2',
+                                color: '#b91c1c',
+                                fontWeight: '700',
+                                fontSize: '0.8rem',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {cancellingRideId === rideId ? 'Cancelling…' : 'Cancel Booking'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+        </section>
+      )}
+
+      {/* Profile, Support & Security 2-Column Layout */}
+      {activeTab === 'profile' && (
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
           gap: '1.25rem',
           marginBottom: '2rem',
           alignItems: 'start',
@@ -1159,7 +1510,7 @@ function DashboardPage() {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
                 gap: '0.85rem',
               }}
             >
@@ -1264,6 +1615,64 @@ function DashboardPage() {
                 }
               />
             </div>
+
+            {/* Edit Customer Profile Settings Form */}
+            <form
+              id="customer-profile-edit-form"
+              onSubmit={handleSaveCustomerProfile}
+              style={{
+                marginTop: '1.35rem',
+                paddingTop: '1.15rem',
+                borderTop: '1px solid #e2e8f0',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.8rem',
+              }}
+            >
+              <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'var(--color-text-primary)' }}>
+                Update Profile Settings
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+                <div>
+                  <label htmlFor="customer-profile-name" style={{ display: 'block', fontSize: '0.78rem', fontWeight: '600', color: 'var(--color-text-secondary)', marginBottom: '0.3rem' }}>
+                    Full Name
+                  </label>
+                  <input
+                    id="customer-profile-name"
+                    type="text"
+                    value={profileForm.name}
+                    onChange={(e) => setProfileDraft((p) => ({ ...p, name: e.target.value }))}
+                    required
+                    minLength={2}
+                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="customer-profile-phone" style={{ display: 'block', fontSize: '0.78rem', fontWeight: '600', color: 'var(--color-text-secondary)', marginBottom: '0.3rem' }}>
+                    10-Digit Mobile Number
+                  </label>
+                  <input
+                    id="customer-profile-phone"
+                    type="tel"
+                    value={profileForm.phone}
+                    onChange={(e) => setProfileDraft((p) => ({ ...p, phone: e.target.value }))}
+                    placeholder="98XXXXXXXX"
+                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
+                  />
+                </div>
+              </div>
+              <div>
+                <button
+                  id="customer-profile-save-btn"
+                  type="submit"
+                  disabled={savingProfile}
+                  className="btn-primary"
+                  style={{ fontSize: '0.84rem', padding: '0.55rem 1.05rem', fontWeight: '700' }}
+                >
+                  {savingProfile ? 'Saving Changes…' : 'Save Profile Changes'}
+                </button>
+              </div>
+            </form>
           </div>
         </section>
 
@@ -1361,8 +1770,32 @@ function DashboardPage() {
               Sign Out of MOVEX
             </button>
           </div>
+
+          {/* Customer Help & Support Box */}
+          <div
+            id="customer-help-support-card"
+            style={{
+              padding: '1.35rem 1.65rem',
+              backgroundColor: '#ffffff',
+              borderRadius: 'var(--radius-lg)',
+              border: '1px solid #e2e8f0',
+              borderLeft: '4px solid #0d9488',
+              boxShadow: 'var(--shadow-sm)',
+            }}
+          >
+            <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1rem', fontWeight: '700', margin: '0 0 0.45rem 0', color: 'var(--color-text-primary)' }}>
+              🆘 Help & Support (Indore Demo Desk)
+            </h3>
+            <p style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', lineHeight: 1.55, margin: '0 0 0.75rem 0' }}>
+              Need help with route calculation, booking cancellations, or fare estimates in Indore & Pithampur? Contact MOVEX Customer Support at <strong>support@movex.demo</strong> or check <Link to="/services" style={{ color: '#0f766e', fontWeight: '700' }}>Service Guidelines</Link>.
+            </p>
+            <div style={{ fontSize: '0.78rem', color: '#475569', backgroundColor: '#f8fafc', padding: '0.55rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid #e2e8f0' }}>
+              Active safeguards: <strong>{demoMode ? 'DEMO_MODE=true' : 'DEMO_MODE=false'}</strong> • Commercial Dispatch: <strong>{commercial?.dispatchAuthorized ? 'Authorized' : 'Locked Pending License'}</strong> • Road distances via OSRM
+            </div>
+          </div>
         </section>
       </div>
+      )}
 
       {/* Accessible In-App Logout Confirmation Modal */}
       {confirmLogoutOpen && (

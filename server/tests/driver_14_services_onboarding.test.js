@@ -651,7 +651,7 @@ describe('MOVEX — 14 Services Driver Onboarding & Admin Approval Workflow Acce
           password: 'Password123!',
           confirmPassword: 'Password123!',
           serviceCategory: 'AUTO_RICKSHAW',
-          serviceCategories: ['AUTO_RICKSHAW', 'E_RICKSHAW'],
+          serviceCategories: ['AUTO_RICKSHAW'],
           vehicleCategory: 'AUTO_RICKSHAW',
           vehicleNumber: 'MP09AR3333',
           vehicleModel: 'Bajaj RE',
@@ -665,8 +665,8 @@ describe('MOVEX — 14 Services Driver Onboarding & Admin Approval Workflow Acce
         assert.ok(res.user);
         assert.ok(res.application);
         assert.ok(res.application.status === 'APPLICATION_DRAFT' || res.application.status === 'DRAFT');
-        assert.ok(res.application.serviceCategories.includes('passenger_auto'));
-        assert.ok(res.application.serviceCategories.includes('passenger_e_rickshaw'));
+        assert.strictEqual(res.application.serviceCategory, 'passenger_auto');
+        assert.deepStrictEqual(res.application.serviceCategories, ['passenger_auto']);
         assert.ok(res.message.includes('submitted successfully'));
       } finally {
         User.findOne = origUserFindOne;

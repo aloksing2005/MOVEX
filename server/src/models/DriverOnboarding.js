@@ -276,10 +276,52 @@ const driverOnboardingSchema = new mongoose.Schema(
         trim: true,
         default: 'Indore, MP',
       },
+      dateOfBirth: {
+        type: String,
+        trim: true,
+        default: '',
+      },
+      residentialAddress: {
+        type: String,
+        trim: true,
+        default: '',
+      },
+      emergencyContact: {
+        type: String,
+        trim: true,
+        default: '',
+      },
+      mobileOtpVerified: {
+        type: Boolean,
+        default: false,
+      },
+      mobileOtpVerifiedAt: {
+        type: Date,
+        default: null,
+      },
       experienceYears: {
         type: Number,
         default: 1,
       },
+    },
+
+    drivingQualifications: {
+      licenceNumber: { type: String, trim: true, default: '' },
+      licenceCategory: { type: String, trim: true, default: '' },
+      licenceExpiryDate: { type: Date, default: null },
+      vehicleAuthorization: { type: String, trim: true, default: '' },
+      otherQualifications: { type: String, trim: true, default: '' },
+    },
+
+    vehicleDetails: {
+      insurancePolicyNumber: { type: String, trim: true, default: '' },
+      insuranceProvider: { type: String, trim: true, default: '' },
+      insuranceExpiryDate: { type: Date, default: null },
+      fitnessCertificateNumber: { type: String, trim: true, default: '' },
+      fitnessExpiryDate: { type: Date, default: null },
+      permitNumber: { type: String, trim: true, default: '' },
+      permitType: { type: String, trim: true, default: '' },
+      permitExpiryDate: { type: Date, default: null },
     },
 
     status: {
@@ -370,6 +412,18 @@ const driverOnboardingSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: null,
+    },
+
+    dpdpConsent: {
+      accepted: { type: Boolean, default: false },
+      consentTimestamp: { type: Date, default: null },
+      policyVersion: { type: String, trim: true, default: null },
+      optionalDocumentsConsent: { type: Boolean, default: false },
+      optionalDocumentsConsentTimestamp: { type: Date, default: null },
+      withdrawnAt: { type: Date, default: null },
+      withdrawalReason: { type: String, trim: true, default: null },
+      undertakingSafetyAccepted: { type: Boolean, default: false },
+      undertakingNonCommercialAccepted: { type: Boolean, default: false },
     },
   },
   {
@@ -528,8 +582,46 @@ driverOnboardingSchema.methods.toSafeObject = function (viewer = {}) {
       phone: isAdmin ? rawDetails.phone : maskPii(rawDetails.phone),
       email: isAdmin ? rawDetails.email : maskPii(rawDetails.email),
       city: rawDetails.city,
+      dateOfBirth: isAdmin ? (rawDetails.dateOfBirth || '') : (rawDetails.dateOfBirth ? '[REDACTED_DOB]' : ''),
+      residentialAddress: isAdmin
+        ? (rawDetails.residentialAddress || '')
+        : (rawDetails.residentialAddress ? '[REDACTED_ADDRESS]' : ''),
+      emergencyContact: isAdmin
+        ? (rawDetails.emergencyContact || '')
+        : maskPii(rawDetails.emergencyContact || ''),
+      mobileOtpVerified: Boolean(rawDetails.mobileOtpVerified),
+      mobileOtpVerifiedAt: rawDetails.mobileOtpVerifiedAt || null,
       experienceYears: rawDetails.experienceYears,
     },
+    drivingQualifications: this.drivingQualifications
+      ? {
+          licenceNumber: isAdmin
+            ? (this.drivingQualifications.licenceNumber || '')
+            : maskDocumentNumber(this.drivingQualifications.licenceNumber || ''),
+          licenceCategory: this.drivingQualifications.licenceCategory || '',
+          licenceExpiryDate: this.drivingQualifications.licenceExpiryDate || null,
+          vehicleAuthorization: this.drivingQualifications.vehicleAuthorization || '',
+          otherQualifications: this.drivingQualifications.otherQualifications || '',
+        }
+      : null,
+    vehicleDetails: this.vehicleDetails
+      ? {
+          insurancePolicyNumber: isAdmin
+            ? (this.vehicleDetails.insurancePolicyNumber || '')
+            : maskDocumentNumber(this.vehicleDetails.insurancePolicyNumber || ''),
+          insuranceProvider: this.vehicleDetails.insuranceProvider || '',
+          insuranceExpiryDate: this.vehicleDetails.insuranceExpiryDate || null,
+          fitnessCertificateNumber: isAdmin
+            ? (this.vehicleDetails.fitnessCertificateNumber || '')
+            : maskDocumentNumber(this.vehicleDetails.fitnessCertificateNumber || ''),
+          fitnessExpiryDate: this.vehicleDetails.fitnessExpiryDate || null,
+          permitNumber: isAdmin
+            ? (this.vehicleDetails.permitNumber || '')
+            : maskDocumentNumber(this.vehicleDetails.permitNumber || ''),
+          permitType: this.vehicleDetails.permitType || '',
+          permitExpiryDate: this.vehicleDetails.permitExpiryDate || null,
+        }
+      : null,
     status: this.status,
     submissionVersion: this.submissionVersion,
     submittedAt: this.submittedAt,
@@ -537,6 +629,18 @@ driverOnboardingSchema.methods.toSafeObject = function (viewer = {}) {
     legalHold: Boolean(this.legalHold),
     legalHoldReason: isAdmin ? this.legalHoldReason : (this.legalHold ? '[LEGAL_HOLD_ACTIVE]' : null),
     legalHoldAppliedAt: isAdmin ? this.legalHoldAppliedAt : null,
+    dpdpConsent: this.dpdpConsent
+      ? {
+          accepted: Boolean(this.dpdpConsent.accepted),
+          consentTimestamp: this.dpdpConsent.consentTimestamp || null,
+          policyVersion: this.dpdpConsent.policyVersion || null,
+          optionalDocumentsConsent: Boolean(this.dpdpConsent.optionalDocumentsConsent),
+          optionalDocumentsConsentTimestamp: this.dpdpConsent.optionalDocumentsConsentTimestamp || null,
+          withdrawnAt: this.dpdpConsent.withdrawnAt || null,
+          withdrawalReason: this.dpdpConsent.withdrawalReason || null,
+          undertakingSafetyAccepted: Boolean(this.dpdpConsent.undertakingSafetyAccepted),
+        }
+      : null,
     assignedReviewer: this.assignedReviewer?.reviewerId
       ? {
           reviewerId: this.assignedReviewer.reviewerId,

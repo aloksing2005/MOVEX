@@ -594,5 +594,83 @@ export async function getDriverSecurityGate(_req, res, next) {
   }
 }
 
+/**
+ * GET /api/driver/jobs
+ * Returns simulated active & completed jobs plus DEMO ONLY earnings summary for the authenticated driver.
+ * Never exposes real payouts or enables commercial dispatch.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export async function getDriverJobs(req, res, next) {
+  try {
+    let activeJobs = [];
+    let completedJobs = [];
+    let cancelledJobs = [];
+
+    if (mongoose.connection.readyState === 1) {
+      const rides = await RideRequest.find({ matchedDriver: req.user.id })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .limit(40)
+        .select(
+          'serviceId serviceType vehicleCategory pickup destination estimatedFare actualFare distanceKm estimatedDurationMinutes status createdAt completedAt cancelledAt cancellationReason',
+        )
+        .lean();
+
+      for (const ride of rides) {
+        const job = {
+          id: String(ride._id),
+          serviceId: ride.serviceId || ride.vehicleCategory || 'CAB',
+          vehicleCategory: ride.vehicleCategory || 'CAB',
+          pickupAddress: ride.pickup?.address || 'Indore Pickup',
+          destinationAddress: ride.destination?.address || 'Indore Destination',
+          distanceKm: ride.distanceKm ?? null,
+          estimatedDurationMinutes: ride.estimatedDurationMinutes ?? null,
+          fareInr: ride.actualFare ?? ride.estimatedFare ?? 0,
+          status: ride.status,
+          createdAt: ride.createdAt,
+          completedAt: ride.completedAt || null,
+          isDemoOnly: true,
+        };
+
+        if (['ACCEPTED', 'ARRIVING', 'IN_PROGRESS'].includes(ride.status)) {
+          activeJobs.push(job);
+        } else if (ride.status === 'COMPLETED') {
+          completedJobs.push(job);
+        } else if (ride.status === 'CANCELLED') {
+          cancelledJobs.push(job);
+        }
+      }
+    }
+
+    const completedEarningsInr = completedJobs.reduce(
+      (sum, j) => sum + (Number(j.fareInr) || 0),
+      0,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Driver simulation jobs retrieved successfully',
+      data: {
+        activeJobs,
+        completedJobs,
+        cancelledJobs,
+        earnings: {
+          isDemoOnly: true,
+          payoutsEnabled: false,
+          commercialDispatchEnabled: false,
+          currency: 'INR',
+          badge: 'DEMO ONLY',
+          notice: 'DEMO ONLY — Simulated trip estimates only. Real payouts and settlements are disabled.',
+          completedTripsCount: completedJobs.length,
+          activeTripsCount: activeJobs.length,
+          totalSimulatedEarningsInr: Math.round(completedEarningsInr),
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 
 

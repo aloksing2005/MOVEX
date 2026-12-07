@@ -32,7 +32,9 @@ export function maskPii(data) {
   if (typeof data === 'object') {
     const copy = Array.isArray(data) ? [] : {};
     for (const [key, value] of Object.entries(data)) {
-      if (['phone', 'mobile', 'phoneNumber'].includes(key) && typeof value === 'string') {
+      if (['password', 'passwordHash', 'token', 'jwtSecret', 'secret', 'apiKey'].includes(key)) {
+        copy[key] = '[REDACTED]';
+      } else if (['phone', 'mobile', 'phoneNumber'].includes(key) && typeof value === 'string') {
         copy[key] = value.replace(/(?:\+91[\s-]?)?([6-9]\d{2})\d{4}(\d{3})/g, '+91 $1****$2');
       } else if (['email', 'emailAddress'].includes(key) && typeof value === 'string') {
         copy[key] = value.replace(/([a-zA-Z0-9._%+-]{1,2})[a-zA-Z0-9._%+-]*([a-zA-Z0-9])@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '$1***$2@$3');

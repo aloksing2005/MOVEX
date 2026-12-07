@@ -16,12 +16,14 @@ function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const from = location.state?.from?.pathname || location.state?.returnTo || '/dashboard';
+  const isDriverPortal = new URLSearchParams(location.search).get('role') === 'driver';
+  const from = location.state?.from?.pathname || location.state?.returnTo || '/customer/dashboard';
   const notice = location.state?.notice;
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState('');
+  const [apiErrorCode, setApiErrorCode] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -47,6 +49,7 @@ function LoginPage() {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
     setApiError('');
+    setApiErrorCode('');
   }
 
   function validate() {
@@ -69,6 +72,7 @@ function LoginPage() {
 
     setSubmitting(true);
     setApiError('');
+    setApiErrorCode('');
     setSuccessMessage('');
 
     try {
@@ -84,18 +88,25 @@ function LoginPage() {
         const bookingState = location.state?.bookingState;
 
         if (fromLoc && typeof fromLoc === 'object' && fromLoc.pathname) {
-          const dest = fromLoc.pathname === '/dashboard' || fromLoc.pathname === '/login' ? '/book-ride' : fromLoc.pathname;
+          const isAuthOrRoot = fromLoc.pathname === '/dashboard' || fromLoc.pathname === '/login';
+          const isForbiddenOtherRole = fromLoc.pathname.startsWith('/admin') || fromLoc.pathname.startsWith('/driver');
+          const dest = isAuthOrRoot || isForbiddenOtherRole ? '/customer/dashboard' : fromLoc.pathname;
           navigate(dest, { replace: true, state: fromLoc.state || (bookingState ? bookingState : undefined) });
         } else if (returnTo) {
-          const dest = returnTo === '/dashboard' || returnTo === '/login' ? '/book-ride' : returnTo;
+          const isAuthOrRoot = returnTo === '/dashboard' || returnTo === '/login';
+          const isForbiddenOtherRole = returnTo.startsWith('/admin') || returnTo.startsWith('/driver');
+          const dest = isAuthOrRoot || isForbiddenOtherRole ? '/customer/dashboard' : returnTo;
           navigate(dest, { replace: true, state: bookingState || undefined });
         } else {
-          const dest = from === '/dashboard' || from === '/login' ? '/book-ride' : from;
+          const isAuthOrRoot = from === '/dashboard' || from === '/login';
+          const isForbiddenOtherRole = from.startsWith('/admin') || from.startsWith('/driver');
+          const dest = isAuthOrRoot || isForbiddenOtherRole ? '/customer/dashboard' : from;
           navigate(dest, { replace: true, state: bookingState || undefined });
         }
       }
     } catch (err) {
       setApiError(err.message || 'Login failed. Please try again.');
+      setApiErrorCode(err?.code || '');
     } finally {
       setSubmitting(false);
     }
@@ -124,6 +135,7 @@ function LoginPage() {
       setForgotErrors((prev) => ({ ...prev, [name]: '' }));
     }
     setApiError('');
+    setApiErrorCode('');
   }
 
   async function handleRequestReset(e) {
@@ -255,7 +267,7 @@ function LoginPage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '3rem 1.5rem',
+        padding: 'clamp(1.75rem, 5vw, 3rem) clamp(0.75rem, 3vw, 1.5rem)',
       }}
     >
       {/* Background orb */}
@@ -277,7 +289,7 @@ function LoginPage() {
 
       <div
         className="glass-card"
-        style={{ width: '100%', maxWidth: '440px', padding: '2.5rem', position: 'relative', zIndex: 1 }}
+        style={{ width: '100%', maxWidth: '440px', padding: 'clamp(1.35rem, 4.5vw, 2.5rem)', position: 'relative', zIndex: 1 }}
       >
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
@@ -304,19 +316,45 @@ function LoginPage() {
               </span>
             </div>
           </Link>
+          {isDriverPortal && viewMode === 'login' && (
+            <div
+              id="login-driver-portal-badge"
+              style={{
+                display: 'inline-block',
+                marginBottom: '0.6rem',
+                padding: '0.25rem 0.75rem',
+                borderRadius: '999px',
+                backgroundColor: '#f0fdfa',
+                border: '1px solid #99f6e4',
+                color: '#0f766e',
+                fontSize: '0.74rem',
+                fontWeight: '800',
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em',
+              }}
+            >
+              Driver Partner Portal
+            </div>
+          )}
           <h1
             style={{
               fontFamily: 'var(--font-heading)', fontWeight: '700',
               fontSize: '1.6rem', letterSpacing: '-0.02em', marginBottom: '0.4rem',
             }}
           >
-            {viewMode === 'forgot' ? 'Reset your password' : 'Welcome back'}
+            {viewMode === 'forgot'
+              ? 'Reset your password'
+              : isDriverPortal
+              ? 'Driver Partner Sign In'
+              : 'Welcome back'}
           </h1>
           <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
             {viewMode === 'forgot'
               ? forgotStep === 'request'
                 ? 'Enter your registered email to receive a password reset code'
                 : 'Enter the 6-digit verification code and choose a new password'
+              : isDriverPortal
+              ? 'Sign in with your approved MOVEX Driver Partner account'
               : 'Sign in to your MOVEX account'}
           </p>
         </div>
@@ -348,25 +386,42 @@ function LoginPage() {
             id="login-api-error"
             role="alert"
             style={{
-              padding: '0.8rem 1rem',
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
+              padding: '0.85rem 1rem',
+              background: apiErrorCode === 'ERR_DRIVER_PENDING' || apiErrorCode === 'ERR_DRIVER_UNDER_REVIEW' ? '#fffbeb' : '#fef2f2',
+              border: apiErrorCode === 'ERR_DRIVER_PENDING' || apiErrorCode === 'ERR_DRIVER_UNDER_REVIEW' ? '1px solid #fde68a' : '1px solid #fecaca',
               borderRadius: 'var(--radius-md)',
-              color: '#b91c1c',
+              color: apiErrorCode === 'ERR_DRIVER_PENDING' || apiErrorCode === 'ERR_DRIVER_UNDER_REVIEW' ? '#92400e' : '#b91c1c',
               fontWeight: '600',
               fontSize: '0.875rem',
               marginBottom: '1.25rem',
               lineHeight: 1.5,
             }}
           >
+            {(apiErrorCode.startsWith('ERR_DRIVER_') || /driver|onboarding|statutory|approval/i.test(apiError)) && (
+              <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.25rem' }}>
+                {apiErrorCode === 'ERR_DRIVER_PENDING' || apiErrorCode === 'ERR_DRIVER_UNDER_REVIEW'
+                  ? '⏳ Application Pending Administrative Review'
+                  : apiErrorCode === 'ERR_DRIVER_REJECTED'
+                    ? '❌ Driver Application Rejected'
+                    : apiErrorCode === 'ERR_DRIVER_SUSPENDED'
+                      ? '⛔ Driver Account Suspended'
+                      : apiErrorCode === 'ERR_DRIVER_NOT_REGISTERED'
+                        ? '📋 Driver Registration Required'
+                        : '🛡️ Driver Verification Status'}
+              </div>
+            )}
             <div>{apiError}</div>
-            {/driver|onboarding|statutory|approval/i.test(apiError) && (
-              <div style={{ marginTop: '0.5rem' }}>
+            {(apiErrorCode.startsWith('ERR_DRIVER_') || /driver|onboarding|statutory|approval/i.test(apiError)) && (
+              <div style={{ marginTop: '0.55rem' }}>
                 <Link
                   to="/driver/register"
-                  style={{ color: '#38bdf8', textDecoration: 'underline', fontSize: '0.8125rem', fontWeight: 600 }}
+                  style={{ color: '#0284c7', textDecoration: 'underline', fontSize: '0.8125rem', fontWeight: 700 }}
                 >
-                  View Driver Partner Registration &amp; Status Portal →
+                  {apiErrorCode === 'ERR_DRIVER_REJECTED'
+                    ? 'Review Rejection Reason & Resubmit Application →'
+                    : apiErrorCode === 'ERR_DRIVER_NOT_REGISTERED'
+                      ? 'Complete Driver Partner Registration →'
+                      : 'Check Driver Application & Approval Status →'}
                 </Link>
               </div>
             )}
@@ -699,15 +754,28 @@ function LoginPage() {
         )}
 
         {/* Footer link */}
-        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-          Don&apos;t have an account?{' '}
-          <Link
-            to="/register"
-            style={{ color: 'var(--color-brand-primary)', textDecoration: 'none', fontWeight: '600' }}
-          >
-            Create one
-          </Link>
-        </p>
+        {isDriverPortal ? (
+          <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
+            New driver partner?{' '}
+            <Link
+              to="/driver/register"
+              id="login-driver-register-link"
+              style={{ color: '#0284c7', textDecoration: 'none', fontWeight: '700' }}
+            >
+              Become a Driver / Register →
+            </Link>
+          </div>
+        ) : (
+          <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
+            Don&apos;t have an account?{' '}
+            <Link
+              to="/register"
+              style={{ color: 'var(--color-brand-primary)', textDecoration: 'none', fontWeight: '600' }}
+            >
+              Create one
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

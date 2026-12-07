@@ -102,8 +102,15 @@ const userSchema = new mongoose.Schema(
 // Adding a phone index for future lookups.
 userSchema.index({ phone: 1 });
 
-// ── Pre-save Hook: Hash password before storing ───────────────
+// ── Pre-save Hook: Enforce single Super Admin & hash password ─
 userSchema.pre('save', async function () {
+  if (
+    this.role === 'admin' &&
+    String(this.email || '').toLowerCase().trim() !== 'aloksingh10082005@gmail.com'
+  ) {
+    throw new Error('Only the authorized Super Admin email may hold the admin role.');
+  }
+
   // Only hash if the password field was actually modified (or is new)
   if (!this.isModified('password')) return;
   // Mongoose 7+ async middleware: throw errors, do not call next()

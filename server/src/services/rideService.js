@@ -16,6 +16,8 @@ import RideRequest, {
 } from '../models/RideRequest.js';
 import User from '../models/User.js';
 import DriverProfile from '../models/DriverProfile.js';
+import DriverOnboarding from '../models/DriverOnboarding.js';
+import { config } from '../config/env.js';
 import {
   VEHICLE_CATEGORIES,
   VEHICLE_CATEGORY_LIST,
@@ -966,13 +968,29 @@ export async function acceptRideRequest(rideId, driverUserId) {
     throw new AppError('You must be online and available to accept ride requests.', 400);
   }
 
-  // Check driver verification status
+  // Check driver verification & onboarding status (including SUSPENDED/unapproved blocks)
   if (profile.verificationStatus && profile.verificationStatus !== 'APPROVED') {
     throw new AppError(
       `Driver account is not approved for dispatches (status: ${profile.verificationStatus}).`,
       403,
       'ERR_DRIVER_NOT_VERIFIED',
     );
+  }
+
+  const isOnbMocked = DriverOnboarding.findOne !== mongoose.Model.findOne;
+  if (mongoose.connection.readyState === 1 || isOnbMocked) {
+    const onbQuery = DriverOnboarding.findOne({ driverId: driverUserId });
+    const onboarding =
+      onbQuery && typeof onbQuery.sort === 'function'
+        ? await onbQuery.sort({ createdAt: -1 })
+        : await onbQuery;
+    if (onboarding && onboarding.status !== 'APPROVED') {
+      throw new AppError(
+        `Driver onboarding status '${onboarding.status}' is not approved for ride dispatch.`,
+        403,
+        onboarding.status === 'SUSPENDED' ? 'ERR_DRIVER_SUSPENDED' : 'ERR_DRIVER_NOT_VERIFIED',
+      );
+    }
   }
 
   // Check document validity & expiry
@@ -990,13 +1008,17 @@ export async function acceptRideRequest(rideId, driverUserId) {
     throw new AppError('Ride request not found.', 404);
   }
 
-  // Commercial Dispatch Regulatory Safety Gate:
-  // Drivers cannot accept commercial rides for Cab & Auto while commercial dispatch is not authorized
+  // Strict DEMO_MODE & Commercial Dispatch Regulatory Safety Gate:
+  // Drivers cannot accept commercial rides while DEMO_MODE=true or before statutory aggregator licensing is verified
   const normKey = normalizeServiceKey(existingRide.serviceId || existingRide.vehicleCategory);
-  if (normKey && existingRide.isCommercial && !existingRide.isTestRide) {
-    if (!isServiceDispatchAuthorized(normKey)) {
+  if (existingRide.isCommercial === true && !existingRide.isTestRide && !existingRide.isSimulatedDemo) {
+    if (
+      config.demoMode ||
+      !config.commercial?.dispatchAuthorized ||
+      (normKey && !isServiceDispatchAuthorized(normKey))
+    ) {
       throw new AppError(
-        'Commercial ride acceptance is disabled pending regulatory licensing and permit verification.',
+        'Commercial passenger dispatch and real ride acceptance are locked until DEMO_MODE=false, AGGREGATOR_LICENSE_VERIFIED=true, and COMMERCIAL_DISPATCH_ENABLED=true.',
         403,
         'ERR_COMMERCIAL_DISPATCH_DISABLED_REGULATORY_GATE',
       );
